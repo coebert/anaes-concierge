@@ -42,6 +42,7 @@ jobs:
           key: ${{ runner.os }}-bun-1.4.4-${{ hashFiles('bun.lock') }}
       - run: bun install --frozen-lockfile
       - run: bun run test
+      - run: bun run test:base44
 
   stress-tests:
     # Large-dataset pagination stress test. Runs on pushes to `main`, on the

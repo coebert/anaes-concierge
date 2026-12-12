@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { spawnSync } from "child_process";
 import { mkdtempSync, writeFileSync, rmSync } from "fs";
-import { tmpdir } from "os";
-import { join } from "path";
+import { dirname, join } from "path";
+import { createRequire } from "module";
 
 /**
  * Guardrail test for the DD/MM/YYYY ESLint policy in `eslint.config.js`.
@@ -29,13 +29,27 @@ const d = new Intl.DateTimeFormat("en-GB", { year: "numeric" });
 export { a, b, c, d };
 `;
 
+const require = createRequire(import.meta.url);
+const eslintCli = join(dirname(require.resolve("eslint/package.json")), "bin/eslint.js");
+
 function runEslintOn(filePath: string) {
-  const res = spawnSync("bunx", ["eslint", "--format", "json", "--no-inline-config", filePath], {
-    cwd: process.cwd(),
-    encoding: "utf8",
-  });
+  // Use this installation's ESLint directly; Base44/local Node environments
+  // need not have a global bunx executable. A failed subprocess must not turn
+  // into an empty diagnostic list and falsely pass the permitted-date case.
+  const res = spawnSync(
+    process.execPath,
+    [eslintCli, "--format", "json", "--no-inline-config", filePath],
+    {
+      cwd: process.cwd(),
+      encoding: "utf8",
+    },
+  );
   // ESLint exits 1 when there are errors; stdout still contains the JSON report.
-  const parsed = JSON.parse(res.stdout || "[]") as Array<{
+  if (res.error) throw res.error;
+  if (res.status !== 0 && res.status !== 1) {
+    throw new Error(`ESLint did not complete (exit ${res.status}): ${res.stderr}`);
+  }
+  const parsed = JSON.parse(res.stdout) as Array<{
     messages: Array<{ ruleId: string | null; message: string }>;
   }>;
   return parsed[0]?.messages ?? [];

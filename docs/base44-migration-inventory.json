@@ -1,0 +1,4835 @@
+{
+  "version": 1,
+  "observed_at": "2026-12-12T15:21:28.850Z",
+  "source": {
+    "repository": "coebert/anaes-concierge",
+    "commit": "152af34ecbafc2757c3a7ba3497edddaf7612c5a",
+    "lovable_project_id": "58d57e5a-3648-4d9e-b953-83e4bf950e52"
+  },
+  "target": {
+    "app_id": "6afe19fdd050e048452feac5",
+    "kind": "imported_app",
+    "status": "incomplete",
+    "configured_secret_names": [
+      "CLWROTA_BASE_URL"
+    ]
+  },
+  "tables": [
+    {
+      "row_count": 0,
+      "table_name": "access_requests"
+    },
+    {
+      "row_count": 1,
+      "table_name": "ai_conversations"
+    },
+    {
+      "row_count": 4,
+      "table_name": "ai_messages"
+    },
+    {
+      "row_count": 0,
+      "table_name": "arcp_progress"
+    },
+    {
+      "row_count": 22,
+      "table_name": "arcp_requirements"
+    },
+    {
+      "row_count": 0,
+      "table_name": "audit_assistant_memories"
+    },
+    {
+      "row_count": 0,
+      "table_name": "chat_stream_leases"
+    },
+    {
+      "row_count": 11104,
+      "table_name": "clwrota_sync_metrics"
+    },
+    {
+      "row_count": 3,
+      "table_name": "clwrota_sync_rate_limit"
+    },
+    {
+      "row_count": 1,
+      "table_name": "clwrota_sync_state"
+    },
+    {
+      "row_count": 1099,
+      "table_name": "clwrota_sync_windows"
+    },
+    {
+      "row_count": 65,
+      "table_name": "clwrota_week_status"
+    },
+    {
+      "row_count": 24,
+      "table_name": "competencies"
+    },
+    {
+      "row_count": 0,
+      "table_name": "custom_rota_rules"
+    },
+    {
+      "row_count": 51,
+      "table_name": "daily_digest_log"
+    },
+    {
+      "row_count": 50,
+      "table_name": "duty_type_mappings"
+    },
+    {
+      "row_count": 15,
+      "table_name": "duty_type_pool_rules"
+    },
+    {
+      "row_count": 0,
+      "table_name": "educational_supervisor_assignments"
+    },
+    {
+      "row_count": 0,
+      "table_name": "email_inbound_log"
+    },
+    {
+      "row_count": 0,
+      "table_name": "exception_report_comments"
+    },
+    {
+      "row_count": 0,
+      "table_name": "exception_reports"
+    },
+    {
+      "row_count": 0,
+      "table_name": "fixed_sessions"
+    },
+    {
+      "row_count": 117,
+      "table_name": "icu_audit_alerts"
+    },
+    {
+      "row_count": 1,
+      "table_name": "icu_audit_job_state"
+    },
+    {
+      "row_count": 2455,
+      "table_name": "icu_detection_matches"
+    },
+    {
+      "row_count": 2665,
+      "table_name": "icu_sync_runs"
+    },
+    {
+      "row_count": 1,
+      "table_name": "icu_sync_state"
+    },
+    {
+      "row_count": 0,
+      "table_name": "inbox_dismissals"
+    },
+    {
+      "row_count": 1,
+      "table_name": "job_plans"
+    },
+    {
+      "row_count": 50,
+      "table_name": "leave_allowances"
+    },
+    {
+      "row_count": 4334,
+      "table_name": "leave_change_log"
+    },
+    {
+      "row_count": 0,
+      "table_name": "leave_ledger_entries"
+    },
+    {
+      "row_count": 6256,
+      "table_name": "leave_requests"
+    },
+    {
+      "row_count": 1,
+      "table_name": "passkey_challenges"
+    },
+    {
+      "row_count": 1,
+      "table_name": "passkey_credentials"
+    },
+    {
+      "row_count": 129,
+      "table_name": "profiles"
+    },
+    {
+      "row_count": 0,
+      "table_name": "pulse_survey_cycles"
+    },
+    {
+      "row_count": 0,
+      "table_name": "pulse_survey_responses"
+    },
+    {
+      "row_count": 6527,
+      "table_name": "push_notification_log"
+    },
+    {
+      "row_count": 1,
+      "table_name": "push_subscriptions"
+    },
+    {
+      "row_count": 0,
+      "table_name": "recognition_entries"
+    },
+    {
+      "row_count": 0,
+      "table_name": "request_quota_buckets"
+    },
+    {
+      "row_count": 0,
+      "table_name": "return_to_work_interviews"
+    },
+    {
+      "row_count": 17926,
+      "table_name": "rota_assignment_source_details"
+    },
+    {
+      "row_count": 45118,
+      "table_name": "rota_assignments"
+    },
+    {
+      "row_count": 3269,
+      "table_name": "rota_change_log"
+    },
+    {
+      "row_count": 625,
+      "table_name": "rota_reclassification_log"
+    },
+    {
+      "row_count": 1,
+      "table_name": "rota_rules"
+    },
+    {
+      "row_count": 0,
+      "table_name": "rpc_access_alerts"
+    },
+    {
+      "row_count": 1,
+      "table_name": "rpc_access_audit"
+    },
+    {
+      "row_count": 35,
+      "table_name": "specialties"
+    },
+    {
+      "row_count": 0,
+      "table_name": "specialty_competency_requirements"
+    },
+    {
+      "row_count": 0,
+      "table_name": "staff_competencies"
+    },
+    {
+      "row_count": 1,
+      "table_name": "staff_practice_preferences"
+    },
+    {
+      "row_count": 33,
+      "table_name": "staff_specialty_preferences"
+    },
+    {
+      "row_count": 0,
+      "table_name": "theatre_name_aliases"
+    },
+    {
+      "row_count": 8350,
+      "table_name": "theatre_session_source_labels"
+    },
+    {
+      "row_count": 19662,
+      "table_name": "theatre_sessions"
+    },
+    {
+      "row_count": 26,
+      "table_name": "theatres"
+    },
+    {
+      "row_count": 0,
+      "table_name": "trainee_targets"
+    },
+    {
+      "row_count": 35,
+      "table_name": "tutorial_audit_alerts"
+    },
+    {
+      "row_count": 1,
+      "table_name": "tutorial_audit_job_state"
+    },
+    {
+      "row_count": 226,
+      "table_name": "tutorial_audit_runs"
+    },
+    {
+      "row_count": 13,
+      "table_name": "tutorial_detection_matches"
+    },
+    {
+      "row_count": 3,
+      "table_name": "user_roles"
+    },
+    {
+      "row_count": 0,
+      "table_name": "validation_custom_non_working_labels"
+    }
+  ],
+  "views": [
+    "access_requests_admin_v",
+    "access_requests_v",
+    "ai_messages_admin_v",
+    "ai_messages_v",
+    "leave_requests_admin_v",
+    "leave_requests_v",
+    "profiles_admin_v",
+    "profiles_v"
+  ],
+  "columns": [
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "access_requests"
+    },
+    {
+      "column_name": "email",
+      "data_type": "text",
+      "table_name": "access_requests"
+    },
+    {
+      "column_name": "full_name",
+      "data_type": "text",
+      "table_name": "access_requests"
+    },
+    {
+      "column_name": "message",
+      "data_type": "text",
+      "table_name": "access_requests"
+    },
+    {
+      "column_name": "status",
+      "data_type": "USER-DEFINED",
+      "table_name": "access_requests"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "access_requests"
+    },
+    {
+      "column_name": "decided_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "access_requests"
+    },
+    {
+      "column_name": "decided_by",
+      "data_type": "uuid",
+      "table_name": "access_requests"
+    },
+    {
+      "column_name": "decision_notes",
+      "data_type": "text",
+      "table_name": "access_requests"
+    },
+    {
+      "column_name": "email_enc",
+      "data_type": "bytea",
+      "table_name": "access_requests"
+    },
+    {
+      "column_name": "email_hash",
+      "data_type": "bytea",
+      "table_name": "access_requests"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "access_requests_admin_v"
+    },
+    {
+      "column_name": "email",
+      "data_type": "text",
+      "table_name": "access_requests_admin_v"
+    },
+    {
+      "column_name": "full_name",
+      "data_type": "text",
+      "table_name": "access_requests_admin_v"
+    },
+    {
+      "column_name": "message",
+      "data_type": "text",
+      "table_name": "access_requests_admin_v"
+    },
+    {
+      "column_name": "status",
+      "data_type": "USER-DEFINED",
+      "table_name": "access_requests_admin_v"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "access_requests_admin_v"
+    },
+    {
+      "column_name": "decided_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "access_requests_admin_v"
+    },
+    {
+      "column_name": "decided_by",
+      "data_type": "uuid",
+      "table_name": "access_requests_admin_v"
+    },
+    {
+      "column_name": "decision_notes",
+      "data_type": "text",
+      "table_name": "access_requests_admin_v"
+    },
+    {
+      "column_name": "email_hash",
+      "data_type": "bytea",
+      "table_name": "access_requests_admin_v"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "access_requests_v"
+    },
+    {
+      "column_name": "email",
+      "data_type": "text",
+      "table_name": "access_requests_v"
+    },
+    {
+      "column_name": "full_name",
+      "data_type": "text",
+      "table_name": "access_requests_v"
+    },
+    {
+      "column_name": "message",
+      "data_type": "text",
+      "table_name": "access_requests_v"
+    },
+    {
+      "column_name": "status",
+      "data_type": "USER-DEFINED",
+      "table_name": "access_requests_v"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "access_requests_v"
+    },
+    {
+      "column_name": "decided_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "access_requests_v"
+    },
+    {
+      "column_name": "decided_by",
+      "data_type": "uuid",
+      "table_name": "access_requests_v"
+    },
+    {
+      "column_name": "decision_notes",
+      "data_type": "text",
+      "table_name": "access_requests_v"
+    },
+    {
+      "column_name": "email_hash",
+      "data_type": "bytea",
+      "table_name": "access_requests_v"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "ai_conversations"
+    },
+    {
+      "column_name": "user_id",
+      "data_type": "uuid",
+      "table_name": "ai_conversations"
+    },
+    {
+      "column_name": "title",
+      "data_type": "text",
+      "table_name": "ai_conversations"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "ai_conversations"
+    },
+    {
+      "column_name": "updated_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "ai_conversations"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "ai_messages"
+    },
+    {
+      "column_name": "conversation_id",
+      "data_type": "uuid",
+      "table_name": "ai_messages"
+    },
+    {
+      "column_name": "user_id",
+      "data_type": "uuid",
+      "table_name": "ai_messages"
+    },
+    {
+      "column_name": "role",
+      "data_type": "USER-DEFINED",
+      "table_name": "ai_messages"
+    },
+    {
+      "column_name": "parts",
+      "data_type": "jsonb",
+      "table_name": "ai_messages"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "ai_messages"
+    },
+    {
+      "column_name": "parts_enc",
+      "data_type": "bytea",
+      "table_name": "ai_messages"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "ai_messages_admin_v"
+    },
+    {
+      "column_name": "conversation_id",
+      "data_type": "uuid",
+      "table_name": "ai_messages_admin_v"
+    },
+    {
+      "column_name": "user_id",
+      "data_type": "uuid",
+      "table_name": "ai_messages_admin_v"
+    },
+    {
+      "column_name": "role",
+      "data_type": "USER-DEFINED",
+      "table_name": "ai_messages_admin_v"
+    },
+    {
+      "column_name": "parts",
+      "data_type": "jsonb",
+      "table_name": "ai_messages_admin_v"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "ai_messages_admin_v"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "ai_messages_v"
+    },
+    {
+      "column_name": "conversation_id",
+      "data_type": "uuid",
+      "table_name": "ai_messages_v"
+    },
+    {
+      "column_name": "user_id",
+      "data_type": "uuid",
+      "table_name": "ai_messages_v"
+    },
+    {
+      "column_name": "role",
+      "data_type": "USER-DEFINED",
+      "table_name": "ai_messages_v"
+    },
+    {
+      "column_name": "parts",
+      "data_type": "jsonb",
+      "table_name": "ai_messages_v"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "ai_messages_v"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "arcp_progress"
+    },
+    {
+      "column_name": "trainee_id",
+      "data_type": "uuid",
+      "table_name": "arcp_progress"
+    },
+    {
+      "column_name": "requirement_id",
+      "data_type": "uuid",
+      "table_name": "arcp_progress"
+    },
+    {
+      "column_name": "current_value",
+      "data_type": "numeric",
+      "table_name": "arcp_progress"
+    },
+    {
+      "column_name": "arcp_date",
+      "data_type": "date",
+      "table_name": "arcp_progress"
+    },
+    {
+      "column_name": "notes",
+      "data_type": "text",
+      "table_name": "arcp_progress"
+    },
+    {
+      "column_name": "last_reviewed_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "arcp_progress"
+    },
+    {
+      "column_name": "updated_by",
+      "data_type": "uuid",
+      "table_name": "arcp_progress"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "arcp_progress"
+    },
+    {
+      "column_name": "updated_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "arcp_progress"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "arcp_requirements"
+    },
+    {
+      "column_name": "training_level",
+      "data_type": "text",
+      "table_name": "arcp_requirements"
+    },
+    {
+      "column_name": "code",
+      "data_type": "text",
+      "table_name": "arcp_requirements"
+    },
+    {
+      "column_name": "label",
+      "data_type": "text",
+      "table_name": "arcp_requirements"
+    },
+    {
+      "column_name": "description",
+      "data_type": "text",
+      "table_name": "arcp_requirements"
+    },
+    {
+      "column_name": "category",
+      "data_type": "text",
+      "table_name": "arcp_requirements"
+    },
+    {
+      "column_name": "target_value",
+      "data_type": "numeric",
+      "table_name": "arcp_requirements"
+    },
+    {
+      "column_name": "unit",
+      "data_type": "text",
+      "table_name": "arcp_requirements"
+    },
+    {
+      "column_name": "sort_order",
+      "data_type": "integer",
+      "table_name": "arcp_requirements"
+    },
+    {
+      "column_name": "active",
+      "data_type": "boolean",
+      "table_name": "arcp_requirements"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "arcp_requirements"
+    },
+    {
+      "column_name": "updated_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "arcp_requirements"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "audit_assistant_memories"
+    },
+    {
+      "column_name": "kind",
+      "data_type": "text",
+      "table_name": "audit_assistant_memories"
+    },
+    {
+      "column_name": "content",
+      "data_type": "text",
+      "table_name": "audit_assistant_memories"
+    },
+    {
+      "column_name": "tags",
+      "data_type": "ARRAY",
+      "table_name": "audit_assistant_memories"
+    },
+    {
+      "column_name": "created_by",
+      "data_type": "uuid",
+      "table_name": "audit_assistant_memories"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "audit_assistant_memories"
+    },
+    {
+      "column_name": "updated_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "audit_assistant_memories"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "chat_stream_leases"
+    },
+    {
+      "column_name": "user_id",
+      "data_type": "uuid",
+      "table_name": "chat_stream_leases"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "chat_stream_leases"
+    },
+    {
+      "column_name": "expires_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "chat_stream_leases"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "clwrota_sync_metrics"
+    },
+    {
+      "column_name": "sync_kind",
+      "data_type": "text",
+      "table_name": "clwrota_sync_metrics"
+    },
+    {
+      "column_name": "run_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "clwrota_sync_metrics"
+    },
+    {
+      "column_name": "ok",
+      "data_type": "boolean",
+      "table_name": "clwrota_sync_metrics"
+    },
+    {
+      "column_name": "duration_ms",
+      "data_type": "integer",
+      "table_name": "clwrota_sync_metrics"
+    },
+    {
+      "column_name": "rows_pulled",
+      "data_type": "integer",
+      "table_name": "clwrota_sync_metrics"
+    },
+    {
+      "column_name": "rows_drafted",
+      "data_type": "integer",
+      "table_name": "clwrota_sync_metrics"
+    },
+    {
+      "column_name": "rows_upserted",
+      "data_type": "integer",
+      "table_name": "clwrota_sync_metrics"
+    },
+    {
+      "column_name": "rows_failed",
+      "data_type": "integer",
+      "table_name": "clwrota_sync_metrics"
+    },
+    {
+      "column_name": "rows_skipped_validation",
+      "data_type": "integer",
+      "table_name": "clwrota_sync_metrics"
+    },
+    {
+      "column_name": "chunks_total",
+      "data_type": "integer",
+      "table_name": "clwrota_sync_metrics"
+    },
+    {
+      "column_name": "chunks_succeeded_first_try",
+      "data_type": "integer",
+      "table_name": "clwrota_sync_metrics"
+    },
+    {
+      "column_name": "chunks_succeeded_after_retry",
+      "data_type": "integer",
+      "table_name": "clwrota_sync_metrics"
+    },
+    {
+      "column_name": "chunks_fell_back_to_per_row",
+      "data_type": "integer",
+      "table_name": "clwrota_sync_metrics"
+    },
+    {
+      "column_name": "per_row_attempts",
+      "data_type": "integer",
+      "table_name": "clwrota_sync_metrics"
+    },
+    {
+      "column_name": "per_row_succeeded",
+      "data_type": "integer",
+      "table_name": "clwrota_sync_metrics"
+    },
+    {
+      "column_name": "per_row_failed",
+      "data_type": "integer",
+      "table_name": "clwrota_sync_metrics"
+    },
+    {
+      "column_name": "upsert_attempts_total",
+      "data_type": "integer",
+      "table_name": "clwrota_sync_metrics"
+    },
+    {
+      "column_name": "upsert_retries_total",
+      "data_type": "integer",
+      "table_name": "clwrota_sync_metrics"
+    },
+    {
+      "column_name": "errors_count",
+      "data_type": "integer",
+      "table_name": "clwrota_sync_metrics"
+    },
+    {
+      "column_name": "notes",
+      "data_type": "text",
+      "table_name": "clwrota_sync_metrics"
+    },
+    {
+      "column_name": "is_backfill",
+      "data_type": "boolean",
+      "table_name": "clwrota_sync_metrics"
+    },
+    {
+      "column_name": "rows_deleted",
+      "data_type": "integer",
+      "table_name": "clwrota_sync_metrics"
+    },
+    {
+      "column_name": "non_working_cleaned",
+      "data_type": "integer",
+      "table_name": "clwrota_sync_metrics"
+    },
+    {
+      "column_name": "step",
+      "data_type": "text",
+      "table_name": "clwrota_sync_rate_limit"
+    },
+    {
+      "column_name": "min_interval_seconds",
+      "data_type": "integer",
+      "table_name": "clwrota_sync_rate_limit"
+    },
+    {
+      "column_name": "last_attempt_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "clwrota_sync_rate_limit"
+    },
+    {
+      "column_name": "last_request_id",
+      "data_type": "bigint",
+      "table_name": "clwrota_sync_rate_limit"
+    },
+    {
+      "column_name": "updated_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "clwrota_sync_rate_limit"
+    },
+    {
+      "column_name": "id",
+      "data_type": "integer",
+      "table_name": "clwrota_sync_state"
+    },
+    {
+      "column_name": "last_sync_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "clwrota_sync_state"
+    },
+    {
+      "column_name": "last_status",
+      "data_type": "text",
+      "table_name": "clwrota_sync_state"
+    },
+    {
+      "column_name": "last_error",
+      "data_type": "text",
+      "table_name": "clwrota_sync_state"
+    },
+    {
+      "column_name": "rota_report_url",
+      "data_type": "text",
+      "table_name": "clwrota_sync_state"
+    },
+    {
+      "column_name": "leave_report_url",
+      "data_type": "text",
+      "table_name": "clwrota_sync_state"
+    },
+    {
+      "column_name": "staff_report_url",
+      "data_type": "text",
+      "table_name": "clwrota_sync_state"
+    },
+    {
+      "column_name": "last_pulled_rows",
+      "data_type": "integer",
+      "table_name": "clwrota_sync_state"
+    },
+    {
+      "column_name": "sync_days_back",
+      "data_type": "integer",
+      "table_name": "clwrota_sync_state"
+    },
+    {
+      "column_name": "sync_days_ahead",
+      "data_type": "integer",
+      "table_name": "clwrota_sync_state"
+    },
+    {
+      "column_name": "auto_reclassify_trainee_solo",
+      "data_type": "boolean",
+      "table_name": "clwrota_sync_state"
+    },
+    {
+      "column_name": "last_successful_rota_sync_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "clwrota_sync_state"
+    },
+    {
+      "column_name": "incremental_days_back",
+      "data_type": "integer",
+      "table_name": "clwrota_sync_state"
+    },
+    {
+      "column_name": "incremental_days_ahead",
+      "data_type": "integer",
+      "table_name": "clwrota_sync_state"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "clwrota_sync_windows"
+    },
+    {
+      "column_name": "started_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "clwrota_sync_windows"
+    },
+    {
+      "column_name": "finished_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "clwrota_sync_windows"
+    },
+    {
+      "column_name": "requested_from",
+      "data_type": "date",
+      "table_name": "clwrota_sync_windows"
+    },
+    {
+      "column_name": "requested_to",
+      "data_type": "date",
+      "table_name": "clwrota_sync_windows"
+    },
+    {
+      "column_name": "covered_from",
+      "data_type": "date",
+      "table_name": "clwrota_sync_windows"
+    },
+    {
+      "column_name": "covered_to",
+      "data_type": "date",
+      "table_name": "clwrota_sync_windows"
+    },
+    {
+      "column_name": "outcome",
+      "data_type": "text",
+      "table_name": "clwrota_sync_windows"
+    },
+    {
+      "column_name": "explicit_window",
+      "data_type": "boolean",
+      "table_name": "clwrota_sync_windows"
+    },
+    {
+      "column_name": "rows_in_window",
+      "data_type": "integer",
+      "table_name": "clwrota_sync_windows"
+    },
+    {
+      "column_name": "rows_skipped",
+      "data_type": "integer",
+      "table_name": "clwrota_sync_windows"
+    },
+    {
+      "column_name": "write_errors",
+      "data_type": "integer",
+      "table_name": "clwrota_sync_windows"
+    },
+    {
+      "column_name": "week_start",
+      "data_type": "date",
+      "table_name": "clwrota_week_status"
+    },
+    {
+      "column_name": "status_code",
+      "data_type": "text",
+      "table_name": "clwrota_week_status"
+    },
+    {
+      "column_name": "source_values",
+      "data_type": "ARRAY",
+      "table_name": "clwrota_week_status"
+    },
+    {
+      "column_name": "rows_seen",
+      "data_type": "integer",
+      "table_name": "clwrota_week_status"
+    },
+    {
+      "column_name": "dates_seen",
+      "data_type": "integer",
+      "table_name": "clwrota_week_status"
+    },
+    {
+      "column_name": "planned_rows",
+      "data_type": "integer",
+      "table_name": "clwrota_week_status"
+    },
+    {
+      "column_name": "actual_rows",
+      "data_type": "integer",
+      "table_name": "clwrota_week_status"
+    },
+    {
+      "column_name": "other_state_rows",
+      "data_type": "integer",
+      "table_name": "clwrota_week_status"
+    },
+    {
+      "column_name": "observed_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "clwrota_week_status"
+    },
+    {
+      "column_name": "first_observed_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "clwrota_week_status"
+    },
+    {
+      "column_name": "status_since",
+      "data_type": "timestamp with time zone",
+      "table_name": "clwrota_week_status"
+    },
+    {
+      "column_name": "previous_status_code",
+      "data_type": "text",
+      "table_name": "clwrota_week_status"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "competencies"
+    },
+    {
+      "column_name": "code",
+      "data_type": "text",
+      "table_name": "competencies"
+    },
+    {
+      "column_name": "name",
+      "data_type": "text",
+      "table_name": "competencies"
+    },
+    {
+      "column_name": "description",
+      "data_type": "text",
+      "table_name": "competencies"
+    },
+    {
+      "column_name": "category",
+      "data_type": "text",
+      "table_name": "competencies"
+    },
+    {
+      "column_name": "applies_to_grades",
+      "data_type": "ARRAY",
+      "table_name": "competencies"
+    },
+    {
+      "column_name": "active",
+      "data_type": "boolean",
+      "table_name": "competencies"
+    },
+    {
+      "column_name": "sort_order",
+      "data_type": "integer",
+      "table_name": "competencies"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "competencies"
+    },
+    {
+      "column_name": "updated_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "competencies"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "custom_rota_rules"
+    },
+    {
+      "column_name": "scope",
+      "data_type": "USER-DEFINED",
+      "table_name": "custom_rota_rules"
+    },
+    {
+      "column_name": "staff_id",
+      "data_type": "uuid",
+      "table_name": "custom_rota_rules"
+    },
+    {
+      "column_name": "grade",
+      "data_type": "text",
+      "table_name": "custom_rota_rules"
+    },
+    {
+      "column_name": "rule_text",
+      "data_type": "text",
+      "table_name": "custom_rota_rules"
+    },
+    {
+      "column_name": "summary",
+      "data_type": "text",
+      "table_name": "custom_rota_rules"
+    },
+    {
+      "column_name": "active",
+      "data_type": "boolean",
+      "table_name": "custom_rota_rules"
+    },
+    {
+      "column_name": "created_by",
+      "data_type": "uuid",
+      "table_name": "custom_rota_rules"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "custom_rota_rules"
+    },
+    {
+      "column_name": "updated_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "custom_rota_rules"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "daily_digest_log"
+    },
+    {
+      "column_name": "staff_id",
+      "data_type": "uuid",
+      "table_name": "daily_digest_log"
+    },
+    {
+      "column_name": "digest_date",
+      "data_type": "date",
+      "table_name": "daily_digest_log"
+    },
+    {
+      "column_name": "status",
+      "data_type": "text",
+      "table_name": "daily_digest_log"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "daily_digest_log"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "duty_type_mappings"
+    },
+    {
+      "column_name": "duty_type",
+      "data_type": "USER-DEFINED",
+      "table_name": "duty_type_mappings"
+    },
+    {
+      "column_name": "pattern",
+      "data_type": "text",
+      "table_name": "duty_type_mappings"
+    },
+    {
+      "column_name": "match_type",
+      "data_type": "text",
+      "table_name": "duty_type_mappings"
+    },
+    {
+      "column_name": "grade_filter",
+      "data_type": "text",
+      "table_name": "duty_type_mappings"
+    },
+    {
+      "column_name": "trainee_seniority_filter",
+      "data_type": "text",
+      "table_name": "duty_type_mappings"
+    },
+    {
+      "column_name": "priority",
+      "data_type": "integer",
+      "table_name": "duty_type_mappings"
+    },
+    {
+      "column_name": "active",
+      "data_type": "boolean",
+      "table_name": "duty_type_mappings"
+    },
+    {
+      "column_name": "notes",
+      "data_type": "text",
+      "table_name": "duty_type_mappings"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "duty_type_mappings"
+    },
+    {
+      "column_name": "updated_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "duty_type_mappings"
+    },
+    {
+      "column_name": "duty_type",
+      "data_type": "USER-DEFINED",
+      "table_name": "duty_type_pool_rules"
+    },
+    {
+      "column_name": "category",
+      "data_type": "text",
+      "table_name": "duty_type_pool_rules"
+    },
+    {
+      "column_name": "notes",
+      "data_type": "text",
+      "table_name": "duty_type_pool_rules"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "duty_type_pool_rules"
+    },
+    {
+      "column_name": "updated_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "duty_type_pool_rules"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "educational_supervisor_assignments"
+    },
+    {
+      "column_name": "trainee_id",
+      "data_type": "uuid",
+      "table_name": "educational_supervisor_assignments"
+    },
+    {
+      "column_name": "supervisor_id",
+      "data_type": "uuid",
+      "table_name": "educational_supervisor_assignments"
+    },
+    {
+      "column_name": "valid_from",
+      "data_type": "date",
+      "table_name": "educational_supervisor_assignments"
+    },
+    {
+      "column_name": "valid_to",
+      "data_type": "date",
+      "table_name": "educational_supervisor_assignments"
+    },
+    {
+      "column_name": "notes",
+      "data_type": "text",
+      "table_name": "educational_supervisor_assignments"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "educational_supervisor_assignments"
+    },
+    {
+      "column_name": "updated_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "educational_supervisor_assignments"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "email_inbound_log"
+    },
+    {
+      "column_name": "from_email",
+      "data_type": "text",
+      "table_name": "email_inbound_log"
+    },
+    {
+      "column_name": "matched_user_id",
+      "data_type": "uuid",
+      "table_name": "email_inbound_log"
+    },
+    {
+      "column_name": "subject",
+      "data_type": "text",
+      "table_name": "email_inbound_log"
+    },
+    {
+      "column_name": "body_text",
+      "data_type": "text",
+      "table_name": "email_inbound_log"
+    },
+    {
+      "column_name": "reply_text",
+      "data_type": "text",
+      "table_name": "email_inbound_log"
+    },
+    {
+      "column_name": "status",
+      "data_type": "text",
+      "table_name": "email_inbound_log"
+    },
+    {
+      "column_name": "error",
+      "data_type": "text",
+      "table_name": "email_inbound_log"
+    },
+    {
+      "column_name": "received_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "email_inbound_log"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "exception_report_comments"
+    },
+    {
+      "column_name": "report_id",
+      "data_type": "uuid",
+      "table_name": "exception_report_comments"
+    },
+    {
+      "column_name": "author_id",
+      "data_type": "uuid",
+      "table_name": "exception_report_comments"
+    },
+    {
+      "column_name": "body",
+      "data_type": "text",
+      "table_name": "exception_report_comments"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "exception_report_comments"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "exception_reports"
+    },
+    {
+      "column_name": "trainee_id",
+      "data_type": "uuid",
+      "table_name": "exception_reports"
+    },
+    {
+      "column_name": "event_date",
+      "data_type": "date",
+      "table_name": "exception_reports"
+    },
+    {
+      "column_name": "event_session",
+      "data_type": "USER-DEFINED",
+      "table_name": "exception_reports"
+    },
+    {
+      "column_name": "category",
+      "data_type": "text",
+      "table_name": "exception_reports"
+    },
+    {
+      "column_name": "immediate_safety_concern",
+      "data_type": "boolean",
+      "table_name": "exception_reports"
+    },
+    {
+      "column_name": "description",
+      "data_type": "text",
+      "table_name": "exception_reports"
+    },
+    {
+      "column_name": "hours_worked_extra",
+      "data_type": "numeric",
+      "table_name": "exception_reports"
+    },
+    {
+      "column_name": "rest_missed_hours",
+      "data_type": "numeric",
+      "table_name": "exception_reports"
+    },
+    {
+      "column_name": "status",
+      "data_type": "text",
+      "table_name": "exception_reports"
+    },
+    {
+      "column_name": "outcome",
+      "data_type": "text",
+      "table_name": "exception_reports"
+    },
+    {
+      "column_name": "outcome_note",
+      "data_type": "text",
+      "table_name": "exception_reports"
+    },
+    {
+      "column_name": "responder_id",
+      "data_type": "uuid",
+      "table_name": "exception_reports"
+    },
+    {
+      "column_name": "acknowledged_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "exception_reports"
+    },
+    {
+      "column_name": "resolved_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "exception_reports"
+    },
+    {
+      "column_name": "due_by",
+      "data_type": "timestamp with time zone",
+      "table_name": "exception_reports"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "exception_reports"
+    },
+    {
+      "column_name": "updated_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "exception_reports"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "fixed_sessions"
+    },
+    {
+      "column_name": "staff_id",
+      "data_type": "uuid",
+      "table_name": "fixed_sessions"
+    },
+    {
+      "column_name": "day_of_week",
+      "data_type": "smallint",
+      "table_name": "fixed_sessions"
+    },
+    {
+      "column_name": "session",
+      "data_type": "USER-DEFINED",
+      "table_name": "fixed_sessions"
+    },
+    {
+      "column_name": "theatre_id",
+      "data_type": "uuid",
+      "table_name": "fixed_sessions"
+    },
+    {
+      "column_name": "description",
+      "data_type": "text",
+      "table_name": "fixed_sessions"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "fixed_sessions"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "icu_audit_alerts"
+    },
+    {
+      "column_name": "run_id",
+      "data_type": "uuid",
+      "table_name": "icu_audit_alerts"
+    },
+    {
+      "column_name": "window_start",
+      "data_type": "date",
+      "table_name": "icu_audit_alerts"
+    },
+    {
+      "column_name": "window_end",
+      "data_type": "date",
+      "table_name": "icu_audit_alerts"
+    },
+    {
+      "column_name": "source_count",
+      "data_type": "integer",
+      "table_name": "icu_audit_alerts"
+    },
+    {
+      "column_name": "audit_count",
+      "data_type": "integer",
+      "table_name": "icu_audit_alerts"
+    },
+    {
+      "column_name": "details",
+      "data_type": "jsonb",
+      "table_name": "icu_audit_alerts"
+    },
+    {
+      "column_name": "acknowledged_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "icu_audit_alerts"
+    },
+    {
+      "column_name": "acknowledged_by",
+      "data_type": "uuid",
+      "table_name": "icu_audit_alerts"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "icu_audit_alerts"
+    },
+    {
+      "column_name": "id",
+      "data_type": "integer",
+      "table_name": "icu_audit_job_state"
+    },
+    {
+      "column_name": "enabled",
+      "data_type": "boolean",
+      "table_name": "icu_audit_job_state"
+    },
+    {
+      "column_name": "paused",
+      "data_type": "boolean",
+      "table_name": "icu_audit_job_state"
+    },
+    {
+      "column_name": "paused_reason",
+      "data_type": "text",
+      "table_name": "icu_audit_job_state"
+    },
+    {
+      "column_name": "lease_until",
+      "data_type": "timestamp with time zone",
+      "table_name": "icu_audit_job_state"
+    },
+    {
+      "column_name": "cursor_start",
+      "data_type": "date",
+      "table_name": "icu_audit_job_state"
+    },
+    {
+      "column_name": "horizon_end",
+      "data_type": "date",
+      "table_name": "icu_audit_job_state"
+    },
+    {
+      "column_name": "pass_started_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "icu_audit_job_state"
+    },
+    {
+      "column_name": "next_pass_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "icu_audit_job_state"
+    },
+    {
+      "column_name": "slice_days",
+      "data_type": "integer",
+      "table_name": "icu_audit_job_state"
+    },
+    {
+      "column_name": "last_run_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "icu_audit_job_state"
+    },
+    {
+      "column_name": "last_error",
+      "data_type": "text",
+      "table_name": "icu_audit_job_state"
+    },
+    {
+      "column_name": "consecutive_failures",
+      "data_type": "integer",
+      "table_name": "icu_audit_job_state"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "icu_audit_job_state"
+    },
+    {
+      "column_name": "updated_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "icu_audit_job_state"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "icu_detection_matches"
+    },
+    {
+      "column_name": "assignment_id",
+      "data_type": "uuid",
+      "table_name": "icu_detection_matches"
+    },
+    {
+      "column_name": "staff_id",
+      "data_type": "uuid",
+      "table_name": "icu_detection_matches"
+    },
+    {
+      "column_name": "session_date",
+      "data_type": "date",
+      "table_name": "icu_detection_matches"
+    },
+    {
+      "column_name": "session",
+      "data_type": "USER-DEFINED",
+      "table_name": "icu_detection_matches"
+    },
+    {
+      "column_name": "duty_type",
+      "data_type": "USER-DEFINED",
+      "table_name": "icu_detection_matches"
+    },
+    {
+      "column_name": "clwrota_external_id",
+      "data_type": "text",
+      "table_name": "icu_detection_matches"
+    },
+    {
+      "column_name": "matched_field",
+      "data_type": "text",
+      "table_name": "icu_detection_matches"
+    },
+    {
+      "column_name": "matched_value",
+      "data_type": "text",
+      "table_name": "icu_detection_matches"
+    },
+    {
+      "column_name": "place_name",
+      "data_type": "text",
+      "table_name": "icu_detection_matches"
+    },
+    {
+      "column_name": "slot_titles",
+      "data_type": "text",
+      "table_name": "icu_detection_matches"
+    },
+    {
+      "column_name": "role_label",
+      "data_type": "text",
+      "table_name": "icu_detection_matches"
+    },
+    {
+      "column_name": "person_label",
+      "data_type": "text",
+      "table_name": "icu_detection_matches"
+    },
+    {
+      "column_name": "pa_credit",
+      "data_type": "numeric",
+      "table_name": "icu_detection_matches"
+    },
+    {
+      "column_name": "attending_consultant_ids",
+      "data_type": "ARRAY",
+      "table_name": "icu_detection_matches"
+    },
+    {
+      "column_name": "source_row",
+      "data_type": "jsonb",
+      "table_name": "icu_detection_matches"
+    },
+    {
+      "column_name": "detected_by",
+      "data_type": "text",
+      "table_name": "icu_detection_matches"
+    },
+    {
+      "column_name": "detected_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "icu_detection_matches"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "icu_detection_matches"
+    },
+    {
+      "column_name": "updated_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "icu_detection_matches"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "icu_sync_runs"
+    },
+    {
+      "column_name": "window_start",
+      "data_type": "date",
+      "table_name": "icu_sync_runs"
+    },
+    {
+      "column_name": "window_end",
+      "data_type": "date",
+      "table_name": "icu_sync_runs"
+    },
+    {
+      "column_name": "source_count",
+      "data_type": "integer",
+      "table_name": "icu_sync_runs"
+    },
+    {
+      "column_name": "audit_count",
+      "data_type": "integer",
+      "table_name": "icu_sync_runs"
+    },
+    {
+      "column_name": "traces_written",
+      "data_type": "integer",
+      "table_name": "icu_sync_runs"
+    },
+    {
+      "column_name": "diverged",
+      "data_type": "boolean",
+      "table_name": "icu_sync_runs"
+    },
+    {
+      "column_name": "ok",
+      "data_type": "boolean",
+      "table_name": "icu_sync_runs"
+    },
+    {
+      "column_name": "error",
+      "data_type": "text",
+      "table_name": "icu_sync_runs"
+    },
+    {
+      "column_name": "duration_ms",
+      "data_type": "integer",
+      "table_name": "icu_sync_runs"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "icu_sync_runs"
+    },
+    {
+      "column_name": "id",
+      "data_type": "integer",
+      "table_name": "icu_sync_state"
+    },
+    {
+      "column_name": "enabled",
+      "data_type": "boolean",
+      "table_name": "icu_sync_state"
+    },
+    {
+      "column_name": "days_back",
+      "data_type": "integer",
+      "table_name": "icu_sync_state"
+    },
+    {
+      "column_name": "days_ahead",
+      "data_type": "integer",
+      "table_name": "icu_sync_state"
+    },
+    {
+      "column_name": "slice_days",
+      "data_type": "integer",
+      "table_name": "icu_sync_state"
+    },
+    {
+      "column_name": "cursor_start",
+      "data_type": "date",
+      "table_name": "icu_sync_state"
+    },
+    {
+      "column_name": "last_run_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "icu_sync_state"
+    },
+    {
+      "column_name": "last_error",
+      "data_type": "text",
+      "table_name": "icu_sync_state"
+    },
+    {
+      "column_name": "consecutive_failures",
+      "data_type": "integer",
+      "table_name": "icu_sync_state"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "icu_sync_state"
+    },
+    {
+      "column_name": "updated_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "icu_sync_state"
+    },
+    {
+      "column_name": "future_cursor_start",
+      "data_type": "date",
+      "table_name": "icu_sync_state"
+    },
+    {
+      "column_name": "item_id",
+      "data_type": "text",
+      "table_name": "inbox_dismissals"
+    },
+    {
+      "column_name": "kind",
+      "data_type": "text",
+      "table_name": "inbox_dismissals"
+    },
+    {
+      "column_name": "dismissed_by",
+      "data_type": "uuid",
+      "table_name": "inbox_dismissals"
+    },
+    {
+      "column_name": "dismissed_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "inbox_dismissals"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "job_plans"
+    },
+    {
+      "column_name": "staff_id",
+      "data_type": "uuid",
+      "table_name": "job_plans"
+    },
+    {
+      "column_name": "total_pas",
+      "data_type": "numeric",
+      "table_name": "job_plans"
+    },
+    {
+      "column_name": "dcc_pas",
+      "data_type": "numeric",
+      "table_name": "job_plans"
+    },
+    {
+      "column_name": "spa_pas",
+      "data_type": "numeric",
+      "table_name": "job_plans"
+    },
+    {
+      "column_name": "ltft",
+      "data_type": "boolean",
+      "table_name": "job_plans"
+    },
+    {
+      "column_name": "ltft_percentage",
+      "data_type": "numeric",
+      "table_name": "job_plans"
+    },
+    {
+      "column_name": "on_call_commitment",
+      "data_type": "text",
+      "table_name": "job_plans"
+    },
+    {
+      "column_name": "notes",
+      "data_type": "text",
+      "table_name": "job_plans"
+    },
+    {
+      "column_name": "valid_from",
+      "data_type": "date",
+      "table_name": "job_plans"
+    },
+    {
+      "column_name": "valid_to",
+      "data_type": "date",
+      "table_name": "job_plans"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "job_plans"
+    },
+    {
+      "column_name": "updated_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "job_plans"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "leave_allowances"
+    },
+    {
+      "column_name": "staff_id",
+      "data_type": "uuid",
+      "table_name": "leave_allowances"
+    },
+    {
+      "column_name": "leave_year_start",
+      "data_type": "date",
+      "table_name": "leave_allowances"
+    },
+    {
+      "column_name": "annual_days",
+      "data_type": "numeric",
+      "table_name": "leave_allowances"
+    },
+    {
+      "column_name": "study_days",
+      "data_type": "numeric",
+      "table_name": "leave_allowances"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "leave_allowances"
+    },
+    {
+      "column_name": "updated_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "leave_allowances"
+    },
+    {
+      "column_name": "professional_days",
+      "data_type": "numeric",
+      "table_name": "leave_allowances"
+    },
+    {
+      "column_name": "carers_days",
+      "data_type": "numeric",
+      "table_name": "leave_allowances"
+    },
+    {
+      "column_name": "parental_days",
+      "data_type": "numeric",
+      "table_name": "leave_allowances"
+    },
+    {
+      "column_name": "compassionate_days",
+      "data_type": "numeric",
+      "table_name": "leave_allowances"
+    },
+    {
+      "column_name": "ltft_fraction",
+      "data_type": "numeric",
+      "table_name": "leave_allowances"
+    },
+    {
+      "column_name": "carry_over_days",
+      "data_type": "numeric",
+      "table_name": "leave_allowances"
+    },
+    {
+      "column_name": "sla_target_days",
+      "data_type": "smallint",
+      "table_name": "leave_allowances"
+    },
+    {
+      "column_name": "study_budget_gbp",
+      "data_type": "numeric",
+      "table_name": "leave_allowances"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "leave_change_log"
+    },
+    {
+      "column_name": "leave_request_id",
+      "data_type": "uuid",
+      "table_name": "leave_change_log"
+    },
+    {
+      "column_name": "staff_id",
+      "data_type": "uuid",
+      "table_name": "leave_change_log"
+    },
+    {
+      "column_name": "action",
+      "data_type": "text",
+      "table_name": "leave_change_log"
+    },
+    {
+      "column_name": "prev_status",
+      "data_type": "text",
+      "table_name": "leave_change_log"
+    },
+    {
+      "column_name": "new_status",
+      "data_type": "text",
+      "table_name": "leave_change_log"
+    },
+    {
+      "column_name": "prev_start_date",
+      "data_type": "date",
+      "table_name": "leave_change_log"
+    },
+    {
+      "column_name": "new_start_date",
+      "data_type": "date",
+      "table_name": "leave_change_log"
+    },
+    {
+      "column_name": "prev_end_date",
+      "data_type": "date",
+      "table_name": "leave_change_log"
+    },
+    {
+      "column_name": "new_end_date",
+      "data_type": "date",
+      "table_name": "leave_change_log"
+    },
+    {
+      "column_name": "prev_type",
+      "data_type": "text",
+      "table_name": "leave_change_log"
+    },
+    {
+      "column_name": "new_type",
+      "data_type": "text",
+      "table_name": "leave_change_log"
+    },
+    {
+      "column_name": "changed_by",
+      "data_type": "uuid",
+      "table_name": "leave_change_log"
+    },
+    {
+      "column_name": "changed_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "leave_change_log"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "leave_ledger_entries"
+    },
+    {
+      "column_name": "staff_id",
+      "data_type": "uuid",
+      "table_name": "leave_ledger_entries"
+    },
+    {
+      "column_name": "entry_date",
+      "data_type": "date",
+      "table_name": "leave_ledger_entries"
+    },
+    {
+      "column_name": "kind",
+      "data_type": "text",
+      "table_name": "leave_ledger_entries"
+    },
+    {
+      "column_name": "hours",
+      "data_type": "numeric",
+      "table_name": "leave_ledger_entries"
+    },
+    {
+      "column_name": "reason",
+      "data_type": "text",
+      "table_name": "leave_ledger_entries"
+    },
+    {
+      "column_name": "reason_enc",
+      "data_type": "bytea",
+      "table_name": "leave_ledger_entries"
+    },
+    {
+      "column_name": "related_leave_request_id",
+      "data_type": "uuid",
+      "table_name": "leave_ledger_entries"
+    },
+    {
+      "column_name": "created_by",
+      "data_type": "uuid",
+      "table_name": "leave_ledger_entries"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "leave_ledger_entries"
+    },
+    {
+      "column_name": "updated_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "leave_ledger_entries"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "leave_requests"
+    },
+    {
+      "column_name": "staff_id",
+      "data_type": "uuid",
+      "table_name": "leave_requests"
+    },
+    {
+      "column_name": "type",
+      "data_type": "USER-DEFINED",
+      "table_name": "leave_requests"
+    },
+    {
+      "column_name": "start_date",
+      "data_type": "date",
+      "table_name": "leave_requests"
+    },
+    {
+      "column_name": "end_date",
+      "data_type": "date",
+      "table_name": "leave_requests"
+    },
+    {
+      "column_name": "half_day_start",
+      "data_type": "USER-DEFINED",
+      "table_name": "leave_requests"
+    },
+    {
+      "column_name": "half_day_end",
+      "data_type": "USER-DEFINED",
+      "table_name": "leave_requests"
+    },
+    {
+      "column_name": "reason",
+      "data_type": "text",
+      "table_name": "leave_requests"
+    },
+    {
+      "column_name": "status",
+      "data_type": "USER-DEFINED",
+      "table_name": "leave_requests"
+    },
+    {
+      "column_name": "decided_by",
+      "data_type": "uuid",
+      "table_name": "leave_requests"
+    },
+    {
+      "column_name": "decided_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "leave_requests"
+    },
+    {
+      "column_name": "decision_notes",
+      "data_type": "text",
+      "table_name": "leave_requests"
+    },
+    {
+      "column_name": "conflict_notes",
+      "data_type": "text",
+      "table_name": "leave_requests"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "leave_requests"
+    },
+    {
+      "column_name": "updated_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "leave_requests"
+    },
+    {
+      "column_name": "reserve_listed_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "leave_requests"
+    },
+    {
+      "column_name": "clwrota_external_id",
+      "data_type": "text",
+      "table_name": "leave_requests"
+    },
+    {
+      "column_name": "reason_enc",
+      "data_type": "bytea",
+      "table_name": "leave_requests"
+    },
+    {
+      "column_name": "decision_notes_enc",
+      "data_type": "bytea",
+      "table_name": "leave_requests"
+    },
+    {
+      "column_name": "conflict_notes_enc",
+      "data_type": "bytea",
+      "table_name": "leave_requests"
+    },
+    {
+      "column_name": "study_cost_gbp",
+      "data_type": "numeric",
+      "table_name": "leave_requests"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "leave_requests_admin_v"
+    },
+    {
+      "column_name": "staff_id",
+      "data_type": "uuid",
+      "table_name": "leave_requests_admin_v"
+    },
+    {
+      "column_name": "type",
+      "data_type": "USER-DEFINED",
+      "table_name": "leave_requests_admin_v"
+    },
+    {
+      "column_name": "start_date",
+      "data_type": "date",
+      "table_name": "leave_requests_admin_v"
+    },
+    {
+      "column_name": "end_date",
+      "data_type": "date",
+      "table_name": "leave_requests_admin_v"
+    },
+    {
+      "column_name": "half_day_start",
+      "data_type": "USER-DEFINED",
+      "table_name": "leave_requests_admin_v"
+    },
+    {
+      "column_name": "half_day_end",
+      "data_type": "USER-DEFINED",
+      "table_name": "leave_requests_admin_v"
+    },
+    {
+      "column_name": "reason",
+      "data_type": "text",
+      "table_name": "leave_requests_admin_v"
+    },
+    {
+      "column_name": "status",
+      "data_type": "USER-DEFINED",
+      "table_name": "leave_requests_admin_v"
+    },
+    {
+      "column_name": "decided_by",
+      "data_type": "uuid",
+      "table_name": "leave_requests_admin_v"
+    },
+    {
+      "column_name": "decided_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "leave_requests_admin_v"
+    },
+    {
+      "column_name": "decision_notes",
+      "data_type": "text",
+      "table_name": "leave_requests_admin_v"
+    },
+    {
+      "column_name": "conflict_notes",
+      "data_type": "text",
+      "table_name": "leave_requests_admin_v"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "leave_requests_admin_v"
+    },
+    {
+      "column_name": "updated_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "leave_requests_admin_v"
+    },
+    {
+      "column_name": "reserve_listed_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "leave_requests_admin_v"
+    },
+    {
+      "column_name": "clwrota_external_id",
+      "data_type": "text",
+      "table_name": "leave_requests_admin_v"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "leave_requests_v"
+    },
+    {
+      "column_name": "staff_id",
+      "data_type": "uuid",
+      "table_name": "leave_requests_v"
+    },
+    {
+      "column_name": "type",
+      "data_type": "USER-DEFINED",
+      "table_name": "leave_requests_v"
+    },
+    {
+      "column_name": "start_date",
+      "data_type": "date",
+      "table_name": "leave_requests_v"
+    },
+    {
+      "column_name": "end_date",
+      "data_type": "date",
+      "table_name": "leave_requests_v"
+    },
+    {
+      "column_name": "half_day_start",
+      "data_type": "USER-DEFINED",
+      "table_name": "leave_requests_v"
+    },
+    {
+      "column_name": "half_day_end",
+      "data_type": "USER-DEFINED",
+      "table_name": "leave_requests_v"
+    },
+    {
+      "column_name": "reason",
+      "data_type": "text",
+      "table_name": "leave_requests_v"
+    },
+    {
+      "column_name": "status",
+      "data_type": "USER-DEFINED",
+      "table_name": "leave_requests_v"
+    },
+    {
+      "column_name": "decided_by",
+      "data_type": "uuid",
+      "table_name": "leave_requests_v"
+    },
+    {
+      "column_name": "decided_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "leave_requests_v"
+    },
+    {
+      "column_name": "decision_notes",
+      "data_type": "text",
+      "table_name": "leave_requests_v"
+    },
+    {
+      "column_name": "conflict_notes",
+      "data_type": "text",
+      "table_name": "leave_requests_v"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "leave_requests_v"
+    },
+    {
+      "column_name": "updated_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "leave_requests_v"
+    },
+    {
+      "column_name": "reserve_listed_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "leave_requests_v"
+    },
+    {
+      "column_name": "clwrota_external_id",
+      "data_type": "text",
+      "table_name": "leave_requests_v"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "passkey_challenges"
+    },
+    {
+      "column_name": "user_id",
+      "data_type": "uuid",
+      "table_name": "passkey_challenges"
+    },
+    {
+      "column_name": "email_hash",
+      "data_type": "bytea",
+      "table_name": "passkey_challenges"
+    },
+    {
+      "column_name": "challenge",
+      "data_type": "text",
+      "table_name": "passkey_challenges"
+    },
+    {
+      "column_name": "purpose",
+      "data_type": "text",
+      "table_name": "passkey_challenges"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "passkey_challenges"
+    },
+    {
+      "column_name": "expires_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "passkey_challenges"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "passkey_credentials"
+    },
+    {
+      "column_name": "user_id",
+      "data_type": "uuid",
+      "table_name": "passkey_credentials"
+    },
+    {
+      "column_name": "credential_id",
+      "data_type": "text",
+      "table_name": "passkey_credentials"
+    },
+    {
+      "column_name": "public_key",
+      "data_type": "text",
+      "table_name": "passkey_credentials"
+    },
+    {
+      "column_name": "counter",
+      "data_type": "bigint",
+      "table_name": "passkey_credentials"
+    },
+    {
+      "column_name": "transports",
+      "data_type": "ARRAY",
+      "table_name": "passkey_credentials"
+    },
+    {
+      "column_name": "device_name",
+      "data_type": "text",
+      "table_name": "passkey_credentials"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "passkey_credentials"
+    },
+    {
+      "column_name": "last_used_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "passkey_credentials"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "profiles"
+    },
+    {
+      "column_name": "email",
+      "data_type": "text",
+      "table_name": "profiles"
+    },
+    {
+      "column_name": "full_name",
+      "data_type": "text",
+      "table_name": "profiles"
+    },
+    {
+      "column_name": "grade",
+      "data_type": "USER-DEFINED",
+      "table_name": "profiles"
+    },
+    {
+      "column_name": "training_level",
+      "data_type": "text",
+      "table_name": "profiles"
+    },
+    {
+      "column_name": "gmc_number",
+      "data_type": "text",
+      "table_name": "profiles"
+    },
+    {
+      "column_name": "start_date",
+      "data_type": "date",
+      "table_name": "profiles"
+    },
+    {
+      "column_name": "active",
+      "data_type": "boolean",
+      "table_name": "profiles"
+    },
+    {
+      "column_name": "clwrota_external_id",
+      "data_type": "text",
+      "table_name": "profiles"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "profiles"
+    },
+    {
+      "column_name": "updated_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "profiles"
+    },
+    {
+      "column_name": "rotation_end_date",
+      "data_type": "date",
+      "table_name": "profiles"
+    },
+    {
+      "column_name": "ltft_days_off",
+      "data_type": "ARRAY",
+      "table_name": "profiles"
+    },
+    {
+      "column_name": "left_at",
+      "data_type": "date",
+      "table_name": "profiles"
+    },
+    {
+      "column_name": "calendar_feed_token",
+      "data_type": "text",
+      "table_name": "profiles"
+    },
+    {
+      "column_name": "email_enc",
+      "data_type": "bytea",
+      "table_name": "profiles"
+    },
+    {
+      "column_name": "email_hash",
+      "data_type": "bytea",
+      "table_name": "profiles"
+    },
+    {
+      "column_name": "gmc_number_enc",
+      "data_type": "bytea",
+      "table_name": "profiles"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "profiles_admin_v"
+    },
+    {
+      "column_name": "email",
+      "data_type": "text",
+      "table_name": "profiles_admin_v"
+    },
+    {
+      "column_name": "full_name",
+      "data_type": "text",
+      "table_name": "profiles_admin_v"
+    },
+    {
+      "column_name": "grade",
+      "data_type": "USER-DEFINED",
+      "table_name": "profiles_admin_v"
+    },
+    {
+      "column_name": "training_level",
+      "data_type": "text",
+      "table_name": "profiles_admin_v"
+    },
+    {
+      "column_name": "gmc_number",
+      "data_type": "text",
+      "table_name": "profiles_admin_v"
+    },
+    {
+      "column_name": "start_date",
+      "data_type": "date",
+      "table_name": "profiles_admin_v"
+    },
+    {
+      "column_name": "active",
+      "data_type": "boolean",
+      "table_name": "profiles_admin_v"
+    },
+    {
+      "column_name": "clwrota_external_id",
+      "data_type": "text",
+      "table_name": "profiles_admin_v"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "profiles_admin_v"
+    },
+    {
+      "column_name": "updated_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "profiles_admin_v"
+    },
+    {
+      "column_name": "rotation_end_date",
+      "data_type": "date",
+      "table_name": "profiles_admin_v"
+    },
+    {
+      "column_name": "ltft_days_off",
+      "data_type": "ARRAY",
+      "table_name": "profiles_admin_v"
+    },
+    {
+      "column_name": "left_at",
+      "data_type": "date",
+      "table_name": "profiles_admin_v"
+    },
+    {
+      "column_name": "calendar_feed_token",
+      "data_type": "text",
+      "table_name": "profiles_admin_v"
+    },
+    {
+      "column_name": "email_hash",
+      "data_type": "bytea",
+      "table_name": "profiles_admin_v"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "profiles_v"
+    },
+    {
+      "column_name": "email",
+      "data_type": "text",
+      "table_name": "profiles_v"
+    },
+    {
+      "column_name": "full_name",
+      "data_type": "text",
+      "table_name": "profiles_v"
+    },
+    {
+      "column_name": "grade",
+      "data_type": "USER-DEFINED",
+      "table_name": "profiles_v"
+    },
+    {
+      "column_name": "training_level",
+      "data_type": "text",
+      "table_name": "profiles_v"
+    },
+    {
+      "column_name": "gmc_number",
+      "data_type": "text",
+      "table_name": "profiles_v"
+    },
+    {
+      "column_name": "start_date",
+      "data_type": "date",
+      "table_name": "profiles_v"
+    },
+    {
+      "column_name": "active",
+      "data_type": "boolean",
+      "table_name": "profiles_v"
+    },
+    {
+      "column_name": "clwrota_external_id",
+      "data_type": "text",
+      "table_name": "profiles_v"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "profiles_v"
+    },
+    {
+      "column_name": "updated_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "profiles_v"
+    },
+    {
+      "column_name": "rotation_end_date",
+      "data_type": "date",
+      "table_name": "profiles_v"
+    },
+    {
+      "column_name": "ltft_days_off",
+      "data_type": "ARRAY",
+      "table_name": "profiles_v"
+    },
+    {
+      "column_name": "left_at",
+      "data_type": "date",
+      "table_name": "profiles_v"
+    },
+    {
+      "column_name": "calendar_feed_token",
+      "data_type": "text",
+      "table_name": "profiles_v"
+    },
+    {
+      "column_name": "email_hash",
+      "data_type": "bytea",
+      "table_name": "profiles_v"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "pulse_survey_cycles"
+    },
+    {
+      "column_name": "opens_at",
+      "data_type": "date",
+      "table_name": "pulse_survey_cycles"
+    },
+    {
+      "column_name": "closes_at",
+      "data_type": "date",
+      "table_name": "pulse_survey_cycles"
+    },
+    {
+      "column_name": "question_1",
+      "data_type": "text",
+      "table_name": "pulse_survey_cycles"
+    },
+    {
+      "column_name": "question_2",
+      "data_type": "text",
+      "table_name": "pulse_survey_cycles"
+    },
+    {
+      "column_name": "question_3",
+      "data_type": "text",
+      "table_name": "pulse_survey_cycles"
+    },
+    {
+      "column_name": "active",
+      "data_type": "boolean",
+      "table_name": "pulse_survey_cycles"
+    },
+    {
+      "column_name": "created_by",
+      "data_type": "uuid",
+      "table_name": "pulse_survey_cycles"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "pulse_survey_cycles"
+    },
+    {
+      "column_name": "updated_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "pulse_survey_cycles"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "pulse_survey_responses"
+    },
+    {
+      "column_name": "cycle_id",
+      "data_type": "uuid",
+      "table_name": "pulse_survey_responses"
+    },
+    {
+      "column_name": "staff_id",
+      "data_type": "uuid",
+      "table_name": "pulse_survey_responses"
+    },
+    {
+      "column_name": "score_1",
+      "data_type": "smallint",
+      "table_name": "pulse_survey_responses"
+    },
+    {
+      "column_name": "score_2",
+      "data_type": "smallint",
+      "table_name": "pulse_survey_responses"
+    },
+    {
+      "column_name": "score_3",
+      "data_type": "smallint",
+      "table_name": "pulse_survey_responses"
+    },
+    {
+      "column_name": "comment",
+      "data_type": "text",
+      "table_name": "pulse_survey_responses"
+    },
+    {
+      "column_name": "comment_enc",
+      "data_type": "bytea",
+      "table_name": "pulse_survey_responses"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "pulse_survey_responses"
+    },
+    {
+      "column_name": "updated_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "pulse_survey_responses"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "push_notification_log"
+    },
+    {
+      "column_name": "change_log_id",
+      "data_type": "uuid",
+      "table_name": "push_notification_log"
+    },
+    {
+      "column_name": "subscription_id",
+      "data_type": "uuid",
+      "table_name": "push_notification_log"
+    },
+    {
+      "column_name": "staff_id",
+      "data_type": "uuid",
+      "table_name": "push_notification_log"
+    },
+    {
+      "column_name": "status",
+      "data_type": "text",
+      "table_name": "push_notification_log"
+    },
+    {
+      "column_name": "error",
+      "data_type": "text",
+      "table_name": "push_notification_log"
+    },
+    {
+      "column_name": "sent_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "push_notification_log"
+    },
+    {
+      "column_name": "leave_change_log_id",
+      "data_type": "uuid",
+      "table_name": "push_notification_log"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "push_subscriptions"
+    },
+    {
+      "column_name": "user_id",
+      "data_type": "uuid",
+      "table_name": "push_subscriptions"
+    },
+    {
+      "column_name": "endpoint",
+      "data_type": "text",
+      "table_name": "push_subscriptions"
+    },
+    {
+      "column_name": "p256dh",
+      "data_type": "text",
+      "table_name": "push_subscriptions"
+    },
+    {
+      "column_name": "auth",
+      "data_type": "text",
+      "table_name": "push_subscriptions"
+    },
+    {
+      "column_name": "user_agent",
+      "data_type": "text",
+      "table_name": "push_subscriptions"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "push_subscriptions"
+    },
+    {
+      "column_name": "last_used_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "push_subscriptions"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "recognition_entries"
+    },
+    {
+      "column_name": "staff_id",
+      "data_type": "uuid",
+      "table_name": "recognition_entries"
+    },
+    {
+      "column_name": "from_user_id",
+      "data_type": "uuid",
+      "table_name": "recognition_entries"
+    },
+    {
+      "column_name": "category",
+      "data_type": "text",
+      "table_name": "recognition_entries"
+    },
+    {
+      "column_name": "message",
+      "data_type": "text",
+      "table_name": "recognition_entries"
+    },
+    {
+      "column_name": "message_enc",
+      "data_type": "bytea",
+      "table_name": "recognition_entries"
+    },
+    {
+      "column_name": "is_public",
+      "data_type": "boolean",
+      "table_name": "recognition_entries"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "recognition_entries"
+    },
+    {
+      "column_name": "updated_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "recognition_entries"
+    },
+    {
+      "column_name": "bucket",
+      "data_type": "text",
+      "table_name": "request_quota_buckets"
+    },
+    {
+      "column_name": "window_start",
+      "data_type": "timestamp with time zone",
+      "table_name": "request_quota_buckets"
+    },
+    {
+      "column_name": "hits",
+      "data_type": "integer",
+      "table_name": "request_quota_buckets"
+    },
+    {
+      "column_name": "bytes",
+      "data_type": "bigint",
+      "table_name": "request_quota_buckets"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "return_to_work_interviews"
+    },
+    {
+      "column_name": "leave_request_id",
+      "data_type": "uuid",
+      "table_name": "return_to_work_interviews"
+    },
+    {
+      "column_name": "staff_id",
+      "data_type": "uuid",
+      "table_name": "return_to_work_interviews"
+    },
+    {
+      "column_name": "conducted_by",
+      "data_type": "uuid",
+      "table_name": "return_to_work_interviews"
+    },
+    {
+      "column_name": "conducted_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "return_to_work_interviews"
+    },
+    {
+      "column_name": "fitness_confirmed",
+      "data_type": "boolean",
+      "table_name": "return_to_work_interviews"
+    },
+    {
+      "column_name": "reasonable_adjustments",
+      "data_type": "text",
+      "table_name": "return_to_work_interviews"
+    },
+    {
+      "column_name": "reasonable_adjustments_enc",
+      "data_type": "bytea",
+      "table_name": "return_to_work_interviews"
+    },
+    {
+      "column_name": "follow_up_required",
+      "data_type": "boolean",
+      "table_name": "return_to_work_interviews"
+    },
+    {
+      "column_name": "follow_up_date",
+      "data_type": "date",
+      "table_name": "return_to_work_interviews"
+    },
+    {
+      "column_name": "notes",
+      "data_type": "text",
+      "table_name": "return_to_work_interviews"
+    },
+    {
+      "column_name": "notes_enc",
+      "data_type": "bytea",
+      "table_name": "return_to_work_interviews"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "return_to_work_interviews"
+    },
+    {
+      "column_name": "updated_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "return_to_work_interviews"
+    },
+    {
+      "column_name": "clwrota_external_id",
+      "data_type": "text",
+      "table_name": "rota_assignment_source_details"
+    },
+    {
+      "column_name": "slot_titles",
+      "data_type": "ARRAY",
+      "table_name": "rota_assignment_source_details"
+    },
+    {
+      "column_name": "slot_notes",
+      "data_type": "ARRAY",
+      "table_name": "rota_assignment_source_details"
+    },
+    {
+      "column_name": "slot_speciality",
+      "data_type": "text",
+      "table_name": "rota_assignment_source_details"
+    },
+    {
+      "column_name": "place_name",
+      "data_type": "text",
+      "table_name": "rota_assignment_source_details"
+    },
+    {
+      "column_name": "place_local_id",
+      "data_type": "text",
+      "table_name": "rota_assignment_source_details"
+    },
+    {
+      "column_name": "place_category",
+      "data_type": "text",
+      "table_name": "rota_assignment_source_details"
+    },
+    {
+      "column_name": "place_notes",
+      "data_type": "ARRAY",
+      "table_name": "rota_assignment_source_details"
+    },
+    {
+      "column_name": "session_label",
+      "data_type": "text",
+      "table_name": "rota_assignment_source_details"
+    },
+    {
+      "column_name": "role_name",
+      "data_type": "text",
+      "table_name": "rota_assignment_source_details"
+    },
+    {
+      "column_name": "role_category",
+      "data_type": "text",
+      "table_name": "rota_assignment_source_details"
+    },
+    {
+      "column_name": "assignment_type",
+      "data_type": "text",
+      "table_name": "rota_assignment_source_details"
+    },
+    {
+      "column_name": "extra_type_name",
+      "data_type": "text",
+      "table_name": "rota_assignment_source_details"
+    },
+    {
+      "column_name": "extra_type_description",
+      "data_type": "text",
+      "table_name": "rota_assignment_source_details"
+    },
+    {
+      "column_name": "source_state",
+      "data_type": "text",
+      "table_name": "rota_assignment_source_details"
+    },
+    {
+      "column_name": "source_rota_status",
+      "data_type": "text",
+      "table_name": "rota_assignment_source_details"
+    },
+    {
+      "column_name": "start_time",
+      "data_type": "timestamp with time zone",
+      "table_name": "rota_assignment_source_details"
+    },
+    {
+      "column_name": "end_time",
+      "data_type": "timestamp with time zone",
+      "table_name": "rota_assignment_source_details"
+    },
+    {
+      "column_name": "duration",
+      "data_type": "interval",
+      "table_name": "rota_assignment_source_details"
+    },
+    {
+      "column_name": "pa_value",
+      "data_type": "numeric",
+      "table_name": "rota_assignment_source_details"
+    },
+    {
+      "column_name": "values_truncated",
+      "data_type": "boolean",
+      "table_name": "rota_assignment_source_details"
+    },
+    {
+      "column_name": "collapsed_rows",
+      "data_type": "jsonb",
+      "table_name": "rota_assignment_source_details"
+    },
+    {
+      "column_name": "last_seen_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "rota_assignment_source_details"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "rota_assignment_source_details"
+    },
+    {
+      "column_name": "updated_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "rota_assignment_source_details"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "rota_assignments"
+    },
+    {
+      "column_name": "session_date",
+      "data_type": "date",
+      "table_name": "rota_assignments"
+    },
+    {
+      "column_name": "session",
+      "data_type": "USER-DEFINED",
+      "table_name": "rota_assignments"
+    },
+    {
+      "column_name": "staff_id",
+      "data_type": "uuid",
+      "table_name": "rota_assignments"
+    },
+    {
+      "column_name": "theatre_session_id",
+      "data_type": "uuid",
+      "table_name": "rota_assignments"
+    },
+    {
+      "column_name": "role_on_list",
+      "data_type": "USER-DEFINED",
+      "table_name": "rota_assignments"
+    },
+    {
+      "column_name": "supervisor_id",
+      "data_type": "uuid",
+      "table_name": "rota_assignments"
+    },
+    {
+      "column_name": "notes",
+      "data_type": "text",
+      "table_name": "rota_assignments"
+    },
+    {
+      "column_name": "source",
+      "data_type": "USER-DEFINED",
+      "table_name": "rota_assignments"
+    },
+    {
+      "column_name": "clwrota_external_id",
+      "data_type": "text",
+      "table_name": "rota_assignments"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "rota_assignments"
+    },
+    {
+      "column_name": "updated_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "rota_assignments"
+    },
+    {
+      "column_name": "duty_type",
+      "data_type": "USER-DEFINED",
+      "table_name": "rota_assignments"
+    },
+    {
+      "column_name": "locally_modified",
+      "data_type": "boolean",
+      "table_name": "rota_assignments"
+    },
+    {
+      "column_name": "is_non_sag",
+      "data_type": "boolean",
+      "table_name": "rota_assignments"
+    },
+    {
+      "column_name": "extra_type",
+      "data_type": "text",
+      "table_name": "rota_assignments"
+    },
+    {
+      "column_name": "pa_credit",
+      "data_type": "numeric",
+      "table_name": "rota_assignments"
+    },
+    {
+      "column_name": "attending_consultant_ids",
+      "data_type": "ARRAY",
+      "table_name": "rota_assignments"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "rota_change_log"
+    },
+    {
+      "column_name": "assignment_id",
+      "data_type": "uuid",
+      "table_name": "rota_change_log"
+    },
+    {
+      "column_name": "action",
+      "data_type": "text",
+      "table_name": "rota_change_log"
+    },
+    {
+      "column_name": "session_date",
+      "data_type": "date",
+      "table_name": "rota_change_log"
+    },
+    {
+      "column_name": "session",
+      "data_type": "USER-DEFINED",
+      "table_name": "rota_change_log"
+    },
+    {
+      "column_name": "staff_id",
+      "data_type": "uuid",
+      "table_name": "rota_change_log"
+    },
+    {
+      "column_name": "session_start_ts",
+      "data_type": "timestamp with time zone",
+      "table_name": "rota_change_log"
+    },
+    {
+      "column_name": "changed_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "rota_change_log"
+    },
+    {
+      "column_name": "hours_before_session",
+      "data_type": "numeric",
+      "table_name": "rota_change_log"
+    },
+    {
+      "column_name": "changed_by",
+      "data_type": "uuid",
+      "table_name": "rota_change_log"
+    },
+    {
+      "column_name": "prev_theatre_session_id",
+      "data_type": "uuid",
+      "table_name": "rota_change_log"
+    },
+    {
+      "column_name": "new_theatre_session_id",
+      "data_type": "uuid",
+      "table_name": "rota_change_log"
+    },
+    {
+      "column_name": "prev_staff_id",
+      "data_type": "uuid",
+      "table_name": "rota_change_log"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "rota_reclassification_log"
+    },
+    {
+      "column_name": "sync_run_id",
+      "data_type": "uuid",
+      "table_name": "rota_reclassification_log"
+    },
+    {
+      "column_name": "assignment_id",
+      "data_type": "uuid",
+      "table_name": "rota_reclassification_log"
+    },
+    {
+      "column_name": "from_role",
+      "data_type": "USER-DEFINED",
+      "table_name": "rota_reclassification_log"
+    },
+    {
+      "column_name": "to_role",
+      "data_type": "USER-DEFINED",
+      "table_name": "rota_reclassification_log"
+    },
+    {
+      "column_name": "reason",
+      "data_type": "text",
+      "table_name": "rota_reclassification_log"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "rota_reclassification_log"
+    },
+    {
+      "column_name": "id",
+      "data_type": "integer",
+      "table_name": "rota_rules"
+    },
+    {
+      "column_name": "sessions_per_pa",
+      "data_type": "numeric",
+      "table_name": "rota_rules"
+    },
+    {
+      "column_name": "default_dcc_pas",
+      "data_type": "numeric",
+      "table_name": "rota_rules"
+    },
+    {
+      "column_name": "default_spa_pas",
+      "data_type": "numeric",
+      "table_name": "rota_rules"
+    },
+    {
+      "column_name": "default_total_pas",
+      "data_type": "numeric",
+      "table_name": "rota_rules"
+    },
+    {
+      "column_name": "max_sessions_per_week",
+      "data_type": "numeric",
+      "table_name": "rota_rules"
+    },
+    {
+      "column_name": "max_consecutive_days",
+      "data_type": "integer",
+      "table_name": "rota_rules"
+    },
+    {
+      "column_name": "min_rest_hours",
+      "data_type": "integer",
+      "table_name": "rota_rules"
+    },
+    {
+      "column_name": "oncall_pa_credit",
+      "data_type": "numeric",
+      "table_name": "rota_rules"
+    },
+    {
+      "column_name": "weekend_pa_credit",
+      "data_type": "numeric",
+      "table_name": "rota_rules"
+    },
+    {
+      "column_name": "ltft_round_to",
+      "data_type": "numeric",
+      "table_name": "rota_rules"
+    },
+    {
+      "column_name": "honour_fixed_sessions",
+      "data_type": "boolean",
+      "table_name": "rota_rules"
+    },
+    {
+      "column_name": "allow_back_to_back_oncall",
+      "data_type": "boolean",
+      "table_name": "rota_rules"
+    },
+    {
+      "column_name": "post_nights_off_days",
+      "data_type": "integer",
+      "table_name": "rota_rules"
+    },
+    {
+      "column_name": "notes",
+      "data_type": "text",
+      "table_name": "rota_rules"
+    },
+    {
+      "column_name": "updated_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "rota_rules"
+    },
+    {
+      "column_name": "updated_by",
+      "data_type": "uuid",
+      "table_name": "rota_rules"
+    },
+    {
+      "column_name": "trainee_at_risk_pct",
+      "data_type": "integer",
+      "table_name": "rota_rules"
+    },
+    {
+      "column_name": "trainee_behind_pct",
+      "data_type": "integer",
+      "table_name": "rota_rules"
+    },
+    {
+      "column_name": "id",
+      "data_type": "bigint",
+      "table_name": "rpc_access_alerts"
+    },
+    {
+      "column_name": "alert_type",
+      "data_type": "text",
+      "table_name": "rpc_access_alerts"
+    },
+    {
+      "column_name": "rpc_name",
+      "data_type": "text",
+      "table_name": "rpc_access_alerts"
+    },
+    {
+      "column_name": "subject_user",
+      "data_type": "uuid",
+      "table_name": "rpc_access_alerts"
+    },
+    {
+      "column_name": "window_start",
+      "data_type": "timestamp with time zone",
+      "table_name": "rpc_access_alerts"
+    },
+    {
+      "column_name": "window_end",
+      "data_type": "timestamp with time zone",
+      "table_name": "rpc_access_alerts"
+    },
+    {
+      "column_name": "call_count",
+      "data_type": "integer",
+      "table_name": "rpc_access_alerts"
+    },
+    {
+      "column_name": "threshold",
+      "data_type": "integer",
+      "table_name": "rpc_access_alerts"
+    },
+    {
+      "column_name": "details",
+      "data_type": "jsonb",
+      "table_name": "rpc_access_alerts"
+    },
+    {
+      "column_name": "acknowledged_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "rpc_access_alerts"
+    },
+    {
+      "column_name": "acknowledged_by",
+      "data_type": "uuid",
+      "table_name": "rpc_access_alerts"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "rpc_access_alerts"
+    },
+    {
+      "column_name": "id",
+      "data_type": "bigint",
+      "table_name": "rpc_access_audit"
+    },
+    {
+      "column_name": "rpc_name",
+      "data_type": "text",
+      "table_name": "rpc_access_audit"
+    },
+    {
+      "column_name": "called_by",
+      "data_type": "uuid",
+      "table_name": "rpc_access_audit"
+    },
+    {
+      "column_name": "db_role",
+      "data_type": "text",
+      "table_name": "rpc_access_audit"
+    },
+    {
+      "column_name": "row_count",
+      "data_type": "integer",
+      "table_name": "rpc_access_audit"
+    },
+    {
+      "column_name": "args",
+      "data_type": "jsonb",
+      "table_name": "rpc_access_audit"
+    },
+    {
+      "column_name": "called_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "rpc_access_audit"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "specialties"
+    },
+    {
+      "column_name": "name",
+      "data_type": "text",
+      "table_name": "specialties"
+    },
+    {
+      "column_name": "is_trainee_bucket",
+      "data_type": "boolean",
+      "table_name": "specialties"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "specialties"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "specialty_competency_requirements"
+    },
+    {
+      "column_name": "specialty_id",
+      "data_type": "uuid",
+      "table_name": "specialty_competency_requirements"
+    },
+    {
+      "column_name": "competency_id",
+      "data_type": "uuid",
+      "table_name": "specialty_competency_requirements"
+    },
+    {
+      "column_name": "requirement",
+      "data_type": "text",
+      "table_name": "specialty_competency_requirements"
+    },
+    {
+      "column_name": "applies_to_role",
+      "data_type": "text",
+      "table_name": "specialty_competency_requirements"
+    },
+    {
+      "column_name": "notes",
+      "data_type": "text",
+      "table_name": "specialty_competency_requirements"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "specialty_competency_requirements"
+    },
+    {
+      "column_name": "updated_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "specialty_competency_requirements"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "staff_competencies"
+    },
+    {
+      "column_name": "staff_id",
+      "data_type": "uuid",
+      "table_name": "staff_competencies"
+    },
+    {
+      "column_name": "competency_id",
+      "data_type": "uuid",
+      "table_name": "staff_competencies"
+    },
+    {
+      "column_name": "level",
+      "data_type": "text",
+      "table_name": "staff_competencies"
+    },
+    {
+      "column_name": "granted_at",
+      "data_type": "date",
+      "table_name": "staff_competencies"
+    },
+    {
+      "column_name": "expires_at",
+      "data_type": "date",
+      "table_name": "staff_competencies"
+    },
+    {
+      "column_name": "granted_by",
+      "data_type": "uuid",
+      "table_name": "staff_competencies"
+    },
+    {
+      "column_name": "notes",
+      "data_type": "text",
+      "table_name": "staff_competencies"
+    },
+    {
+      "column_name": "revoked_at",
+      "data_type": "date",
+      "table_name": "staff_competencies"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "staff_competencies"
+    },
+    {
+      "column_name": "updated_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "staff_competencies"
+    },
+    {
+      "column_name": "staff_id",
+      "data_type": "uuid",
+      "table_name": "staff_practice_preferences"
+    },
+    {
+      "column_name": "covers_obstetrics",
+      "data_type": "boolean",
+      "table_name": "staff_practice_preferences"
+    },
+    {
+      "column_name": "covers_paediatrics",
+      "data_type": "boolean",
+      "table_name": "staff_practice_preferences"
+    },
+    {
+      "column_name": "covers_cleft_palate",
+      "data_type": "boolean",
+      "table_name": "staff_practice_preferences"
+    },
+    {
+      "column_name": "notes",
+      "data_type": "text",
+      "table_name": "staff_practice_preferences"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "staff_practice_preferences"
+    },
+    {
+      "column_name": "updated_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "staff_practice_preferences"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "staff_specialty_preferences"
+    },
+    {
+      "column_name": "staff_id",
+      "data_type": "uuid",
+      "table_name": "staff_specialty_preferences"
+    },
+    {
+      "column_name": "specialty_id",
+      "data_type": "uuid",
+      "table_name": "staff_specialty_preferences"
+    },
+    {
+      "column_name": "preference",
+      "data_type": "USER-DEFINED",
+      "table_name": "staff_specialty_preferences"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "staff_specialty_preferences"
+    },
+    {
+      "column_name": "updated_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "staff_specialty_preferences"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "theatre_name_aliases"
+    },
+    {
+      "column_name": "alias",
+      "data_type": "text",
+      "table_name": "theatre_name_aliases"
+    },
+    {
+      "column_name": "theatre_id",
+      "data_type": "uuid",
+      "table_name": "theatre_name_aliases"
+    },
+    {
+      "column_name": "active",
+      "data_type": "boolean",
+      "table_name": "theatre_name_aliases"
+    },
+    {
+      "column_name": "notes",
+      "data_type": "text",
+      "table_name": "theatre_name_aliases"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "theatre_name_aliases"
+    },
+    {
+      "column_name": "updated_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "theatre_name_aliases"
+    },
+    {
+      "column_name": "created_by",
+      "data_type": "uuid",
+      "table_name": "theatre_name_aliases"
+    },
+    {
+      "column_name": "theatre_session_id",
+      "data_type": "uuid",
+      "table_name": "theatre_session_source_labels"
+    },
+    {
+      "column_name": "list_titles",
+      "data_type": "ARRAY",
+      "table_name": "theatre_session_source_labels"
+    },
+    {
+      "column_name": "list_notes",
+      "data_type": "ARRAY",
+      "table_name": "theatre_session_source_labels"
+    },
+    {
+      "column_name": "place_notes",
+      "data_type": "ARRAY",
+      "table_name": "theatre_session_source_labels"
+    },
+    {
+      "column_name": "title_tags",
+      "data_type": "ARRAY",
+      "table_name": "theatre_session_source_labels"
+    },
+    {
+      "column_name": "note_tags",
+      "data_type": "ARRAY",
+      "table_name": "theatre_session_source_labels"
+    },
+    {
+      "column_name": "scan_truncated",
+      "data_type": "boolean",
+      "table_name": "theatre_session_source_labels"
+    },
+    {
+      "column_name": "source_rows_seen",
+      "data_type": "integer",
+      "table_name": "theatre_session_source_labels"
+    },
+    {
+      "column_name": "evidence_complete",
+      "data_type": "boolean",
+      "table_name": "theatre_session_source_labels"
+    },
+    {
+      "column_name": "last_seen_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "theatre_session_source_labels"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "theatre_session_source_labels"
+    },
+    {
+      "column_name": "updated_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "theatre_session_source_labels"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "theatre_sessions"
+    },
+    {
+      "column_name": "session_date",
+      "data_type": "date",
+      "table_name": "theatre_sessions"
+    },
+    {
+      "column_name": "theatre_id",
+      "data_type": "uuid",
+      "table_name": "theatre_sessions"
+    },
+    {
+      "column_name": "session",
+      "data_type": "USER-DEFINED",
+      "table_name": "theatre_sessions"
+    },
+    {
+      "column_name": "specialty_id",
+      "data_type": "uuid",
+      "table_name": "theatre_sessions"
+    },
+    {
+      "column_name": "surgical_consultant",
+      "data_type": "text",
+      "table_name": "theatre_sessions"
+    },
+    {
+      "column_name": "notes",
+      "data_type": "text",
+      "table_name": "theatre_sessions"
+    },
+    {
+      "column_name": "clwrota_external_id",
+      "data_type": "text",
+      "table_name": "theatre_sessions"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "theatre_sessions"
+    },
+    {
+      "column_name": "updated_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "theatre_sessions"
+    },
+    {
+      "column_name": "is_non_sag",
+      "data_type": "boolean",
+      "table_name": "theatre_sessions"
+    },
+    {
+      "column_name": "non_sag_override",
+      "data_type": "boolean",
+      "table_name": "theatre_sessions"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "theatres"
+    },
+    {
+      "column_name": "name",
+      "data_type": "text",
+      "table_name": "theatres"
+    },
+    {
+      "column_name": "kind",
+      "data_type": "USER-DEFINED",
+      "table_name": "theatres"
+    },
+    {
+      "column_name": "sort_order",
+      "data_type": "smallint",
+      "table_name": "theatres"
+    },
+    {
+      "column_name": "active",
+      "data_type": "boolean",
+      "table_name": "theatres"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "theatres"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "trainee_targets"
+    },
+    {
+      "column_name": "training_level",
+      "data_type": "text",
+      "table_name": "trainee_targets"
+    },
+    {
+      "column_name": "specialty_id",
+      "data_type": "uuid",
+      "table_name": "trainee_targets"
+    },
+    {
+      "column_name": "required_sessions",
+      "data_type": "integer",
+      "table_name": "trainee_targets"
+    },
+    {
+      "column_name": "required_solo",
+      "data_type": "integer",
+      "table_name": "trainee_targets"
+    },
+    {
+      "column_name": "required_supervised",
+      "data_type": "integer",
+      "table_name": "trainee_targets"
+    },
+    {
+      "column_name": "notes",
+      "data_type": "text",
+      "table_name": "trainee_targets"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "trainee_targets"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "tutorial_audit_alerts"
+    },
+    {
+      "column_name": "run_id",
+      "data_type": "uuid",
+      "table_name": "tutorial_audit_alerts"
+    },
+    {
+      "column_name": "window_start",
+      "data_type": "date",
+      "table_name": "tutorial_audit_alerts"
+    },
+    {
+      "column_name": "window_end",
+      "data_type": "date",
+      "table_name": "tutorial_audit_alerts"
+    },
+    {
+      "column_name": "source_count",
+      "data_type": "integer",
+      "table_name": "tutorial_audit_alerts"
+    },
+    {
+      "column_name": "audit_count",
+      "data_type": "integer",
+      "table_name": "tutorial_audit_alerts"
+    },
+    {
+      "column_name": "details",
+      "data_type": "jsonb",
+      "table_name": "tutorial_audit_alerts"
+    },
+    {
+      "column_name": "acknowledged_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "tutorial_audit_alerts"
+    },
+    {
+      "column_name": "acknowledged_by",
+      "data_type": "uuid",
+      "table_name": "tutorial_audit_alerts"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "tutorial_audit_alerts"
+    },
+    {
+      "column_name": "id",
+      "data_type": "integer",
+      "table_name": "tutorial_audit_job_state"
+    },
+    {
+      "column_name": "enabled",
+      "data_type": "boolean",
+      "table_name": "tutorial_audit_job_state"
+    },
+    {
+      "column_name": "paused",
+      "data_type": "boolean",
+      "table_name": "tutorial_audit_job_state"
+    },
+    {
+      "column_name": "paused_reason",
+      "data_type": "text",
+      "table_name": "tutorial_audit_job_state"
+    },
+    {
+      "column_name": "lease_until",
+      "data_type": "timestamp with time zone",
+      "table_name": "tutorial_audit_job_state"
+    },
+    {
+      "column_name": "cursor_start",
+      "data_type": "date",
+      "table_name": "tutorial_audit_job_state"
+    },
+    {
+      "column_name": "horizon_end",
+      "data_type": "date",
+      "table_name": "tutorial_audit_job_state"
+    },
+    {
+      "column_name": "pass_started_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "tutorial_audit_job_state"
+    },
+    {
+      "column_name": "next_pass_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "tutorial_audit_job_state"
+    },
+    {
+      "column_name": "last_run_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "tutorial_audit_job_state"
+    },
+    {
+      "column_name": "last_error",
+      "data_type": "text",
+      "table_name": "tutorial_audit_job_state"
+    },
+    {
+      "column_name": "consecutive_failures",
+      "data_type": "integer",
+      "table_name": "tutorial_audit_job_state"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "tutorial_audit_job_state"
+    },
+    {
+      "column_name": "updated_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "tutorial_audit_job_state"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "tutorial_audit_runs"
+    },
+    {
+      "column_name": "window_start",
+      "data_type": "date",
+      "table_name": "tutorial_audit_runs"
+    },
+    {
+      "column_name": "window_end",
+      "data_type": "date",
+      "table_name": "tutorial_audit_runs"
+    },
+    {
+      "column_name": "source_count",
+      "data_type": "integer",
+      "table_name": "tutorial_audit_runs"
+    },
+    {
+      "column_name": "audit_count",
+      "data_type": "integer",
+      "table_name": "tutorial_audit_runs"
+    },
+    {
+      "column_name": "promoted_to_teaching",
+      "data_type": "integer",
+      "table_name": "tutorial_audit_runs"
+    },
+    {
+      "column_name": "notes_updated",
+      "data_type": "integer",
+      "table_name": "tutorial_audit_runs"
+    },
+    {
+      "column_name": "diverged",
+      "data_type": "boolean",
+      "table_name": "tutorial_audit_runs"
+    },
+    {
+      "column_name": "ok",
+      "data_type": "boolean",
+      "table_name": "tutorial_audit_runs"
+    },
+    {
+      "column_name": "error",
+      "data_type": "text",
+      "table_name": "tutorial_audit_runs"
+    },
+    {
+      "column_name": "details",
+      "data_type": "jsonb",
+      "table_name": "tutorial_audit_runs"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "tutorial_audit_runs"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "tutorial_detection_matches"
+    },
+    {
+      "column_name": "assignment_id",
+      "data_type": "uuid",
+      "table_name": "tutorial_detection_matches"
+    },
+    {
+      "column_name": "staff_id",
+      "data_type": "uuid",
+      "table_name": "tutorial_detection_matches"
+    },
+    {
+      "column_name": "session_date",
+      "data_type": "date",
+      "table_name": "tutorial_detection_matches"
+    },
+    {
+      "column_name": "session",
+      "data_type": "USER-DEFINED",
+      "table_name": "tutorial_detection_matches"
+    },
+    {
+      "column_name": "clwrota_external_id",
+      "data_type": "text",
+      "table_name": "tutorial_detection_matches"
+    },
+    {
+      "column_name": "matched_field",
+      "data_type": "text",
+      "table_name": "tutorial_detection_matches"
+    },
+    {
+      "column_name": "matched_value",
+      "data_type": "text",
+      "table_name": "tutorial_detection_matches"
+    },
+    {
+      "column_name": "place_name",
+      "data_type": "text",
+      "table_name": "tutorial_detection_matches"
+    },
+    {
+      "column_name": "slot_titles",
+      "data_type": "text",
+      "table_name": "tutorial_detection_matches"
+    },
+    {
+      "column_name": "role_label",
+      "data_type": "text",
+      "table_name": "tutorial_detection_matches"
+    },
+    {
+      "column_name": "person_label",
+      "data_type": "text",
+      "table_name": "tutorial_detection_matches"
+    },
+    {
+      "column_name": "source_row",
+      "data_type": "jsonb",
+      "table_name": "tutorial_detection_matches"
+    },
+    {
+      "column_name": "detected_by",
+      "data_type": "text",
+      "table_name": "tutorial_detection_matches"
+    },
+    {
+      "column_name": "detected_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "tutorial_detection_matches"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "tutorial_detection_matches"
+    },
+    {
+      "column_name": "updated_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "tutorial_detection_matches"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "user_roles"
+    },
+    {
+      "column_name": "user_id",
+      "data_type": "uuid",
+      "table_name": "user_roles"
+    },
+    {
+      "column_name": "role",
+      "data_type": "USER-DEFINED",
+      "table_name": "user_roles"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "user_roles"
+    },
+    {
+      "column_name": "id",
+      "data_type": "uuid",
+      "table_name": "validation_custom_non_working_labels"
+    },
+    {
+      "column_name": "token",
+      "data_type": "text",
+      "table_name": "validation_custom_non_working_labels"
+    },
+    {
+      "column_name": "source",
+      "data_type": "text",
+      "table_name": "validation_custom_non_working_labels"
+    },
+    {
+      "column_name": "created_at",
+      "data_type": "timestamp with time zone",
+      "table_name": "validation_custom_non_working_labels"
+    },
+    {
+      "column_name": "created_by",
+      "data_type": "uuid",
+      "table_name": "validation_custom_non_working_labels"
+    }
+  ],
+  "jobs": [
+    {
+      "active": true,
+      "function_name": null,
+      "jobname": "clwrota-icu-sync-2hourly",
+      "schedule": "10 */2 * * *",
+      "target_url": "https://project--58d57e5a-3648-4d9e-b953-83e4bf950e52.lovable.app/api/public/hooks/icu-sync?maxSlices=2&sliceDays=3"
+    },
+    {
+      "active": true,
+      "function_name": "trigger_clwrota_sync",
+      "jobname": "clwrota-sync-leave-daily",
+      "schedule": "30 3 * * *",
+      "target_url": null
+    },
+    {
+      "active": true,
+      "function_name": "trigger_clwrota_sync_with_query",
+      "jobname": "clwrota-sync-rota-daily",
+      "schedule": "20 3 * * *",
+      "target_url": null
+    },
+    {
+      "active": true,
+      "function_name": "trigger_clwrota_sync_with_query",
+      "jobname": "clwrota-sync-rota-evening",
+      "schedule": "20 23 * * *",
+      "target_url": null
+    },
+    {
+      "active": true,
+      "function_name": "trigger_clwrota_sync_with_query",
+      "jobname": "clwrota-sync-rota-near-term",
+      "schedule": "5 5-22 * * *",
+      "target_url": null
+    },
+    {
+      "active": true,
+      "function_name": "trigger_clwrota_sync",
+      "jobname": "clwrota-sync-staff-daily",
+      "schedule": "10 3 * * *",
+      "target_url": null
+    },
+    {
+      "active": true,
+      "function_name": null,
+      "jobname": "daily-rota-digest-bst",
+      "schedule": "30 5 * * *",
+      "target_url": "https://project--58d57e5a-3648-4d9e-b953-83e4bf950e52.lovable.app/api/public/hooks/daily-digest"
+    },
+    {
+      "active": true,
+      "function_name": null,
+      "jobname": "daily-rota-digest-gmt",
+      "schedule": "30 6 * * *",
+      "target_url": "https://project--58d57e5a-3648-4d9e-b953-83e4bf950e52.lovable.app/api/public/hooks/daily-digest"
+    },
+    {
+      "active": true,
+      "function_name": null,
+      "jobname": "icu-weekly-audit",
+      "schedule": "5 * * * *",
+      "target_url": "https://project--58d57e5a-3648-4d9e-b953-83e4bf950e52.lovable.app/api/public/hooks/icu-weekly-audit?maxSlices=1&sliceDays=14"
+    },
+    {
+      "active": true,
+      "function_name": "mark_departed_trainees",
+      "jobname": "mark-departed-trainees-daily",
+      "schedule": "30 2 * * *",
+      "target_url": null
+    },
+    {
+      "active": true,
+      "function_name": null,
+      "jobname": "push-dispatch-every-minute",
+      "schedule": "* * * * *",
+      "target_url": "https://project--58d57e5a-3648-4d9e-b953-83e4bf950e52.lovable.app/api/public/hooks/push-dispatch"
+    },
+    {
+      "active": true,
+      "function_name": null,
+      "jobname": "rpc-access-alerts-every-5-min",
+      "schedule": "*/5 * * * *",
+      "target_url": "https://project--58d57e5a-3648-4d9e-b953-83e4bf950e52.lovable.app/api/public/hooks/rpc-access-alerts"
+    },
+    {
+      "active": true,
+      "function_name": null,
+      "jobname": "tutorial-backfill-daily",
+      "schedule": "45 3 * * *",
+      "target_url": "https://project--58d57e5a-3648-4d9e-b953-83e4bf950e52.lovable.app/api/public/hooks/tutorial-backfill?days=30&ahead=30"
+    },
+    {
+      "active": true,
+      "function_name": null,
+      "jobname": "tutorial-backfill-incremental",
+      "schedule": "20 7-21/2 * * *",
+      "target_url": "https://project--58d57e5a-3648-4d9e-b953-83e4bf950e52.lovable.app/api/public/hooks/tutorial-backfill?days=3&ahead=14"
+    },
+    {
+      "active": true,
+      "function_name": null,
+      "jobname": "tutorial-weekly-audit",
+      "schedule": "*/30 * * * *",
+      "target_url": "https://project--58d57e5a-3648-4d9e-b953-83e4bf950e52.lovable.app/api/public/hooks/tutorial-weekly-audit?maxSlices=3&sliceDays=28"
+    }
+  ],
+  "rpc_contracts": [
+    {
+      "arguments": "",
+      "name": "_access_requests_v_delete",
+      "security_definer": false
+    },
+    {
+      "arguments": "",
+      "name": "_access_requests_v_insert",
+      "security_definer": false
+    },
+    {
+      "arguments": "",
+      "name": "_access_requests_v_update",
+      "security_definer": false
+    },
+    {
+      "arguments": "",
+      "name": "_ai_messages_v_delete",
+      "security_definer": false
+    },
+    {
+      "arguments": "",
+      "name": "_ai_messages_v_insert",
+      "security_definer": false
+    },
+    {
+      "arguments": "",
+      "name": "_enc_key",
+      "security_definer": true
+    },
+    {
+      "arguments": "",
+      "name": "_hmac_key",
+      "security_definer": true
+    },
+    {
+      "arguments": "_user_id uuid",
+      "name": "_is_active_member_profile",
+      "security_definer": true
+    },
+    {
+      "arguments": "",
+      "name": "_leave_requests_v_delete",
+      "security_definer": false
+    },
+    {
+      "arguments": "",
+      "name": "_leave_requests_v_insert",
+      "security_definer": false
+    },
+    {
+      "arguments": "",
+      "name": "_leave_requests_v_update",
+      "security_definer": false
+    },
+    {
+      "arguments": "",
+      "name": "_profiles_v_delete",
+      "security_definer": false
+    },
+    {
+      "arguments": "",
+      "name": "_profiles_v_insert",
+      "security_definer": false
+    },
+    {
+      "arguments": "",
+      "name": "_profiles_v_update",
+      "security_definer": false
+    },
+    {
+      "arguments": "",
+      "name": "_request_caller_kind",
+      "security_definer": false
+    },
+    {
+      "arguments": "",
+      "name": "_request_is_active_admin",
+      "security_definer": false
+    },
+    {
+      "arguments": "",
+      "name": "_request_is_authenticated_user",
+      "security_definer": false
+    },
+    {
+      "arguments": "",
+      "name": "_request_is_service_role",
+      "security_definer": false
+    },
+    {
+      "arguments": "",
+      "name": "_request_is_verified_scheduler",
+      "security_definer": false
+    },
+    {
+      "arguments": "",
+      "name": "_sync_access_requests_encryption",
+      "security_definer": true
+    },
+    {
+      "arguments": "",
+      "name": "_sync_ai_messages_encryption",
+      "security_definer": true
+    },
+    {
+      "arguments": "",
+      "name": "_sync_leave_ledger_encryption",
+      "security_definer": true
+    },
+    {
+      "arguments": "",
+      "name": "_sync_leave_requests_encryption",
+      "security_definer": true
+    },
+    {
+      "arguments": "",
+      "name": "_sync_profiles_encryption",
+      "security_definer": true
+    },
+    {
+      "arguments": "",
+      "name": "_sync_pulse_response_encryption",
+      "security_definer": true
+    },
+    {
+      "arguments": "",
+      "name": "_sync_recognition_encryption",
+      "security_definer": true
+    },
+    {
+      "arguments": "",
+      "name": "_sync_rtw_encryption",
+      "security_definer": true
+    },
+    {
+      "arguments": "",
+      "name": "_validate_clwrota_week_status",
+      "security_definer": false
+    },
+    {
+      "arguments": "",
+      "name": "_validate_rota_assignment_source_details",
+      "security_definer": false
+    },
+    {
+      "arguments": "",
+      "name": "_validate_theatre_session_source_labels",
+      "security_definer": false
+    },
+    {
+      "arguments": "p_user_id uuid, p_max integer, p_ttl_seconds integer",
+      "name": "acquire_chat_stream_lease",
+      "security_definer": true
+    },
+    {
+      "arguments": "p_cipher bytea",
+      "name": "admin_decrypt_jsonb",
+      "security_definer": true
+    },
+    {
+      "arguments": "p_cipher bytea",
+      "name": "admin_decrypt_text",
+      "security_definer": true
+    },
+    {
+      "arguments": "p_query text",
+      "name": "admin_run_readonly_sql",
+      "security_definer": true
+    },
+    {
+      "arguments": "p_user_id uuid, p_purpose text",
+      "name": "consume_passkey_challenge",
+      "security_definer": true
+    },
+    {
+      "arguments": "p_id uuid, p_purpose text",
+      "name": "consume_passkey_challenge_by_id",
+      "security_definer": true
+    },
+    {
+      "arguments": "",
+      "name": "current_user_is_coordinator_or_admin",
+      "security_definer": true
+    },
+    {
+      "arguments": "p_cipher bytea, p_conversation_id uuid",
+      "name": "decrypt_ai_message_parts",
+      "security_definer": true
+    },
+    {
+      "arguments": "p_cipher bytea",
+      "name": "decrypt_coord_only",
+      "security_definer": true
+    },
+    {
+      "arguments": "p_cipher bytea",
+      "name": "decrypt_jsonb",
+      "security_definer": true
+    },
+    {
+      "arguments": "p_cipher bytea, p_owner uuid",
+      "name": "decrypt_owner_or_coord",
+      "security_definer": true
+    },
+    {
+      "arguments": "p_cipher bytea",
+      "name": "decrypt_text",
+      "security_definer": true
+    },
+    {
+      "arguments": "p_window_minutes integer, p_threshold integer",
+      "name": "detect_rpc_access_anomalies",
+      "security_definer": true
+    },
+    {
+      "arguments": "p_plain jsonb",
+      "name": "encrypt_jsonb",
+      "security_definer": true
+    },
+    {
+      "arguments": "p_plain text",
+      "name": "encrypt_text",
+      "security_definer": true
+    },
+    {
+      "arguments": "",
+      "name": "enforce_exception_report_insert",
+      "security_definer": true
+    },
+    {
+      "arguments": "",
+      "name": "enforce_exception_report_update",
+      "security_definer": true
+    },
+    {
+      "arguments": "",
+      "name": "enforce_leave_request_insert_rules",
+      "security_definer": true
+    },
+    {
+      "arguments": "",
+      "name": "enforce_leave_request_update_rules",
+      "security_definer": true
+    },
+    {
+      "arguments": "",
+      "name": "enforce_profile_self_update",
+      "security_definer": true
+    },
+    {
+      "arguments": "",
+      "name": "enforce_push_subscription_endpoint",
+      "security_definer": false
+    },
+    {
+      "arguments": "",
+      "name": "enforce_recognition_update_rules",
+      "security_definer": true
+    },
+    {
+      "arguments": "",
+      "name": "enforce_specialty_preference_offered",
+      "security_definer": true
+    },
+    {
+      "arguments": "",
+      "name": "enforce_trainee_rotation_end",
+      "security_definer": false
+    },
+    {
+      "arguments": "p_email text",
+      "name": "find_access_request_by_email",
+      "security_definer": true
+    },
+    {
+      "arguments": "p_email text",
+      "name": "find_profile_id_by_email",
+      "security_definer": true
+    },
+    {
+      "arguments": "",
+      "name": "get_access_requests_decrypted",
+      "security_definer": true
+    },
+    {
+      "arguments": "p_conversation_id uuid",
+      "name": "get_ai_messages_decrypted",
+      "security_definer": true
+    },
+    {
+      "arguments": "p_on_date date",
+      "name": "get_competency_eligibility",
+      "security_definer": true
+    },
+    {
+      "arguments": "",
+      "name": "get_leave_ledger_decrypted",
+      "security_definer": true
+    },
+    {
+      "arguments": "",
+      "name": "get_leave_requests_decrypted",
+      "security_definer": true
+    },
+    {
+      "arguments": "p_id uuid",
+      "name": "get_profile_decrypted",
+      "security_definer": true
+    },
+    {
+      "arguments": "",
+      "name": "get_profiles_decrypted",
+      "security_definer": true
+    },
+    {
+      "arguments": "p_cycle_id uuid",
+      "name": "get_pulse_aggregate",
+      "security_definer": true
+    },
+    {
+      "arguments": "p_cycle_id uuid",
+      "name": "get_pulse_responses_decrypted",
+      "security_definer": true
+    },
+    {
+      "arguments": "p_staff_id uuid, p_limit integer",
+      "name": "get_recognition_decrypted",
+      "security_definer": true
+    },
+    {
+      "arguments": "p_from date, p_to date",
+      "name": "get_rota_sync_week_coverage",
+      "security_definer": true
+    },
+    {
+      "arguments": "",
+      "name": "get_rtw_interviews_decrypted",
+      "security_definer": true
+    },
+    {
+      "arguments": "p_from date, p_to date",
+      "name": "get_theatre_session_label_signals",
+      "security_definer": true
+    },
+    {
+      "arguments": "",
+      "name": "handle_new_user",
+      "security_definer": true
+    },
+    {
+      "arguments": "_user_id uuid, _role app_role",
+      "name": "has_role",
+      "security_definer": true
+    },
+    {
+      "arguments": "p_plain text",
+      "name": "hmac_text",
+      "security_definer": true
+    },
+    {
+      "arguments": "_user_id uuid",
+      "name": "is_app_member",
+      "security_definer": false
+    },
+    {
+      "arguments": "p_limit integer",
+      "name": "list_clwrota_cron_runs",
+      "security_definer": true
+    },
+    {
+      "arguments": "",
+      "name": "log_late_rota_change",
+      "security_definer": true
+    },
+    {
+      "arguments": "",
+      "name": "log_leave_request_change",
+      "security_definer": true
+    },
+    {
+      "arguments": "p_rpc_name text, p_row_count integer, p_args jsonb",
+      "name": "log_rpc_access",
+      "security_definer": true
+    },
+    {
+      "arguments": "",
+      "name": "mark_departed_trainees",
+      "security_definer": true
+    },
+    {
+      "arguments": "",
+      "name": "preserve_rota_pa_credit",
+      "security_definer": true
+    },
+    {
+      "arguments": "p_lease_id uuid",
+      "name": "release_chat_stream_lease",
+      "security_definer": true
+    },
+    {
+      "arguments": "p_date date, p_session session_half",
+      "name": "session_start_ts",
+      "security_definer": false
+    },
+    {
+      "arguments": "",
+      "name": "set_exception_reports_updated_at",
+      "security_definer": false
+    },
+    {
+      "arguments": "",
+      "name": "set_updated_at",
+      "security_definer": false
+    },
+    {
+      "arguments": "p_buckets text[], p_bytes bigint",
+      "name": "take_request_quota",
+      "security_definer": true
+    },
+    {
+      "arguments": "p_step text",
+      "name": "trigger_clwrota_sync",
+      "security_definer": true
+    },
+    {
+      "arguments": "",
+      "name": "trigger_clwrota_sync_all_rate_limited",
+      "security_definer": true
+    },
+    {
+      "arguments": "p_step text",
+      "name": "trigger_clwrota_sync_rate_limited",
+      "security_definer": true
+    },
+    {
+      "arguments": "p_step text, p_query text",
+      "name": "trigger_clwrota_sync_with_query",
+      "security_definer": true
+    },
+    {
+      "arguments": "p_name text, p_secret text, p_description text",
+      "name": "upsert_vault_secret",
+      "security_definer": true
+    }
+  ],
+  "clwrota_base_url": "https://sftcr.rotamap.net"
+}

@@ -18,6 +18,7 @@
     "check:supply-chain": "node scripts/check-supply-chain.mjs --level=moderate",
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run",
+    "test:base44": "node --test tests/base44/*.node.mjs",
     "test:stress": "vitest run src/lib/wellbeing-leave-pagination-stress.test.ts",
     "test:stress:large": "LEAVE_STRESS_PROFILE=large vitest run src/lib/wellbeing-leave-pagination-stress.test.ts",
     "format": "prettier --write ."
