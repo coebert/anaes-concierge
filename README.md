@@ -6,13 +6,13 @@ This project was built with [Lovable](https://lovable.dev).
 
 **Live app**: https://anaes-concierge.lovable.app
 
-## Build with Lovable
+## Develop in Base44
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/58d57e5a-3648-4d9e-b953-83e4bf950e52).
+Open [Anaesthesia Rota Ally in Base44](https://app.base44.com/apps/6afe19fdd050e048452feac5/editor/preview). The existing Base Code import contains the current TanStack Start source. Create a branch for a feature, run the repository checks, then merge through the protected-main workflow.
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+**Backend migration is incomplete.** Login, database access, CLWRota imports, AI, email and scheduled jobs still have original-host dependencies. A working sign-in preview does not establish a working independent Base44 release. Keep the existing live service available until the replacement is reconciled and verified.
+
+See [the current migration record](docs/base44-migration-2026-12-12.md) and its metadata-only [reconciliation baseline](docs/base44-migration-inventory.json) before changing data, authentication, scheduled jobs or hosting.
 
 ## Development
 
@@ -21,6 +21,6 @@ Prefer working locally? You need Node.js and npm — [install with nvm](https://
 ```sh
 git clone <this-repository-url>
 cd <repository-name>
-npm i
+npm exec --yes --package=bun@1.4.4 -- bun install --frozen-lockfile
 npm run dev
 ```
