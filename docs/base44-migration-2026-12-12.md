@@ -39,10 +39,18 @@ Key counts: profiles 129; rota assignments 45,118; leave requests 6,256; theatre
 
 The migration is not certified complete by this document. Do not retire Lovable or switch staff to the imported preview on the basis of these checks.
 
+## Central API credential handoff
+
+The owner confirmed there is no retained record of the existing key. A secure browser sign-in to Salisbury Central Reporting succeeded. Its Admin page showed organisation editing, but no Applications option was available in the visible navigation.
+
+Rotamap's signed-in [key creation guide](https://help.rotamap.net/central_reporting/reporting/central_api/connecting_to_central_api.html#creating-authentication-key) says a Central Reporting account with Admin capabilities creates a per-application key under **Admin → Applications**. The key is shown only once. **Reset key revokes the previous key immediately.** Request a separate application named `Anaesthesia Rota Ally - Base44 migration`, with access limited to the required Salisbury anaesthetic reporting data where supported. Preserve the old application's key until cutover and verification succeed. Application classification (internal/external) must reflect the organisation's actual integration arrangement.
+
+A person with the required administration access must create and securely save the new credential, then enter it as `CLWROTA_API_KEY` in Base44 Secrets. The actual secret must not enter chat, the repository, this report or a report URL. The already configured `CLWROTA_BASE_URL` is `https://sftcr.rotamap.net`. No credential was generated, reset or revoked in this session.
+
 ## Validation in this migration branch
 
 The source was installed from the unchanged committed lockfile with Bun 1.4.4. The first regression run found a portability defect in the date-format lint test: it invoked a global `bunx`, and a failed subprocess was interpreted as an empty lint report. The test now invokes the installed ESLint CLI through the current Node executable and fails on subprocess errors. The allowed-date test can no longer pass because the linter did not run.
 
-After that correction, 2,114 tests passed and 87 were skipped (including database-dependent checks that require their separate disposable harnesses). Both date-format guard tests and lint for the changed test file passed. Type checking passed before the test-only change; the final type check is recorded with the branch verification. No application runtime code changed.
+After that correction, 2,114 tests passed and 87 were skipped (including database-dependent checks that require their separate disposable harnesses). Both date-format guard tests, lint for the changed test file and the final type check passed. No application runtime code changed.
 
 The production build's worker-global check passed, but the build process was killed with exit 137 during bundling. This is an unresolved release check, not a successful build. The live imported preview remains on the previously verified source generation. No app was published, no data was migrated and no source scheduler was changed by this branch.
