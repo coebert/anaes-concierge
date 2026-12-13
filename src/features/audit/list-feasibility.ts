@@ -22,6 +22,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { isNonWorkingRotaLabel } from "@/lib/clwrota-labels";
 import type { Grade } from "./robustness";
 
+import { fetchAllRowsPaged, idKey, rotaAssignmentKey } from "./paginate";
+
 // -------- public types --------
 
 export interface FeasibilityThresholds {
@@ -198,8 +200,6 @@ function classify(pct: number, thresholdPct: number): "above" | "near" | "below"
   if (pct >= thresholdPct - 10) return "near";
   return "below";
 }
-
-import { fetchAllRowsPaged, idKey, rotaAssignmentKey } from "./paginate";
 
 // -------- core compute --------
 

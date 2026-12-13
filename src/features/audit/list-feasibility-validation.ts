@@ -37,6 +37,8 @@ import {
 } from "./list-feasibility";
 import type { Grade } from "./robustness";
 
+import { fetchAllRowsPaged, idKey, rotaAssignmentKey } from "./paginate";
+
 export type SampleClassification = "clinical" | "off_day_label" | "other_duty" | "no_record";
 
 export interface ValidationSample {
@@ -104,8 +106,6 @@ export interface ValidationOptions {
   /** Override clock for tests. */
   todayOverride?: string;
 }
-
-import { fetchAllRowsPaged, idKey, rotaAssignmentKey } from "./paginate";
 
 function todayISO(): string {
   return new Date().toISOString().slice(0, 10);

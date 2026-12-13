@@ -1,4 +1,9 @@
 import "@/test/assert-utc-hook";
+
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { fetchAllPaged } from "./supabase-chunked";
 // Pin the process timezone to UTC BEFORE any Date object is constructed
 // in this module. `Date` reads `process.env.TZ` on Node/glibc when it
 // computes local components (getHours, toDateString, toString, and the
@@ -9,11 +14,6 @@ import "@/test/assert-utc-hook";
 // wall-clock reasoning on every runner. Explicit `TZ=UTC` on the shell
 // still takes precedence via the surrounding process env.
 process.env.TZ = "UTC";
-
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { readFileSync, writeFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { fetchAllPaged } from "./supabase-chunked";
 
 /**
  * Stress / performance regression for the paginated leave-request read that

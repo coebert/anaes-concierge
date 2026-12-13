@@ -18,6 +18,33 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 type Row = Record<string, unknown>;
 
+const profiles = {
+  cons: (id: string) => ({
+    id,
+    full_name: id,
+    grade: "consultant",
+    training_level: null,
+    ltft_days_off: [],
+    active: true,
+  }),
+  senior: (id: string) => ({
+    id,
+    full_name: id,
+    grade: "trainee",
+    training_level: "ST7",
+    ltft_days_off: [],
+    active: true,
+  }),
+  junior: (id: string) => ({
+    id,
+    full_name: id,
+    grade: "trainee",
+    training_level: "CT2",
+    ltft_days_off: [],
+    active: true,
+  }),
+};
+
 interface Fixture {
   profiles: Row[];
   leave_requests: Row[];
@@ -306,33 +333,6 @@ function ingestClwRota(rows: ClwRotaRow[]) {
 }
 
 const DATE = "2026-06-01";
-
-const profiles = {
-  cons: (id: string) => ({
-    id,
-    full_name: id,
-    grade: "consultant",
-    training_level: null,
-    ltft_days_off: [],
-    active: true,
-  }),
-  senior: (id: string) => ({
-    id,
-    full_name: id,
-    grade: "trainee",
-    training_level: "ST7",
-    ltft_days_off: [],
-    active: true,
-  }),
-  junior: (id: string) => ({
-    id,
-    full_name: id,
-    grade: "trainee",
-    training_level: "CT2",
-    ltft_days_off: [],
-    active: true,
-  }),
-};
 
 beforeEach(() => {
   fixture = {

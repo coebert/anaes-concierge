@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { countLeaveWorkingDays, isValidIsoDate } from "./leave-count";
+import { leaveHalvesOn } from "./leave-halves";
 
 export type SessionPart = "am" | "pm";
 
@@ -25,7 +26,6 @@ function* eachDate(start: string, end: string): Generator<string> {
  * other people on approved leave overlapping the same days.
  */
 export { leaveHalvesOn } from "./leave-halves";
-import { leaveHalvesOn } from "./leave-halves";
 
 export async function computeLeaveConflicts(
   staffId: string,

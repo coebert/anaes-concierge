@@ -22,9 +22,9 @@
  */
 import { pick } from "./parsing";
 
-export const WEEK_STATUS_TABLE = "clwrota_week_status";
-
 import { isoWeekStart, normaliseRotaStatus, type WeekStatusCode } from "./week-status-core";
+
+export const WEEK_STATUS_TABLE = "clwrota_week_status";
 export { isoWeekStart, normaliseRotaStatus, type WeekStatusCode } from "./week-status-core";
 
 const SAFE_RAW = /^[A-Za-z][A-Za-z _-]{0,39}$/;

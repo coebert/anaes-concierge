@@ -1,12 +1,16 @@
 import { compareBySurname } from "@/lib/name-sort";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRowsPaged, idKey, rotaAssignmentKey, type PaginateOptions } from "./paginate";
+
 import {
   RISK_LABEL,
   classifyRisk as classifyCoverRisk,
-  isSeniorTrainee as isSeniorTraineeRule,
+  isSeniorTrainee,
   isSoloCapable,
 } from "./cover-rules";
+
+/** ST6 / ST7 / ST8 trainees can solo-cover daytime lists (see ./cover-rules). */
+export { isSeniorTrainee };
 
 /**
  * Supabase silently caps a `.select()` at 1000 rows. For a multi-month
@@ -91,9 +95,6 @@ function eachWeekday(start: string, end: string): string[] {
   }
   return out;
 }
-
-/** ST6 / ST7 / ST8 trainees can solo-cover daytime lists (see ./cover-rules). */
-export const isSeniorTrainee = isSeniorTraineeRule;
 
 /**
  * Built-in classification used ONLY when the `duty_type_pool_rules` settings

@@ -103,6 +103,7 @@ import { Route as ApiPublicHooksClwrotaSyncRouteImport } from './routes/api/publ
 import { Route as ApiPublicHooksDailyDigestRouteImport } from './routes/api/public/hooks/daily-digest'
 import { Route as ApiPublicHooksIcuSyncRouteImport } from './routes/api/public/hooks/icu-sync'
 import { Route as ApiPublicHooksIcuWeeklyAuditRouteImport } from './routes/api/public/hooks/icu-weekly-audit'
+import { Route as ApiPublicHooksProtectedTextExportRouteImport } from './routes/api/public/hooks/protected-text-export'
 import { Route as ApiPublicHooksPushDispatchRouteImport } from './routes/api/public/hooks/push-dispatch'
 import { Route as ApiPublicHooksRpcAccessAlertsRouteImport } from './routes/api/public/hooks/rpc-access-alerts'
 import { Route as ApiPublicHooksSeedClwrotaVaultRouteImport } from './routes/api/public/hooks/seed-clwrota-vault'
@@ -647,6 +648,12 @@ const ApiPublicHooksIcuWeeklyAuditRoute =
     path: '/api/public/hooks/icu-weekly-audit',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksProtectedTextExportRoute =
+  ApiPublicHooksProtectedTextExportRouteImport.update({
+    id: '/api/public/hooks/protected-text-export',
+    path: '/api/public/hooks/protected-text-export',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksPushDispatchRoute =
   ApiPublicHooksPushDispatchRouteImport.update({
     id: '/api/public/hooks/push-dispatch',
@@ -772,6 +779,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/daily-digest': typeof ApiPublicHooksDailyDigestRoute
   '/api/public/hooks/icu-sync': typeof ApiPublicHooksIcuSyncRoute
   '/api/public/hooks/icu-weekly-audit': typeof ApiPublicHooksIcuWeeklyAuditRoute
+  '/api/public/hooks/protected-text-export': typeof ApiPublicHooksProtectedTextExportRoute
   '/api/public/hooks/push-dispatch': typeof ApiPublicHooksPushDispatchRoute
   '/api/public/hooks/rpc-access-alerts': typeof ApiPublicHooksRpcAccessAlertsRoute
   '/api/public/hooks/seed-clwrota-vault': typeof ApiPublicHooksSeedClwrotaVaultRoute
@@ -870,6 +878,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/daily-digest': typeof ApiPublicHooksDailyDigestRoute
   '/api/public/hooks/icu-sync': typeof ApiPublicHooksIcuSyncRoute
   '/api/public/hooks/icu-weekly-audit': typeof ApiPublicHooksIcuWeeklyAuditRoute
+  '/api/public/hooks/protected-text-export': typeof ApiPublicHooksProtectedTextExportRoute
   '/api/public/hooks/push-dispatch': typeof ApiPublicHooksPushDispatchRoute
   '/api/public/hooks/rpc-access-alerts': typeof ApiPublicHooksRpcAccessAlertsRoute
   '/api/public/hooks/seed-clwrota-vault': typeof ApiPublicHooksSeedClwrotaVaultRoute
@@ -972,6 +981,7 @@ export interface FileRoutesById {
   '/api/public/hooks/daily-digest': typeof ApiPublicHooksDailyDigestRoute
   '/api/public/hooks/icu-sync': typeof ApiPublicHooksIcuSyncRoute
   '/api/public/hooks/icu-weekly-audit': typeof ApiPublicHooksIcuWeeklyAuditRoute
+  '/api/public/hooks/protected-text-export': typeof ApiPublicHooksProtectedTextExportRoute
   '/api/public/hooks/push-dispatch': typeof ApiPublicHooksPushDispatchRoute
   '/api/public/hooks/rpc-access-alerts': typeof ApiPublicHooksRpcAccessAlertsRoute
   '/api/public/hooks/seed-clwrota-vault': typeof ApiPublicHooksSeedClwrotaVaultRoute
@@ -1074,6 +1084,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/daily-digest'
     | '/api/public/hooks/icu-sync'
     | '/api/public/hooks/icu-weekly-audit'
+    | '/api/public/hooks/protected-text-export'
     | '/api/public/hooks/push-dispatch'
     | '/api/public/hooks/rpc-access-alerts'
     | '/api/public/hooks/seed-clwrota-vault'
@@ -1172,6 +1183,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/daily-digest'
     | '/api/public/hooks/icu-sync'
     | '/api/public/hooks/icu-weekly-audit'
+    | '/api/public/hooks/protected-text-export'
     | '/api/public/hooks/push-dispatch'
     | '/api/public/hooks/rpc-access-alerts'
     | '/api/public/hooks/seed-clwrota-vault'
@@ -1273,6 +1285,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/daily-digest'
     | '/api/public/hooks/icu-sync'
     | '/api/public/hooks/icu-weekly-audit'
+    | '/api/public/hooks/protected-text-export'
     | '/api/public/hooks/push-dispatch'
     | '/api/public/hooks/rpc-access-alerts'
     | '/api/public/hooks/seed-clwrota-vault'
@@ -1294,6 +1307,7 @@ export interface RootRouteChildren {
   ApiPublicHooksDailyDigestRoute: typeof ApiPublicHooksDailyDigestRoute
   ApiPublicHooksIcuSyncRoute: typeof ApiPublicHooksIcuSyncRoute
   ApiPublicHooksIcuWeeklyAuditRoute: typeof ApiPublicHooksIcuWeeklyAuditRoute
+  ApiPublicHooksProtectedTextExportRoute: typeof ApiPublicHooksProtectedTextExportRoute
   ApiPublicHooksPushDispatchRoute: typeof ApiPublicHooksPushDispatchRoute
   ApiPublicHooksRpcAccessAlertsRoute: typeof ApiPublicHooksRpcAccessAlertsRoute
   ApiPublicHooksSeedClwrotaVaultRoute: typeof ApiPublicHooksSeedClwrotaVaultRoute
@@ -1961,6 +1975,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksIcuWeeklyAuditRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/protected-text-export': {
+      id: '/api/public/hooks/protected-text-export'
+      path: '/api/public/hooks/protected-text-export'
+      fullPath: '/api/public/hooks/protected-text-export'
+      preLoaderRoute: typeof ApiPublicHooksProtectedTextExportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/push-dispatch': {
       id: '/api/public/hooks/push-dispatch'
       path: '/api/public/hooks/push-dispatch'
@@ -2258,6 +2279,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksDailyDigestRoute: ApiPublicHooksDailyDigestRoute,
   ApiPublicHooksIcuSyncRoute: ApiPublicHooksIcuSyncRoute,
   ApiPublicHooksIcuWeeklyAuditRoute: ApiPublicHooksIcuWeeklyAuditRoute,
+  ApiPublicHooksProtectedTextExportRoute:
+    ApiPublicHooksProtectedTextExportRoute,
   ApiPublicHooksPushDispatchRoute: ApiPublicHooksPushDispatchRoute,
   ApiPublicHooksRpcAccessAlertsRoute: ApiPublicHooksRpcAccessAlertsRoute,
   ApiPublicHooksSeedClwrotaVaultRoute: ApiPublicHooksSeedClwrotaVaultRoute,

@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { computeRotaGaps } from "./rota-gaps";
 
+import { classifyRotaGaps } from "./rota-gaps";
+
 describe("computeRotaGaps", () => {
   it("returns no gaps when every weekday has an assignment", () => {
     // Mon 2025-06-02 → Fri 2025-06-06
@@ -63,8 +65,6 @@ describe("computeRotaGaps", () => {
     expect(r.totalExpectedDays).toBe(0);
   });
 });
-
-import { classifyRotaGaps } from "./rota-gaps";
 
 describe("classifyRotaGaps", () => {
   it("buckets days outside the rotation as pre/post and inside as sync/ltft", () => {
