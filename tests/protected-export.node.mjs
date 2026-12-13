@@ -153,3 +153,22 @@ test("request byte limits and duplicate records fail closed", async () => {
   assert.equal(r.status, 400);
   assert.equal(calls, 0);
 });
+
+const pairedSources = () => {
+  const a = { ...source }, b = { ...source, id: "33333333-3333-4333-8333-333333333333" };
+  const leaf = (p) => sha(Buffer.concat([Buffer.from([0]), Buffer.from(JSON.stringify([p.id,p.staffId,...p.ciphers]))]));
+  const left=leaf(a),right=leaf(b),merkleRoot=sha(Buffer.concat([Buffer.from([1]),left,right])).toString("hex");
+  a.proof=[{side:"right",hash:right.toString("hex")}];b.proof=[{side:"left",hash:left.toString("hex")}];
+  return {records:[a,b],config:{...config,expectedRecords:2,merkleRoot}};
+};
+test("approved reads overlap within the existing batch bound and preserve source order",async()=>{
+  const f=pairedSources();let active=0,maximum=0;
+  const result=await protectedExportReply(request(f.records),{config:f.config,decrypt:async()=>{active++;maximum=Math.max(maximum,active);await new Promise(r=>setTimeout(r,10));active--;return "Fictional protected text";}});
+  assert.equal(result.status,200);assert.equal(maximum,2);
+  const values=await decryptTransfer(await result.json(),privateKey,f.config);assert.deepEqual(values.map(p=>p.id),f.records.map(p=>p.id));
+});
+test("a failed concurrent read waits for the other approved read and returns no partial text",async()=>{
+  const f=pairedSources();let calls=0,finished=false;
+  const result=await protectedExportReply(request(f.records),{config:f.config,decrypt:async()=>{if(calls++===0)throw new Error("Fictional sensitive source error");await new Promise(r=>setTimeout(r,10));finished=true;return "Private fictional text";}});
+  assert.equal(result.status,503);assert.equal(finished,true);assert.doesNotMatch(await result.text(),/Private|Fictional/);
+});

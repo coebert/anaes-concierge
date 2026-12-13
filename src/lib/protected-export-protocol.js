@@ -193,8 +193,7 @@ export async function protectedExportReply(request, { config, decrypt, now = Dat
     return new Response("Invalid transfer batch", { status: 400, headers });
   }
   try {
-    const records = [];
-    for (const record of body.records) {
+    const pending = body.records.map(async (record) => {
       const values = {};
       for (let i = 0; i < 3; i++) {
         const field = ["reason", "decision_notes", "conflict_notes"][i];
@@ -203,14 +202,18 @@ export async function protectedExportReply(request, { config, decrypt, now = Dat
         if (cipher !== null && typeof values[field] !== "string")
           throw new Error("Source decryption unavailable");
       }
-      records.push({
+      return {
         id: record.id,
         staffId: record.staffId,
         sourceCipherHash: await cipherFingerprint(record.ciphers),
         proof: record.proof,
         values,
-      });
-    }
+      };
+    });
+    const settled = await Promise.allSettled(pending);
+    if (settled.some((result) => result.status !== "fulfilled"))
+      throw new Error("Source decryption unavailable");
+    const records = settled.map((result) => result.value);
     return Response.json(await encryptTransfer(records, config), { headers });
   } catch {
     return new Response("Protected export unavailable", { status: 503, headers });
