@@ -31,9 +31,9 @@ const keys = await crypto.subtle.generateKey(
   true,
   ["encrypt", "decrypt"],
 );
-const privateKey = Buffer.from(await crypto.subtle.exportKey("pkcs8", keys.privateKey)).toString(
-  "base64",
-);
+const privateKey = Buffer.from(
+  await crypto.subtle.exportKey("pkcs8", keys.privateKey),
+).toString("base64");
 const config = {
   generation: "test",
   destinationAppId: "test-destination",
@@ -41,14 +41,19 @@ const config = {
   expectedRecords: 1,
   merkleRoot: root,
   tokenHash: sha(token).toString("hex"),
-  publicKey: Buffer.from(await crypto.subtle.exportKey("spki", keys.publicKey)).toString("base64"),
+  publicKey: Buffer.from(
+    await crypto.subtle.exportKey("spki", keys.publicKey),
+  ).toString("base64"),
   expiresAt: "2099-01-01T00:00:00Z",
   maxBatch: 10,
 };
 const request = (records = [source], secret = token) =>
   new Request("https://source.invalid/api/public/hooks/protected-text-export", {
     method: "POST",
-    headers: { "x-rota-export-token": secret, "content-type": "application/json" },
+    headers: {
+      "x-rota-export-token": secret,
+      "content-type": "application/json",
+    },
     body: JSON.stringify({ generation: "test", records }),
   });
 test("uncredentialed requests fail before any source decryption", async () => {
@@ -113,14 +118,23 @@ test("approved source text leaves only in a destination-key encrypted envelope",
   assert.equal(r.headers.get("Cache-Control"), "no-store");
 });
 test("wrong destination binding or changed encrypted payload fails authentication", async () => {
-  const r = await protectedExportReply(request(), { config, decrypt: async () => "Synthetic" }),
+  const r = await protectedExportReply(request(), {
+      config,
+      decrypt: async () => "Synthetic",
+    }),
     envelope = await r.json();
   await assert.rejects(
-    decryptTransfer(envelope, privateKey, { ...config, destinationAppId: "another-app" }),
+    decryptTransfer(envelope, privateKey, {
+      ...config,
+      destinationAppId: "another-app",
+    }),
   );
   await assert.rejects(
     decryptTransfer(
-      { ...envelope, ciphertext: envelope.ciphertext.slice(0, -8) + "AAAAAAAA" },
+      {
+        ...envelope,
+        ciphertext: envelope.ciphertext.slice(0, -8) + "AAAAAAAA",
+      },
       privateKey,
       config,
     ),
@@ -139,7 +153,10 @@ test("source service errors never leak their message or an empty successful expo
 test("request byte limits and duplicate records fail closed", async () => {
   await assert.rejects(
     readTransferJson(
-      new Request("https://test.invalid", { method: "POST", body: "x".repeat(100) }),
+      new Request("https://test.invalid", {
+        method: "POST",
+        body: "x".repeat(100),
+      }),
       10,
     ),
   );
@@ -155,20 +172,67 @@ test("request byte limits and duplicate records fail closed", async () => {
 });
 
 const pairedSources = () => {
-  const a = { ...source }, b = { ...source, id: "33333333-3333-4333-8333-333333333333" };
-  const leaf = (p) => sha(Buffer.concat([Buffer.from([0]), Buffer.from(JSON.stringify([p.id,p.staffId,...p.ciphers]))]));
-  const left=leaf(a),right=leaf(b),merkleRoot=sha(Buffer.concat([Buffer.from([1]),left,right])).toString("hex");
-  a.proof=[{side:"right",hash:right.toString("hex")}];b.proof=[{side:"left",hash:left.toString("hex")}];
-  return {records:[a,b],config:{...config,expectedRecords:2,merkleRoot}};
+  const a = { ...source },
+    b = { ...source, id: "33333333-3333-4333-8333-333333333333" };
+  const leaf = (p) =>
+    sha(
+      Buffer.concat([
+        Buffer.from([0]),
+        Buffer.from(JSON.stringify([p.id, p.staffId, ...p.ciphers])),
+      ]),
+    );
+  const left = leaf(a),
+    right = leaf(b),
+    merkleRoot = sha(Buffer.concat([Buffer.from([1]), left, right])).toString(
+      "hex",
+    );
+  a.proof = [{ side: "right", hash: right.toString("hex") }];
+  b.proof = [{ side: "left", hash: left.toString("hex") }];
+  return {
+    records: [a, b],
+    config: { ...config, expectedRecords: 2, merkleRoot },
+  };
 };
-test("approved reads overlap within the existing batch bound and preserve source order",async()=>{
-  const f=pairedSources();let active=0,maximum=0;
-  const result=await protectedExportReply(request(f.records),{config:f.config,decrypt:async()=>{active++;maximum=Math.max(maximum,active);await new Promise(r=>setTimeout(r,10));active--;return "Fictional protected text";}});
-  assert.equal(result.status,200);assert.equal(maximum,2);
-  const values=await decryptTransfer(await result.json(),privateKey,f.config);assert.deepEqual(values.map(p=>p.id),f.records.map(p=>p.id));
+test("approved reads overlap within the existing batch bound and preserve source order", async () => {
+  const f = pairedSources();
+  let active = 0,
+    maximum = 0;
+  const result = await protectedExportReply(request(f.records), {
+    config: f.config,
+    decrypt: async () => {
+      active++;
+      maximum = Math.max(maximum, active);
+      await new Promise((r) => setTimeout(r, 10));
+      active--;
+      return "Fictional protected text";
+    },
+  });
+  assert.equal(result.status, 200);
+  assert.equal(maximum, 2);
+  const values = await decryptTransfer(
+    await result.json(),
+    privateKey,
+    f.config,
+  );
+  assert.deepEqual(
+    values.map((p) => p.id),
+    f.records.map((p) => p.id),
+  );
 });
-test("a failed concurrent read waits for the other approved read and returns no partial text",async()=>{
-  const f=pairedSources();let calls=0,finished=false;
-  const result=await protectedExportReply(request(f.records),{config:f.config,decrypt:async()=>{if(calls++===0)throw new Error("Fictional sensitive source error");await new Promise(r=>setTimeout(r,10));finished=true;return "Private fictional text";}});
-  assert.equal(result.status,503);assert.equal(finished,true);assert.doesNotMatch(await result.text(),/Private|Fictional/);
+test("a failed concurrent read waits for the other approved read and returns no partial text", async () => {
+  const f = pairedSources();
+  let calls = 0,
+    finished = false;
+  const result = await protectedExportReply(request(f.records), {
+    config: f.config,
+    decrypt: async () => {
+      if (calls++ === 0) throw new Error("Fictional sensitive source error");
+      await new Promise((r) => setTimeout(r, 10));
+      finished = true;
+      return "Private fictional text";
+    },
+  });
+  assert.equal(result.status, 503);
+  assert.equal(finished, true);
+  assert.doesNotMatch(await result.text(), /Private|Fictional/);
 });
