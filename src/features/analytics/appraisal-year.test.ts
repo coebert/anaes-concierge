@@ -104,9 +104,8 @@ describe("buildAppraisalYear", () => {
 
 describe("buildAppraisalYear day totals (counted across specialties)", () => {
   it("gives 119 days, not the per-specialty sum of 149, on the 201-entry synthetic year", async () => {
-    const { dayCountFixture, FIXTURE_ME } = await import(
-      "@/features/practice-summary/day-count-fixture"
-    );
+    const { dayCountFixture, FIXTURE_ME } =
+      await import("@/features/practice-summary/day-count-fixture");
     const { rows, lists } = dayCountFixture();
     const specRows: SpecialtyRow[] = rows.map((r) => ({
       ...r,
@@ -139,9 +138,19 @@ describe("buildAppraisalYear day totals (counted across specialties)", () => {
         // Evening-only on-call: not a day worked.
         row({ session_date: "2025-06-04", session: "eve", duty_type: "general_consultant_oncall" }),
         // Extra-session-only date: a day worked.
-        row({ session_date: "2025-06-05", session: "am", specialty_name: "Gynae", extra_type: "wli" }),
+        row({
+          session_date: "2025-06-05",
+          session: "am",
+          specialty_name: "Gynae",
+          extra_type: "wli",
+        }),
         // Another doctor's work does not count.
-        row({ staff_id: "other", session_date: "2025-06-06", session: "am", specialty_name: "Gynae" }),
+        row({
+          staff_id: "other",
+          session_date: "2025-06-06",
+          session: "am",
+          specialty_name: "Gynae",
+        }),
       ],
       rules,
     );

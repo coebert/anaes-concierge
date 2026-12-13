@@ -2,9 +2,9 @@
 // Pure helpers: URL/window rewriters, CLWRota payload fetch/parse, and
 // classifier/normaliser utilities. NO Supabase / secret dependencies.
 import { RowsWrapperSchema, RotamapCentralApiSchema } from "./schemas";
+import { normaliseRotaLabelText } from "@/lib/clwrota-labels";
 export { RotamapCentralApiSchema };
 export type { ClwRotaGenericRow, ParsedRowsResult } from "./schemas";
-import { normaliseRotaLabelText } from "@/lib/clwrota-labels";
 
 export function withRollingFutureWindow(rawUrl: string, monthsAhead = 12): string {
   try {

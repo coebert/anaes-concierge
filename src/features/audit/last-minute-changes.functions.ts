@@ -1,6 +1,8 @@
 import { requireActiveMember } from "@/lib/require-admin";
 import { pagedRows } from "@/lib/paged-select";
 import { chunkIds } from "@/lib/supabase-chunked";
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 
 /**
  * Every log row's subject staff, previous staff and theatre lists must
@@ -31,8 +33,6 @@ export function assertRequiredJoins(
     );
   }
 }
-import { createServerFn } from "@tanstack/react-start";
-import { z } from "zod";
 
 /**
  * Last minute changes audit.

@@ -61,6 +61,14 @@ import {
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth-context";
 
+import {
+  ChatBubble,
+  ReportCard,
+  downloadAllExcel,
+  downloadAllPdf,
+  type RunSqlOutput,
+} from "@/features/admin-audit-tool/panels";
+
 export const Route = createFileRoute("/_authenticated/admin/audit-tool")({
   component: AuditToolPage,
 });
@@ -71,14 +79,6 @@ const SUGGESTIONS = [
   "Trainees with fewer than the target number of solo lists in the last 8 weeks",
   "Top 10 days with the most unfilled rota gaps in the last 3 months",
 ];
-
-import {
-  ChatBubble,
-  ReportCard,
-  downloadAllExcel,
-  downloadAllPdf,
-  type RunSqlOutput,
-} from "@/features/admin-audit-tool/panels";
 
 const STORAGE_KEY_PREFIX = "audit-tool:messages:";
 

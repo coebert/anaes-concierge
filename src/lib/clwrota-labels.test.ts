@@ -18,19 +18,49 @@ describe("isNonWorkingRotaLabel — off-site locations are working rows", () => 
   });
 
   it("neutralises every spelling of the off-site phrase", () => {
-    for (const v of ["Off site", "Off-site", "Off/Site", "OFF SITE", "off_site", "Off  site", "Off sites", "Laser / Off site", "Off-Site: Laser"]) {
+    for (const v of [
+      "Off site",
+      "Off-site",
+      "Off/Site",
+      "OFF SITE",
+      "off_site",
+      "Off  site",
+      "Off sites",
+      "Laser / Off site",
+      "Off-Site: Laser",
+    ]) {
       expect(isNonWorkingRotaLabel([v]), v).toBe(false);
     }
   });
 
   it("still drops genuine day-off markers with no off-site wording", () => {
-    for (const v of ["Off", "Off Day", "Day off", "Surgeon: Off", "Regular day off", "LTFT day off", "Not working", "Available", "Spare", "TBC", "Unallocated", "Nil"]) {
+    for (const v of [
+      "Off",
+      "Off Day",
+      "Day off",
+      "Surgeon: Off",
+      "Regular day off",
+      "LTFT day off",
+      "Not working",
+      "Available",
+      "Spare",
+      "TBC",
+      "Unallocated",
+      "Nil",
+    ]) {
       expect(isNonWorkingRotaLabel([v]), v).toBe(true);
     }
   });
 
   it("still drops an off-site row whose same string also says off / day off / available", () => {
-    for (const v of ["Off site - day off", "Off site (off)", "Off-site / Off", "Off site available", "Off site, not working", "Day off - off site"]) {
+    for (const v of [
+      "Off site - day off",
+      "Off site (off)",
+      "Off-site / Off",
+      "Off site available",
+      "Off site, not working",
+      "Day off - off site",
+    ]) {
       expect(isNonWorkingRotaLabel([v]), v).toBe(true);
     }
   });
@@ -45,20 +75,42 @@ describe("isNonWorkingRotaLabel — off-site locations are working rows", () => 
   });
 
   it("still drops off-site rows that are leave / rest / absence in the same string", () => {
-    for (const v of ["Off site annual leave", "Off-site study leave", "Off site - sick", "Off site rest", "Off site post nights rest", "Off site TOIL", "Off site lieu day", "Off site maternity", "Off site parental leave", "Off site bank holiday", "Off site absent"]) {
+    for (const v of [
+      "Off site annual leave",
+      "Off-site study leave",
+      "Off site - sick",
+      "Off site rest",
+      "Off site post nights rest",
+      "Off site TOIL",
+      "Off site lieu day",
+      "Off site maternity",
+      "Off site parental leave",
+      "Off site bank holiday",
+      "Off site absent",
+    ]) {
       expect(isNonWorkingRotaLabel([v]), v).toBe(true);
     }
   });
 
   it("does not change rows without off-site wording (leave wording alone is not a new drop rule)", () => {
-    for (const v of ["Annual leave", "Study leave", "Rest day", "Laser", "Theatre 3", "SPA", "Tutorial / SPA"]) {
+    for (const v of [
+      "Annual leave",
+      "Study leave",
+      "Rest day",
+      "Laser",
+      "Theatre 3",
+      "SPA",
+      "Tutorial / SPA",
+    ]) {
       expect(isNonWorkingRotaLabel([v]), v).toBe(legacyIsNonWorkingRotaLabel([v]));
     }
   });
 
   it("does not drop real off-site lists whose titles contain look-alike words", () => {
     expect(isNonWorkingRotaLabel(row("Mr Al-Hassan", null, "Off site", "Laser"))).toBe(false);
-    expect(isNonWorkingRotaLabel(row("Restorative dentistry", null, "Off site", "NHH"))).toBe(false);
+    expect(isNonWorkingRotaLabel(row("Restorative dentistry", null, "Off site", "NHH"))).toBe(
+      false,
+    );
     expect(isNonWorkingRotaLabel(row("Free flap", null, "Off site", "NHH"))).toBe(false);
     expect(isNonWorkingRotaLabel(row("Offsite MRI", null, null, "MRI"))).toBe(false);
   });
@@ -69,7 +121,21 @@ describe("isNonWorkingRotaLabel — off-site locations are working rows", () => 
   });
 
   it("only ever un-drops rows that mention off site and carry no off/leave/rest marker", () => {
-    const fields = [null, "Off site", "Off-site", "Laser", "Annual leave", "Day off", "Off", "Rest day", "SPA", "Tutorial", "Admin", "Available", "Theatre 3"];
+    const fields = [
+      null,
+      "Off site",
+      "Off-site",
+      "Laser",
+      "Annual leave",
+      "Day off",
+      "Off",
+      "Rest day",
+      "SPA",
+      "Tutorial",
+      "Admin",
+      "Available",
+      "Theatre 3",
+    ];
     for (const a of fields)
       for (const b of fields)
         for (const c of fields) {
@@ -89,8 +155,19 @@ describe("isNonWorkingRotaLabel — off-site locations are working rows", () => 
 
 describe("off-site teaching / admin rows stay non-spare after the fix", () => {
   // Subset of the configured duty mappings (word/substring, by priority).
-  const m = (duty_type: DutyTypeMappingRow["duty_type"], pattern: string, match_type: DutyTypeMappingRow["match_type"], priority: number): DutyTypeMappingRow => ({
-    duty_type, pattern, match_type, priority, grade_filter: null, trainee_seniority_filter: null, active: true,
+  const m = (
+    duty_type: DutyTypeMappingRow["duty_type"],
+    pattern: string,
+    match_type: DutyTypeMappingRow["match_type"],
+    priority: number,
+  ): DutyTypeMappingRow => ({
+    duty_type,
+    pattern,
+    match_type,
+    priority,
+    grade_filter: null,
+    trainee_seniority_filter: null,
+    active: true,
   });
   const mappings = [
     m("spa", "spa", "word", 10),
