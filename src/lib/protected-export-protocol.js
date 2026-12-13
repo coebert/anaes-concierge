@@ -1,10 +1,7 @@
 const encoder = new TextEncoder();
-const sha = async (data) =>
-  new Uint8Array(await crypto.subtle.digest("SHA-256", data));
-const hex = (bytes) =>
-  [...bytes].map((n) => n.toString(16).padStart(2, "0")).join("");
-const unhex = (value) =>
-  Uint8Array.from(value.match(/../g) ?? [], (s) => parseInt(s, 16));
+const sha = async (data) => new Uint8Array(await crypto.subtle.digest("SHA-256", data));
+const hex = (bytes) => [...bytes].map((n) => n.toString(16).padStart(2, "0")).join("");
+const unhex = (value) => Uint8Array.from(value.match(/../g) ?? [], (s) => parseInt(s, 16));
 const b64 = (bytes) => {
   let text = "";
   for (let i = 0; i < bytes.length; i += 8192)
@@ -24,10 +21,7 @@ export async function allowedProtectedRecord(record, root) {
     !record.ciphers.some(Boolean) ||
     record.ciphers.some(
       (p) =>
-        p !== null &&
-        (typeof p !== "string" ||
-          !/^([a-f0-9]{2})+$/.test(p) ||
-          p.length > 100000),
+        p !== null && (typeof p !== "string" || !/^([a-f0-9]{2})+$/.test(p) || p.length > 100000),
     ) ||
     !Array.isArray(record.proof) ||
     record.proof.length > 16
@@ -36,17 +30,11 @@ export async function allowedProtectedRecord(record, root) {
   let value = await sha(
     new Uint8Array([
       0,
-      ...encoder.encode(
-        JSON.stringify([record.id, record.staffId, ...record.ciphers]),
-      ),
+      ...encoder.encode(JSON.stringify([record.id, record.staffId, ...record.ciphers])),
     ]),
   );
   for (const step of record.proof) {
-    if (
-      !step ||
-      !["left", "right"].includes(step.side) ||
-      !/^([a-f0-9]{64})$/.test(step.hash)
-    )
+    if (!step || !["left", "right"].includes(step.side) || !/^([a-f0-9]{64})$/.test(step.hash))
       return false;
     const sibling = unhex(step.hash);
     value = await sha(
@@ -73,8 +61,7 @@ export async function exportAuthorized(request, config, now = Date.now()) {
 }
 export async function readTransferJson(request, limit = 200000) {
   const stated = Number(request.headers.get("content-length"));
-  if (Number.isFinite(stated) && stated > limit)
-    throw new Error("Request limit");
+  if (Number.isFinite(stated) && stated > limit) throw new Error("Request limit");
   const reader = request.body?.getReader();
   if (!reader) throw new Error("Missing request");
   const chunks = [];
@@ -111,15 +98,12 @@ const envelopeContext = (config) =>
     ].join("|"),
   );
 export async function encryptTransfer(records, config) {
-  const data = encoder.encode(
-    JSON.stringify({ generation: config.generation, records }),
-  );
+  const data = encoder.encode(JSON.stringify({ generation: config.generation, records }));
   if (data.length > 100000) throw new Error("Response limit");
-  const key = await crypto.subtle.generateKey(
-      { name: "AES-GCM", length: 256 },
-      true,
-      ["encrypt", "decrypt"],
-    ),
+  const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, [
+      "encrypt",
+      "decrypt",
+    ]),
     nonce = crypto.getRandomValues(new Uint8Array(12));
   const publicKey = await crypto.subtle.importKey(
     "spki",
@@ -163,14 +147,8 @@ export async function decryptTransfer(envelope, privateKey, config) {
     false,
     ["decrypt"],
   );
-  const rawKey = await crypto.subtle.decrypt(
-    { name: "RSA-OAEP" },
-    rsa,
-    unb64(envelope.wrappedKey),
-  );
-  const aes = await crypto.subtle.importKey("raw", rawKey, "AES-GCM", false, [
-    "decrypt",
-  ]);
+  const rawKey = await crypto.subtle.decrypt({ name: "RSA-OAEP" }, rsa, unb64(envelope.wrappedKey));
+  const aes = await crypto.subtle.importKey("raw", rawKey, "AES-GCM", false, ["decrypt"]);
   const plain = await crypto.subtle.decrypt(
     {
       name: "AES-GCM",
@@ -191,10 +169,7 @@ export async function decryptTransfer(envelope, privateKey, config) {
     throw new Error("Invalid records");
   return payload.records;
 }
-export async function protectedExportReply(
-  request,
-  { config, decrypt, now = Date.now() },
-) {
+export async function protectedExportReply(request, { config, decrypt, now = Date.now() }) {
   const headers = {
     "Cache-Control": "no-store",
     "Referrer-Policy": "no-referrer",

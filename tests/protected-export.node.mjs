@@ -31,9 +31,9 @@ const keys = await crypto.subtle.generateKey(
   true,
   ["encrypt", "decrypt"],
 );
-const privateKey = Buffer.from(
-  await crypto.subtle.exportKey("pkcs8", keys.privateKey),
-).toString("base64");
+const privateKey = Buffer.from(await crypto.subtle.exportKey("pkcs8", keys.privateKey)).toString(
+  "base64",
+);
 const config = {
   generation: "test",
   destinationAppId: "test-destination",
@@ -41,9 +41,7 @@ const config = {
   expectedRecords: 1,
   merkleRoot: root,
   tokenHash: sha(token).toString("hex"),
-  publicKey: Buffer.from(
-    await crypto.subtle.exportKey("spki", keys.publicKey),
-  ).toString("base64"),
+  publicKey: Buffer.from(await crypto.subtle.exportKey("spki", keys.publicKey)).toString("base64"),
   expiresAt: "2099-01-01T00:00:00Z",
   maxBatch: 10,
 };
@@ -183,9 +181,7 @@ const pairedSources = () => {
     );
   const left = leaf(a),
     right = leaf(b),
-    merkleRoot = sha(Buffer.concat([Buffer.from([1]), left, right])).toString(
-      "hex",
-    );
+    merkleRoot = sha(Buffer.concat([Buffer.from([1]), left, right])).toString("hex");
   a.proof = [{ side: "right", hash: right.toString("hex") }];
   b.proof = [{ side: "left", hash: left.toString("hex") }];
   return {
@@ -209,11 +205,7 @@ test("approved reads overlap within the existing batch bound and preserve source
   });
   assert.equal(result.status, 200);
   assert.equal(maximum, 2);
-  const values = await decryptTransfer(
-    await result.json(),
-    privateKey,
-    f.config,
-  );
+  const values = await decryptTransfer(await result.json(), privateKey, f.config);
   assert.deepEqual(
     values.map((p) => p.id),
     f.records.map((p) => p.id),
