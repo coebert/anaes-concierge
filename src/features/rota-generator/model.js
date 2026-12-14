@@ -26,12 +26,11 @@ const list = (v) =>
     .split(/[,; ]+/)
     .map((p) => p.trim())
     .filter(Boolean);
-export const group = (value) =>
-  ({ sho: "sho", registrar: "registrar", reg: "registrar" })[
-    String(value ?? "")
-      .trim()
-      .toLowerCase()
-  ] ?? null;
+export function group(value) {
+  const label = String(value ?? "").trim().toLowerCase();
+  if (label === "sho") return "sho";
+  return label === "registrar" || label === "reg" ? "registrar" : null;
+}
 export function periodHours(shift, plan) {
   return (
     Math.max(0, Math.min(shift.endMs, plan.endMs) - Math.max(shift.startMs, plan.startMs)) / HOUR
