@@ -21,7 +21,8 @@
     "test:base44": "node --test tests/base44/*.node.mjs",
     "test:stress": "vitest run src/lib/wellbeing-leave-pagination-stress.test.ts",
     "test:stress:large": "LEAVE_STRESS_PROFILE=large vitest run src/lib/wellbeing-leave-pagination-stress.test.ts",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "test:rota-tools": "node --test tests/rota-tools/*.node.mjs"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^2.0.48",

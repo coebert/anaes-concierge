@@ -24,6 +24,8 @@ import { Route as AuthenticatedLeaveRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedMeRouteImport } from './routes/_authenticated/me'
 import { Route as AuthenticatedPulseRouteImport } from './routes/_authenticated/pulse'
 import { Route as AuthenticatedRecognitionRouteImport } from './routes/_authenticated/recognition'
+import { Route as AuthenticatedRotaCheckerRouteImport } from './routes/_authenticated/rota-checker'
+import { Route as AuthenticatedRotaGeneratorRouteImport } from './routes/_authenticated/rota-generator'
 import { Route as AuthenticatedWellbeingRouteImport } from './routes/_authenticated/wellbeing'
 import { Route as ApiAuditToolRouteImport } from './routes/api/audit-tool'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
@@ -182,6 +184,18 @@ const AuthenticatedRecognitionRoute =
   AuthenticatedRecognitionRouteImport.update({
     id: '/recognition',
     path: '/recognition',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedRotaCheckerRoute =
+  AuthenticatedRotaCheckerRouteImport.update({
+    id: '/rota-checker',
+    path: '/rota-checker',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedRotaGeneratorRoute =
+  AuthenticatedRotaGeneratorRouteImport.update({
+    id: '/rota-generator',
+    path: '/rota-generator',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedWellbeingRoute = AuthenticatedWellbeingRouteImport.update({
@@ -693,6 +707,8 @@ export interface FileRoutesByFullPath {
   '/me': typeof AuthenticatedMeRouteWithChildren
   '/pulse': typeof AuthenticatedPulseRoute
   '/recognition': typeof AuthenticatedRecognitionRoute
+  '/rota-checker': typeof AuthenticatedRotaCheckerRoute
+  '/rota-generator': typeof AuthenticatedRotaGeneratorRoute
   '/wellbeing': typeof AuthenticatedWellbeingRoute
   '/api/audit-tool': typeof ApiAuditToolRoute
   '/api/chat': typeof ApiChatRoute
@@ -790,6 +806,8 @@ export interface FileRoutesByTo {
   '/me': typeof AuthenticatedMeRouteWithChildren
   '/pulse': typeof AuthenticatedPulseRoute
   '/recognition': typeof AuthenticatedRecognitionRoute
+  '/rota-checker': typeof AuthenticatedRotaCheckerRoute
+  '/rota-generator': typeof AuthenticatedRotaGeneratorRoute
   '/wellbeing': typeof AuthenticatedWellbeingRoute
   '/api/audit-tool': typeof ApiAuditToolRoute
   '/api/chat': typeof ApiChatRoute
@@ -892,6 +910,8 @@ export interface FileRoutesById {
   '/_authenticated/me': typeof AuthenticatedMeRouteWithChildren
   '/_authenticated/pulse': typeof AuthenticatedPulseRoute
   '/_authenticated/recognition': typeof AuthenticatedRecognitionRoute
+  '/_authenticated/rota-checker': typeof AuthenticatedRotaCheckerRoute
+  '/_authenticated/rota-generator': typeof AuthenticatedRotaGeneratorRoute
   '/_authenticated/wellbeing': typeof AuthenticatedWellbeingRoute
   '/api/audit-tool': typeof ApiAuditToolRoute
   '/api/chat': typeof ApiChatRoute
@@ -995,6 +1015,8 @@ export interface FileRouteTypes {
     | '/me'
     | '/pulse'
     | '/recognition'
+    | '/rota-checker'
+    | '/rota-generator'
     | '/wellbeing'
     | '/api/audit-tool'
     | '/api/chat'
@@ -1092,6 +1114,8 @@ export interface FileRouteTypes {
     | '/me'
     | '/pulse'
     | '/recognition'
+    | '/rota-checker'
+    | '/rota-generator'
     | '/wellbeing'
     | '/api/audit-tool'
     | '/api/chat'
@@ -1193,6 +1217,8 @@ export interface FileRouteTypes {
     | '/_authenticated/me'
     | '/_authenticated/pulse'
     | '/_authenticated/recognition'
+    | '/_authenticated/rota-checker'
+    | '/_authenticated/rota-generator'
     | '/_authenticated/wellbeing'
     | '/api/audit-tool'
     | '/api/chat'
@@ -1406,6 +1432,20 @@ declare module '@tanstack/react-router' {
       path: '/recognition'
       fullPath: '/recognition'
       preLoaderRoute: typeof AuthenticatedRecognitionRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/rota-checker': {
+      id: '/_authenticated/rota-checker'
+      path: '/rota-checker'
+      fullPath: '/rota-checker'
+      preLoaderRoute: typeof AuthenticatedRotaCheckerRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/rota-generator': {
+      id: '/_authenticated/rota-generator'
+      path: '/rota-generator'
+      fullPath: '/rota-generator'
+      preLoaderRoute: typeof AuthenticatedRotaGeneratorRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/wellbeing': {
@@ -2097,6 +2137,8 @@ interface AuthenticatedRouteChildren {
   AuthenticatedMeRoute: typeof AuthenticatedMeRouteWithChildren
   AuthenticatedPulseRoute: typeof AuthenticatedPulseRoute
   AuthenticatedRecognitionRoute: typeof AuthenticatedRecognitionRoute
+  AuthenticatedRotaCheckerRoute: typeof AuthenticatedRotaCheckerRoute
+  AuthenticatedRotaGeneratorRoute: typeof AuthenticatedRotaGeneratorRoute
   AuthenticatedWellbeingRoute: typeof AuthenticatedWellbeingRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedAdminAbsenceRoute: typeof AuthenticatedAdminAbsenceRoute
@@ -2167,6 +2209,8 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedMeRoute: AuthenticatedMeRouteWithChildren,
   AuthenticatedPulseRoute: AuthenticatedPulseRoute,
   AuthenticatedRecognitionRoute: AuthenticatedRecognitionRoute,
+  AuthenticatedRotaCheckerRoute: AuthenticatedRotaCheckerRoute,
+  AuthenticatedRotaGeneratorRoute: AuthenticatedRotaGeneratorRoute,
   AuthenticatedWellbeingRoute: AuthenticatedWellbeingRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedAdminAbsenceRoute: AuthenticatedAdminAbsenceRoute,
