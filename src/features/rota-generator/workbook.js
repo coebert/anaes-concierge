@@ -1,8 +1,9 @@
 import writeXlsxFile from "write-excel-file/universal";
 import { readRotaWorkbook } from "../rota-checker/xlsx.js";
 import { TABLES, SETTINGS, DEFAULTS, OOH_RULE } from "./config.js";
-import { truth } from "./model.js";
-import { addDays, localDate, localTime, formatTime } from "../rota-checker/time.js";
+import { group, truth } from "./model.js";
+import { excelDate } from "../rota-checker/import-model.js";
+import { addDays, clock, localDate, localTime, formatTime } from "../rota-checker/time.js";
 const sheetNames = {
   staff: "Staff",
   absences: "Requests",
@@ -10,6 +11,40 @@ const sheetNames = {
   holidays: "Bank holidays",
 };
 const text = (value) => (value instanceof Date ? value.toISOString().slice(0, 10) : (value ?? ""));
+// Native date and time cells can arrive as Date objects or Excel numbers.
+// Text must also be canonical before binding it to HTML date/time/select fields.
+function inputValue(key, value, date1904) {
+  if (value == null || String(value).trim() === "") return "";
+  if (["startDate", "endDate", "date", "from", "to"].includes(key))
+    return excelDate(value, date1904);
+  if (
+    [
+      "start",
+      "end",
+      "dayStart",
+      "dayEnd",
+      "nightStart",
+      "nightEnd",
+      "normalStart",
+      "normalEnd",
+    ].includes(key)
+  )
+    return clock(value);
+  if (key === "cohort") {
+    const cohort = group(value);
+    if (!cohort || typeof cohort !== "string")
+      throw Error("Use SHO or registrar for the rota group.");
+    return cohort;
+  }
+  if (key === "onCall" || key === "covers") {
+    if (truth(value)) return "yes";
+    if (["false", "0", "no"].includes(String(value).trim().toLowerCase())) return "no";
+    throw Error("Use yes or no for On call and Counts towards cover.");
+  }
+  if (["type", "status"].includes(key)) return String(value).trim().toLowerCase();
+  if (["id", "personId"].includes(key)) return String(value).trim();
+  return text(value);
+}
 const header = (values) =>
   values.map((value) => ({
     value,
@@ -43,7 +78,7 @@ export async function importGeneratorWorkbook(buffer) {
   for (const row of settings.grid.slice(1)) {
     if (!SETTINGS.includes(row[0])) continue;
     const key = row[0],
-      value = text(row[1]);
+      value = inputValue(key, row[1], book.metadata.date1904);
     input[key] =
       typeof DEFAULTS[key] === "boolean"
         ? truth(value)
@@ -55,17 +90,30 @@ export async function importGeneratorWorkbook(buffer) {
     const sheet = book.sheets.find((s) => s.name === sheetNames[key]);
     if (!sheet) continue;
     const indexes = columns.map(([, label]) => sheet.grid[0]?.findIndex((v) => v === label));
-    if (indexes.some((i) => i < 0))
+    if (indexes.some((i) => i == null || i < 0))
       throw Error(sheetNames[key] + " headers differ from the template.");
     input[key] = sheet.grid
       .slice(1)
       .filter((row) => row.some((v) => v !== null && v !== ""))
-      .map((row) => Object.fromEntries(columns.map(([name], i) => [name, text(row[indexes[i]])])));
+      .map((row, n) =>
+        Object.fromEntries(
+          columns.map(([name, label], i) => {
+            try {
+              return [name, inputValue(name, row[indexes[i]], book.metadata.date1904)];
+            } catch (error) {
+              throw Error(
+                sheetNames[key] + " row " + (n + 2) + ", " + label + ". " + error.message,
+              );
+            }
+          }),
+        ),
+      );
   }
   if (book.metadata.formulaCount)
     throw Error(
       "Generator inputs must be saved values, not formulas. Paste the input tables as values into a copy.",
     );
+  input.fullCycle = false;
   input.availabilityConfirmed = false;
   input.boundaryConfirmed = false;
   input.budgetsConfirmed = false;

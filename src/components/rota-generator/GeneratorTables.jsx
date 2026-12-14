@@ -1,3 +1,4 @@
+import { editDoctorId } from "@/features/rota-generator/planning-period";
 import InputTable from "./InputTable";
 const details = {
   staff: [
@@ -18,6 +19,9 @@ const details = {
   ],
 };
 export default function GeneratorTables({ input, onChange }) {
+  const linked = new Set(
+    [...input.absences, ...input.fixed].map((row) => row.personId).filter(Boolean),
+  );
   return (
     <div className="space-y-5">
       {Object.entries(details).map(([table, [title, description]]) => (
@@ -30,6 +34,8 @@ export default function GeneratorTables({ input, onChange }) {
             table={table}
             rows={input[table]}
             staff={input.staff}
+            linked={linked}
+            onRename={(index, value) => onChange(editDoctorId(input, index, value))}
             onChange={(rows) =>
               onChange({
                 ...input,

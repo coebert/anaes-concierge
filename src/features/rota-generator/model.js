@@ -9,6 +9,7 @@ import {
   localMs,
   nightHours,
 } from "../rota-checker/time.js";
+import { planningPeriod } from "./planning-period.js";
 import { HOUR } from "../rota-checker/rules.js";
 export const truth = (v) =>
   v === true || ["true", "yes", "1"].includes(String(v).trim().toLowerCase());
@@ -25,22 +26,20 @@ const list = (v) =>
     .split(/[,; ]+/)
     .map((p) => p.trim())
     .filter(Boolean);
-export const group = (value) =>
-  ({ sho: "sho", registrar: "registrar", reg: "registrar" })[
-    String(value ?? "")
-      .trim()
-      .toLowerCase()
-  ] ?? null;
+export function group(value) {
+  const label = String(value ?? "")
+    .trim()
+    .toLowerCase();
+  if (label === "sho") return "sho";
+  return label === "registrar" || label === "reg" ? "registrar" : null;
+}
 export function periodHours(shift, plan) {
   return (
     Math.max(0, Math.min(shift.endMs, plan.endMs) - Math.max(shift.startMs, plan.startMs)) / HOUR
   );
 }
 export function normalizePlan(input) {
-  const startDate = plainDate(input.startDate),
-    endDate = plainDate(input.endDate),
-    days = daysBetween(startDate, endDate) + 1;
-  if (days < 1 || days > 182) throw Error("Choose a planning period of 1–182 days.");
+  const { startDate, endDate, days } = planningPeriod(input);
   if (input.fullCycle && days % 7 !== 0)
     throw Error("A declared full cycle must contain a whole number of weeks.");
   if (input.referenceConfirmed && !input.fullCycle)

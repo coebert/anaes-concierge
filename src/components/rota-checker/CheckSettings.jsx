@@ -7,6 +7,10 @@ export default function CheckSettings({ imported, options, setOptions }) {
       setOptions((p) => ({
         ...p,
         [name]: value,
+        ...(name === "windowStart" || name === "windowEnd"
+          ? { completeWindow: false, fullCycle: false, repeats: false, referenceConfirmed: false }
+          : {}),
+        ...(name === "leaveAdjustmentDays" ? { referenceConfirmed: false } : {}),
         ...((name === "fullCycle" || name === "completeWindow") && !value
           ? { repeats: false }
           : {}),
