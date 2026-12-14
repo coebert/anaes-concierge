@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useRotaGenerator } from "@/hooks/useRotaGenerator";
 import { downloadWorkbook } from "@/hooks/useRotaChecker";
-import { useRotaSession } from "@/hooks/useRotaData";
+import { useAuth } from "@/lib/auth-context";
 import { getGeneratorSourceData, getGeneratorBankHolidays } from "@/lib/rota-generator-functions";
 import { DEFAULTS } from "@/features/rota-generator/config";
 import { addDays, dayNumber } from "@/features/rota-checker/time";
@@ -28,7 +28,8 @@ export default function RotaGenerator() {
     [notice, setNotice] = useState(""),
     [loading, setLoading] = useState(false),
     { run, busy, error, setError, cancel } = useRotaGenerator(),
-    session = useRotaSession(),
+    auth = useAuth(),
+    session = { data: { canCoordinate: auth.isCoordinatorOrAdmin() } },
     source = useServerFn(getGeneratorSourceData),
     holidays = useServerFn(getGeneratorBankHolidays),
     disabled = !!busy || loading;

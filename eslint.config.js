@@ -140,12 +140,17 @@ export default tseslint.config(
     ],
     extends: [js.configs.recommended],
     languageOptions: {
+      parser: tseslint.parser,
       ecmaVersion: "latest",
       globals: { ...globals.browser, ...globals.worker },
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
-    plugins: { "react-hooks": reactHooks },
-    rules: { ...reactHooks.configs.recommended.rules },
+    plugins: { "react-hooks": reactHooks, "@typescript-eslint": tseslint.plugin },
+    rules: {
+      ...reactHooks.configs.recommended.rules,
+      "no-unused-vars": "off",
+      "@typescript-eslint/no-unused-vars": "error",
+    },
   },
   eslintPluginPrettier,
 );
