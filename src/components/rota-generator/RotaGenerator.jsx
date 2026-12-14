@@ -1,11 +1,11 @@
 import{useState}from"react";import{Link}from"@tanstack/react-router";import{useServerFn}from"@tanstack/react-start";
-import{useRotaGenerator}from"@/hooks/useRotaGenerator";import{downloadWorkbook}from"@/hooks/useRotaChecker";import{useAuth}from"@/lib/auth-context";
+import{useRotaGenerator}from"@/hooks/useRotaGenerator";import{downloadWorkbook}from"@/hooks/useRotaChecker";import{useRotaSession}from"@/hooks/useRotaData";
 import{getGeneratorSourceData,getGeneratorBankHolidays}from"@/lib/rota-generator-functions";import{DEFAULTS}from"@/features/rota-generator/config";import{addDays,dayNumber}from"@/features/rota-checker/time";
 import PageHeading from"@/components/rota/PageHeading";import GeneratorSettings from"./GeneratorSettings";import GeneratorTables from"./GeneratorTables";import GeneratorDeclarations from"./GeneratorDeclarations";import GeneratorResults from"./GeneratorResults";
 const button="rounded-lg border px-4 py-2 text-sm font-medium disabled:opacity-40";
 const nextMonday=()=>{const d=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/London",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());return addDays(d,(8-dayNumber(d))%7);};
 export default function RotaGenerator(){
- const[input,setInput]=useState(DEFAULTS),[result,setResult]=useState(null),[notice,setNotice]=useState(""),[loading,setLoading]=useState(false),{run,busy,error,setError,cancel}=useRotaGenerator(),auth=useAuth(),session={data:{canCoordinate:auth.isCoordinatorOrAdmin()}},source=useServerFn(getGeneratorSourceData),holidays=useServerFn(getGeneratorBankHolidays),disabled=!!busy||loading;
+ const[input,setInput]=useState(DEFAULTS),[result,setResult]=useState(null),[notice,setNotice]=useState(""),[loading,setLoading]=useState(false),{run,busy,error,setError,cancel}=useRotaGenerator(),session=useRotaSession(),source=useServerFn(getGeneratorSourceData),holidays=useServerFn(getGeneratorBankHolidays),disabled=!!busy||loading;
  const perform=async task=>{setError("");try{await task();}catch(e){setError(e.message??"The draft could not be created.");}},change=next=>{setInput(next);setResult(null);};
  const demo=()=>perform(async()=>{const r=await run("demo",{startDate:nextMonday()});change(r.input);setNotice("Demonstration uses synthetic doctors and sample requests. Load and confirm bank holidays before relying on a generated draft.");});
  const load=file=>perform(async()=>{if(!file)return;if(!/\.xlsx$/i.test(file.name)||file.size>5*1024*1024)throw Error("Choose a generator .xlsx workbook no larger than 5 MB.");setResult(null);const buffer=await file.arrayBuffer();const r=await run("load",{buffer},[buffer]);change(r.input);setNotice("Imported generator workbook. Review its current availability and confirm the planning evidence.");});
