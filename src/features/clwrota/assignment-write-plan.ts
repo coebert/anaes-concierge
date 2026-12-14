@@ -66,7 +66,6 @@ export function planAssignmentWrites(
     const occupied = bySlot.get(assignmentNaturalKey(next));
     if (occupied && occupied.clwrota_external_id !== id) staleIds.add(occupied.id);
   }
-  for (const [id, row] of byExternalId)
-    if (!staleIds.has(row.id)) preExisting.add(id);
+  for (const [id, row] of byExternalId) if (!staleIds.has(row.id)) preExisting.add(id);
   return { blocked, outside, staleIds, preExisting, protectedSlots };
 }

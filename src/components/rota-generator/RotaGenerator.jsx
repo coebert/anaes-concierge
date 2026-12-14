@@ -40,7 +40,8 @@ export default function RotaGenerator() {
     holidays = useServerFn(getGeneratorBankHolidays),
     disabled = !!busy || loading,
     hasRows = !!(input.staff.length || input.absences.length || input.fixed.length),
-    periodChanged = sourcePeriod &&
+    periodChanged =
+      sourcePeriod &&
       (sourcePeriod.startDate !== input.startDate || sourcePeriod.endDate !== input.endDate);
   useEffect(() => {
     if (error) feedback.current?.focus();
@@ -50,7 +51,10 @@ export default function RotaGenerator() {
   }, [result]);
   const replace = (action) =>
     (!hasRows && !input.holidays.length && input === DEFAULTS) ||
-    window.confirm(action + " This replaces your current inputs and draft in this browser. Download the inputs first to keep a copy.");
+    window.confirm(
+      action +
+        " This replaces your current inputs and draft in this browser. Download the inputs first to keep a copy.",
+    );
   const perform = async (task) => {
       setError("");
       setRetry(null);
@@ -100,14 +104,19 @@ export default function RotaGenerator() {
   const loadSource = () =>
     perform(async () => {
       const period = planningPeriod(input);
-      if (hasRows && !window.confirm(
-        "Replace doctors, requests and fixed duties with app data? This clears manual changes and fixed duties. Download your inputs first to keep a copy.",
-      )) return;
+      if (
+        hasRows &&
+        !window.confirm(
+          "Replace doctors, requests and fixed duties with app data? This clears manual changes and fixed duties. Download your inputs first to keep a copy.",
+        )
+      )
+        return;
       setLoading(true);
       setNotice("");
       try {
         const r = await source({ data: { from: period.startDate, to: period.endDate } });
-        if (!r.staff.length) throw Error("No active trainees returned. Your current tables are unchanged.");
+        if (!r.staff.length)
+          throw Error("No active trainees returned. Your current tables are unchanged.");
         change({
           ...input,
           staff: r.staff,
@@ -130,14 +139,20 @@ export default function RotaGenerator() {
   const loadHolidays = () =>
     perform(async () => {
       const period = planningPeriod(input);
-      if (input.holidays.length && !window.confirm("Replace the bank holiday table with GOV.UK dates for this period?")) return;
+      if (
+        input.holidays.length &&
+        !window.confirm("Replace the bank holiday table with GOV.UK dates for this period?")
+      )
+        return;
       setLoading(true);
       setNotice("");
       try {
         const rows = holidayRows(period, await holidays());
         change({ ...input, holidays: rows, holidaysConfirmed: false });
         setNotice(
-          "Loaded " + rows.length + " England/Wales bank holidays from GOV.UK. Review and confirm the dates below.",
+          "Loaded " +
+            rows.length +
+            " England/Wales bank holidays from GOV.UK. Review and confirm the dates below.",
         );
       } catch (e) {
         setRetry("holidays");
@@ -171,7 +186,9 @@ export default function RotaGenerator() {
           >
             Download inputs / blank template
           </button>
-          <label className={button + " cursor-pointer focus-within:ring-2 focus-within:ring-primary"}>
+          <label
+            className={button + " cursor-pointer focus-within:ring-2 focus-within:ring-primary"}
+          >
             Import generator workbook
             <input
               className="sr-only"
@@ -220,7 +237,10 @@ export default function RotaGenerator() {
               onRetry={disabled ? undefined : retry === "staff" ? loadSource : loadHolidays}
             />
           ) : (
-            <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm">
+            <p
+              role="alert"
+              className="rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm"
+            >
               {error}
             </p>
           )}

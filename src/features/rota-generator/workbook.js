@@ -17,11 +17,23 @@ function inputValue(key, value, date1904) {
   if (value == null || String(value).trim() === "") return "";
   if (["startDate", "endDate", "date", "from", "to"].includes(key))
     return excelDate(value, date1904);
-  if (["start", "end", "dayStart", "dayEnd", "nightStart", "nightEnd", "normalStart", "normalEnd"].includes(key))
+  if (
+    [
+      "start",
+      "end",
+      "dayStart",
+      "dayEnd",
+      "nightStart",
+      "nightEnd",
+      "normalStart",
+      "normalEnd",
+    ].includes(key)
+  )
     return clock(value);
   if (key === "cohort") {
     const cohort = group(value);
-    if (!cohort || typeof cohort !== "string") throw Error("Use SHO or registrar for the rota group.");
+    if (!cohort || typeof cohort !== "string")
+      throw Error("Use SHO or registrar for the rota group.");
     return cohort;
   }
   if (key === "onCall" || key === "covers") {
@@ -83,13 +95,19 @@ export async function importGeneratorWorkbook(buffer) {
     input[key] = sheet.grid
       .slice(1)
       .filter((row) => row.some((v) => v !== null && v !== ""))
-      .map((row, n) => Object.fromEntries(columns.map(([name, label], i) => {
-        try {
-          return [name, inputValue(name, row[indexes[i]], book.metadata.date1904)];
-        } catch (error) {
-          throw Error(sheetNames[key] + " row " + (n + 2) + ", " + label + ". " + error.message);
-        }
-      })));
+      .map((row, n) =>
+        Object.fromEntries(
+          columns.map(([name, label], i) => {
+            try {
+              return [name, inputValue(name, row[indexes[i]], book.metadata.date1904)];
+            } catch (error) {
+              throw Error(
+                sheetNames[key] + " row " + (n + 2) + ", " + label + ". " + error.message,
+              );
+            }
+          }),
+        ),
+      );
   }
   if (book.metadata.formulaCount)
     throw Error(

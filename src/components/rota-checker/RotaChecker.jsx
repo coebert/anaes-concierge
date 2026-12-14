@@ -45,7 +45,10 @@ export default function RotaChecker() {
     if (result) report.current?.focus();
   }, [result]);
   const replace = () =>
-    !model || window.confirm("Discard the current workbook, mappings and results if this succeeds? Download your report first to keep it.");
+    !model ||
+    window.confirm(
+      "Discard the current workbook, mappings and results if this succeeds? Download your report first to keep it.",
+    );
   const perform = async (task) => {
     setError("");
     try {
@@ -97,8 +100,10 @@ export default function RotaChecker() {
         profiles: Object.fromEntries(
           next.imported.people.flatMap((person) => {
             const previous = imported?.people.find((old) => old.id === person.id);
-            return previous && previous.name === person.name &&
-              previous.rotaCohort === person.rotaCohort && Object.hasOwn(p.profiles, person.id)
+            return previous &&
+              previous.name === person.name &&
+              previous.rotaCohort === person.rotaCohort &&
+              Object.hasOwn(p.profiles, person.id)
               ? [[person.id, p.profiles[person.id]]]
               : [];
           }),
@@ -198,7 +203,9 @@ export default function RotaChecker() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <label className={button + " cursor-pointer focus-within:ring-2 focus-within:ring-primary"}>
+          <label
+            className={button + " cursor-pointer focus-within:ring-2 focus-within:ring-primary"}
+          >
             Choose Excel file
             <input
               className="sr-only"
@@ -326,7 +333,12 @@ export default function RotaChecker() {
           </section>
           {imported && (
             <>
-              <CheckSettings key={JSON.stringify(imported.sheets)} imported={imported} options={options} setOptions={setOptions} />
+              <CheckSettings
+                key={JSON.stringify(imported.sheets)}
+                imported={imported}
+                options={options}
+                setOptions={setOptions}
+              />
               <button
                 type="button"
                 className="rounded-lg bg-primary px-5 py-3 font-medium text-primary-foreground disabled:opacity-40"

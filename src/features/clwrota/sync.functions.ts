@@ -1709,40 +1709,61 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
   const allDates = dedupedDrafts.map((a) => a.session_date).sort();
   if (allDates.length > 0) {
     const present = await drainPages<StoredAssignment>(
-      (from, to) => supabaseAdmin.from("rota_assignments").select(columns)
-        .gte("session_date", allDates[0])
-        .lte("session_date", allDates[allDates.length - 1])
-        .order("session_date").order("id").range(from, to),
+      (from, to) =>
+        supabaseAdmin
+          .from("rota_assignments")
+          .select(columns)
+          .gte("session_date", allDates[0])
+          .lte("session_date", allDates[allDates.length - 1])
+          .order("session_date")
+          .order("id")
+          .range(from, to),
       { label: "rota assignment slots" },
     );
     for (const row of present) storedById.set(row.id, row);
     const known = new Set(present.map((row) => row.clwrota_external_id));
-    const unknown = dedupedDrafts.map((row) => row.clwrota_external_id).filter((id) => !known.has(id));
+    const unknown = dedupedDrafts
+      .map((row) => row.clwrota_external_id)
+      .filter((id) => !known.has(id));
     for (let i = 0; i < unknown.length; i += SUPABASE_IN_CHUNK) {
       const ids = unknown.slice(i, i + SUPABASE_IN_CHUNK);
       const matches = await drainPages<StoredAssignment>(
-        (from, to) => supabaseAdmin.from("rota_assignments").select(columns)
-          .in("clwrota_external_id", ids).order("id").range(from, to),
+        (from, to) =>
+          supabaseAdmin
+            .from("rota_assignments")
+            .select(columns)
+            .in("clwrota_external_id", ids)
+            .order("id")
+            .range(from, to),
         { label: "rota external IDs", maxRows: SUPABASE_IN_CHUNK + 1 },
       );
       for (const row of matches) storedById.set(row.id, row);
     }
   }
   const {
-    blocked, outside, staleIds: staleNaturalConflictIds, preExisting: preExistingExtIds,
+    blocked,
+    outside,
+    staleIds: staleNaturalConflictIds,
+    preExisting: preExistingExtIds,
   } = planAssignmentWrites(dedupedDrafts, [...storedById.values()], requested, observedDates);
-  if (outside.size) errors.push({
-    label: "(assignment window)",
-    error: `${outside.size} assignment ID(s) cross unverified dates. Existing duties were preserved. Review both dates before reconciling.`,
-  });
+  if (outside.size)
+    errors.push({
+      label: "(assignment window)",
+      error: `${outside.size} assignment ID(s) cross unverified dates. Existing duties were preserved. Review both dates before reconciling.`,
+    });
 
   // Only remove a legacy all-day row if both halves are actually eligible
   // to be saved. Restrict deletion to this source and date window.
-  const eligibleIds = new Set(dedupedDrafts.filter((a) => !blocked.has(a.clwrota_external_id)).map((a) => a.clwrota_external_id));
+  const eligibleIds = new Set(
+    dedupedDrafts
+      .filter((a) => !blocked.has(a.clwrota_external_id))
+      .map((a) => a.clwrota_external_id),
+  );
   let splitParentsRemoved = 0;
   if (splitMeParentExtIds.size > 0) {
-    const parentIds = [...splitMeParentExtIds].filter((id) =>
-      eligibleIds.has(id + "|am") && eligibleIds.has(id + "|pm"));
+    const parentIds = [...splitMeParentExtIds].filter(
+      (id) => eligibleIds.has(id + "|am") && eligibleIds.has(id + "|pm"),
+    );
     for (let i = 0; i < parentIds.length; i += SUPABASE_IN_CHUNK) {
       const ids = parentIds.slice(i, i + SUPABASE_IN_CHUNK);
       const { error: purgeErr, count } = await supabaseAdmin
@@ -2260,7 +2281,8 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
     rows_skipped_validation: skipped.length,
     rows_failed: errors.length,
     errors_count: errors.length,
-    rows_deleted: nonWorkingCleaned + removedFromSource + staleConflictsReplaced + splitParentsRemoved,
+    rows_deleted:
+      nonWorkingCleaned + removedFromSource + staleConflictsReplaced + splitParentsRemoved,
     non_working_cleaned: nonWorkingCleaned,
     notes: rotaNotes,
   });

@@ -46,11 +46,11 @@ export function editDoctorId(plan, index, value) {
     throw Error("This doctor ID is already in use.");
   if (previous && plan.staff.some((row, n) => n !== index && String(row.id) === previous))
     throw Error("This ID belongs to more than one row. Correct the duplicate IDs in the workbook.");
-  const relink = (row) => previous && String(row.personId) === previous
-    ? { ...row, personId: id } : row;
+  const relink = (row) =>
+    previous && String(row.personId) === previous ? { ...row, personId: id } : row;
   return {
     ...plan,
-    staff: plan.staff.map((row,n) => n === index ? { ...row, id } : row),
+    staff: plan.staff.map((row, n) => (n === index ? { ...row, id } : row)),
     fixed: plan.fixed.map(relink),
     absences: plan.absences.map(relink),
     availabilityConfirmed: false,
@@ -59,4 +59,3 @@ export function editDoctorId(plan, index, value) {
     referenceConfirmed: false,
   };
 }
-

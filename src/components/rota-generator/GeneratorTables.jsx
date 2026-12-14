@@ -19,7 +19,9 @@ const details = {
   ],
 };
 export default function GeneratorTables({ input, onChange }) {
-  const linked = new Set([...input.absences, ...input.fixed].map((row) => row.personId).filter(Boolean));
+  const linked = new Set(
+    [...input.absences, ...input.fixed].map((row) => row.personId).filter(Boolean),
+  );
   return (
     <div className="space-y-5">
       {Object.entries(details).map(([table, [title, description]]) => (

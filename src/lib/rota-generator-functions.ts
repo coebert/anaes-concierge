@@ -5,9 +5,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { loadLiveGeneratorSeed } from "@/lib/rota-generator-seed.server";
 import { planningPeriod } from "@/features/rota-generator/planning-period.js";
 import { fetchGeneratorBankHolidays } from "@/features/rota-generator/bank-holidays.js";
-const date = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a valid calendar date.");
+const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a valid calendar date.");
 const windowSchema = z
   .object({ from: date, to: date })
   .strict()

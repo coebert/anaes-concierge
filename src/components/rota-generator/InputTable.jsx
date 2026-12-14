@@ -23,7 +23,9 @@ export default function InputTable({ table, rows, staff = [], linked, onRename, 
           ? { id: "doctor-" + crypto.randomUUID().slice(0, 8), fte: 1, leaveCredit: 0 }
           : table === "absences"
             ? { type: "not_on_call", status: "pending" }
-            : table === "fixed" ? { onCall: "no", covers: "no" } : {}),
+            : table === "fixed"
+              ? { onCall: "no", covers: "no" }
+              : {}),
       },
     ]);
     setPage(Math.floor(rows.length / 10));
@@ -32,10 +34,15 @@ export default function InputTable({ table, rows, staff = [], linked, onRename, 
     <div className="space-y-3">
       {table === "staff" && (
         <p className="text-xs text-muted-foreground">
-          Editing an ID updates its requests and fixed duties. Remove or reassign those rows before removing a linked doctor.
+          Editing an ID updates its requests and fixed duties. Remove or reassign those rows before
+          removing a linked doctor.
         </p>
       )}
-      {idError && <p role="alert" className="text-sm text-destructive">{idError}</p>}
+      {idError && (
+        <p role="alert" className="text-sm text-destructive">
+          {idError}
+        </p>
+      )}
       <div className="overflow-x-auto rounded-lg border">
         <table className="w-full min-w-[750px] text-left text-xs">
           <thead className="bg-muted">
@@ -77,7 +84,9 @@ export default function InputTable({ table, rows, staff = [], linked, onRename, 
                               setIdError("");
                             } catch (error) {
                               field.value = row.id;
-                              setIdError("Row " + (index + 1) + " kept its previous ID. " + error.message);
+                              setIdError(
+                                "Row " + (index + 1) + " kept its previous ID. " + error.message,
+                              );
                             }
                           }}
                         />

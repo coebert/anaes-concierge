@@ -27,7 +27,9 @@ const list = (v) =>
     .map((p) => p.trim())
     .filter(Boolean);
 export function group(value) {
-  const label = String(value ?? "").trim().toLowerCase();
+  const label = String(value ?? "")
+    .trim()
+    .toLowerCase();
   if (label === "sho") return "sho";
   return label === "registrar" || label === "reg" ? "registrar" : null;
 }
