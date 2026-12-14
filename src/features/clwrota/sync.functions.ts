@@ -1710,65 +1710,6 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
   const columns = "id,source,clwrota_external_id,staff_id,session_date,session,locally_modified";
   const allDates = dedupedDrafts.map((a) => a.session_date).sort();
   if (allDates.length > 0) {
-<<<<<<< HEAD
-    allDates.sort();
-    const minDate = allDates[0];
-    const maxDate = allDates[allDates.length - 1];
-    // Read every locked key before changing any existing assignment. On an
-    // incomplete page the import must stop, including pre-split cleanup.
-    const page = await drainPages(
-      (from, to) =>
-        supabaseAdmin
-          .from("rota_assignments")
-          .select("id,clwrota_external_id,staff_id,session_date,session,locally_modified")
-          .eq("source", "clwrota")
-          .gte("session_date", minDate)
-          .lte("session_date", maxDate)
-          .order("session_date", { ascending: true })
-          .order("id", { ascending: true })
-          .range(from, to),
-      { label: "rota.existing-assignments", maxRows: 100000 },
-    );
-    for (const row of page) {
-      const existingKey = assignmentNaturalKey({
-        staff_id: row.staff_id,
-        session_date: row.session_date,
-        session: row.session,
-      });
-      if (row.locally_modified) {
-        if (row.clwrota_external_id) lockedExtIds.add(row.clwrota_external_id);
-        lockedNaturalKeys.add(existingKey);
-        continue;
-      }
-      const incoming = incomingByNaturalKey.get(existingKey);
-      if (
-        incoming &&
-        row.clwrota_external_id &&
-        row.clwrota_external_id !== incoming.clwrota_external_id
-      ) {
-        staleNaturalConflictIds.add(row.id);
-      }
-    }
-  }
-
-  // --- Pass 3b: purge stale un-suffixed medical_examiner rows whose all-day
-  // CLWRota source has now been split into `|am` / `|pm` halves. Without
-  // this, a re-sync would leave the pre-split legacy row alongside the two
-  // new halves (duplicate ME assignment for that day), and could also
-  // trip the (staff_id, session_date, session) unique constraint on
-  // insert. Only purge un-modified CLWRota rows — never touch rows the
-  // coordinator has edited locally.
-  if (errors.length === 0 && splitMeParentExtIds.size > 0) {
-    const parentIds = Array.from(splitMeParentExtIds);
-    const PURGE_CHUNK = SUPABASE_IN_CHUNK;
-    for (let i = 0; i < parentIds.length; i += PURGE_CHUNK) {
-      const ids = parentIds.slice(i, i + PURGE_CHUNK);
-      const { error: purgeErr } = await supabaseAdmin
-        .from("rota_assignments")
-        .delete()
-        .in("clwrota_external_id", ids)
-        .eq("source", "clwrota")
-=======
     const present = await drainPages<StoredAssignment>(
       (from, to) =>
         supabaseAdmin
@@ -1834,7 +1775,7 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
         .eq("source", "clwrota")
         .gte("session_date", requested.from)
         .lte("session_date", requested.to)
->>>>>>> origin/main
+
         .eq("duty_type", "medical_examiner")
         .eq("locally_modified", false);
       if (purgeErr) {
@@ -1842,11 +1783,7 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
           label: `(medical_examiner pre-split purge chunk ${i}-${i + ids.length})`,
           error: purgeErr.message,
         });
-<<<<<<< HEAD
-      }
-=======
       } else splitParentsRemoved += count ?? 0;
->>>>>>> origin/main
     }
   }
 
@@ -1900,40 +1837,6 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
       attending_consultant_ids: a.attending_consultant_ids,
     }));
 
-<<<<<<< HEAD
-  // Pre-query which of the external IDs we are about to upsert already
-  // exist. This lets us distinguish "truly new" assignment rows (insert)
-  // from rows that simply had `updated_at` bumped (update). The
-  // distinction matters for the rota-gaps tool: only inserts can fill
-  // missing dates — bumped updates leave the gap set unchanged, which is
-  // why a sync can report thousands of "upserted" rows while filling no
-  // gaps at all.
-  let preExistingExtIds: Set<string> | null = new Set<string>();
-  if (uniqueAssignments.length > 0) {
-    const extIds = uniqueAssignments.map((a) => a.clwrota_external_id);
-    const EXIST_CHUNK = SUPABASE_IN_CHUNK;
-    for (let i = 0; i < extIds.length; i += EXIST_CHUNK) {
-      const ids = extIds.slice(i, i + EXIST_CHUNK);
-      const { data: existing, error: existErr } = await supabaseAdmin
-        .from("rota_assignments")
-        .select("clwrota_external_id")
-        .in("clwrota_external_id", ids);
-      if (existErr) {
-        warnings.push({
-          label: "insert/update counts",
-          reason: "Preflight failed. New and updated totals are unavailable for this run.",
-        });
-        preExistingExtIds = null;
-        break;
-      }
-      for (const r of existing ?? []) {
-        if (r.clwrota_external_id) preExistingExtIds.add(r.clwrota_external_id);
-      }
-    }
-  }
-
-=======
->>>>>>> origin/main
   let assignmentsUpserted = 0;
   const upsertedExtIds = new Set<string>();
   for (let i = 0; i < uniqueAssignments.length; i += ASSIGN_CHUNK) {
@@ -1982,15 +1885,9 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
       });
     }
   }
-<<<<<<< HEAD
   const { assignmentsInserted, assignmentsUpdated } = successfulAssignmentCounts(
     upsertedExtIds,
     preExistingExtIds,
-=======
-  const assignmentsInserted = Array.from(upsertedExtIds).reduce(
-    (n, id) => n + (preExistingExtIds.has(id) ? 0 : 1),
-    0,
->>>>>>> origin/main
   );
   if (lockedSkipped > 0) {
     skipped.push({
@@ -2025,19 +1922,15 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
     const DELETE_CHUNK = SUPABASE_IN_CHUNK;
     for (let i = 0; i < ids.length; i += DELETE_CHUNK) {
       const chunk = ids.slice(i, i + DELETE_CHUNK);
-      const { error: delErr, data: removed } = await supabaseAdmin
+      const { error: delErr, count } = await supabaseAdmin
         .from("rota_assignments")
-        .delete()
+        .delete({ count: "exact" })
         .in("clwrota_external_id", chunk)
         .eq("source", "clwrota")
-<<<<<<< HEAD
-        .eq("locally_modified", false)
-        .select("id");
-=======
         .gte("session_date", requested.from)
         .lte("session_date", requested.to)
         .eq("locally_modified", false);
->>>>>>> origin/main
+
       if (delErr) {
         errors.push({
           label: `(non-working cleanup chunk ${i}-${i + chunk.length})`,
@@ -2045,7 +1938,7 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
         });
         continue;
       }
-      nonWorkingCleaned += removed?.length ?? 0;
+      nonWorkingCleaned += count ?? 0;
     }
     if (nonWorkingCleaned > 0) {
       skipped.push({
@@ -2396,12 +2289,9 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
     rows_skipped_validation: skipped.length,
     rows_failed: errors.length,
     errors_count: errors.length,
-<<<<<<< HEAD
-    rows_deleted: nonWorkingCleaned + removedFromSource,
-=======
     rows_deleted:
       nonWorkingCleaned + removedFromSource + staleConflictsReplaced + splitParentsRemoved,
->>>>>>> origin/main
+
     non_working_cleaned: nonWorkingCleaned,
     notes: rotaNotes,
   });
@@ -2442,7 +2332,6 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
       datesByStaffCov.set(a.staff_id, s);
     }
     s.add(a.session_date);
-    if (!preExistingExtIds) continue;
     const bucket = preExistingExtIds.has(a.clwrota_external_id) ? existingByStaff : insertedByStaff;
     let b = bucket.get(a.staff_id);
     if (!b) {

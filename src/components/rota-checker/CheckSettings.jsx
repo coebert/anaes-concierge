@@ -33,7 +33,6 @@ export default function CheckSettings({ imported, options, setOptions }) {
         ...p,
         [name]: value,
         ...(name === "windowStart" || name === "windowEnd"
-<<<<<<< HEAD
           ? {
               completeWindow: false,
               fullCycle: false,
@@ -44,11 +43,7 @@ export default function CheckSettings({ imported, options, setOptions }) {
             }
           : {}),
         ...(name === "bankHolidays" ? { holidaysConfirmed: false } : {}),
-=======
-          ? { completeWindow: false, fullCycle: false, repeats: false, referenceConfirmed: false }
-          : {}),
         ...(name === "leaveAdjustmentDays" ? { referenceConfirmed: false } : {}),
->>>>>>> origin/main
         ...((name === "fullCycle" || name === "completeWindow") && !value
           ? { repeats: false }
           : {}),

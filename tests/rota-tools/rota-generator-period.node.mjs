@@ -4,13 +4,13 @@ import {
   planningPeriod,
   periodProblem,
   requestSummary,
-} from "../../src/features/rota-generator/period.js";
+} from "../../src/features/rota-generator/planning-period.js";
 
 test("planning data loads require valid, ordered dates within 26 weeks", () => {
   assert.match(periodProblem("", ""), /both planning dates/);
   assert.match(periodProblem("2027-01-02", "2027-01-01"), /on or after/);
   assert.match(periodProblem("2027-02-29", "2027-03-03"), /valid/);
-  assert.equal(planningPeriod("2026-12-14", "2027-06-13").days, 182);
+  assert.equal(planningPeriod({ startDate: "2026-12-14", endDate: "2027-06-13" }).days, 182);
   assert.match(periodProblem("2026-12-14", "2027-06-14"), /26 weeks/);
   assert.equal(periodProblem("2027-03-28", "2027-03-28"), "");
 });

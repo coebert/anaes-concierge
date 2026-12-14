@@ -9,11 +9,7 @@ import {
   localMs,
   nightHours,
 } from "../rota-checker/time.js";
-<<<<<<< HEAD
-import { planningPeriod } from "./period.js";
-=======
 import { planningPeriod } from "./planning-period.js";
->>>>>>> origin/main
 import { HOUR } from "../rota-checker/rules.js";
 export const truth = (v) =>
   v === true || ["true", "yes", "1"].includes(String(v).trim().toLowerCase());
@@ -43,11 +39,7 @@ export function periodHours(shift, plan) {
   );
 }
 export function normalizePlan(input) {
-<<<<<<< HEAD
-  const { startDate, endDate, days } = planningPeriod(input.startDate, input.endDate);
-=======
   const { startDate, endDate, days } = planningPeriod(input);
->>>>>>> origin/main
   if (input.fullCycle && days % 7 !== 0)
     throw Error("A declared full cycle must contain a whole number of weeks.");
   if (input.referenceConfirmed && !input.fullCycle)

@@ -122,6 +122,8 @@ test("Excel dates, fractional times, shift flags and group labels match the cont
           }),
         ],
       },
+      { sheet: "Requests", data: [header("absences")] },
+      { sheet: "Bank holidays", data: [header("holidays")] },
     ],
     { worker: false },
   ).toArrayBuffer();

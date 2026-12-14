@@ -2,25 +2,7 @@ import { changeSetting } from "@/features/rota-generator/planning-period";
 import { OOH_RULE } from "@/features/rota-generator/config";
 const inputClass = "mt-1 block w-full rounded border bg-background p-2 text-sm";
 export default function GeneratorSettings({ input, onChange }) {
-<<<<<<< HEAD
-  const set = (key, value) =>
-    onChange({
-      ...input,
-      [key]: value,
-      ...(["startDate", "endDate"].includes(key)
-        ? {
-            fullCycle: false,
-            availabilityConfirmed: false,
-            boundaryConfirmed: false,
-            budgetsConfirmed: false,
-            holidaysConfirmed: false,
-            referenceConfirmed: false,
-          }
-        : {}),
-    });
-=======
   const set = (key, value) => onChange(changeSetting(input, key, value));
->>>>>>> origin/main
   return (
     <section className="space-y-4 rounded-xl border bg-card p-5">
       <h2 className="text-lg font-semibold">Planning period and duty times</h2>

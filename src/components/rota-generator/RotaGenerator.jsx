@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { QueryErrorNotice } from "@/components/query-state-notice";
-import { planningPeriod, holidayRows } from "@/features/rota-generator/planning-period";
+import {
+  planningPeriod,
+  holidayRows,
+  periodProblem,
+} from "@/features/rota-generator/planning-period";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useRotaGenerator } from "@/hooks/useRotaGenerator";
 import { downloadWorkbook } from "@/hooks/useRotaChecker";
 import { useAuth } from "@/lib/auth-context";
 import { getGeneratorSourceData, getGeneratorBankHolidays } from "@/lib/rota-generator-functions";
-import { periodProblem } from "@/features/rota-generator/period";
-import { QueryErrorNotice } from "@/components/query-state-notice";
 import { DEFAULTS } from "@/features/rota-generator/config";
 import { addDays, dayNumber } from "@/features/rota-checker/time";
 import PageHeading from "@/components/rota/PageHeading";
@@ -31,15 +33,10 @@ export default function RotaGenerator() {
     [result, setResult] = useState(null),
     [notice, setNotice] = useState(""),
     [loading, setLoading] = useState(false),
-<<<<<<< HEAD
-    [failedLoad, setFailedLoad] = useState(null),
-    dateProblem = periodProblem(input.startDate, input.endDate),
-=======
     [retry, setRetry] = useState(null),
     [sourcePeriod, setSourcePeriod] = useState(null),
     feedback = useRef(null),
     report = useRef(null),
->>>>>>> origin/main
     { run, busy, error, setError, cancel } = useRotaGenerator(),
     auth = useAuth(),
     canCoordinate = auth.isCoordinatorOrAdmin(),
@@ -47,6 +44,7 @@ export default function RotaGenerator() {
     holidays = useServerFn(getGeneratorBankHolidays),
     disabled = !!busy || loading,
     hasRows = !!(input.staff.length || input.absences.length || input.fixed.length),
+    dateProblem = periodProblem(input.startDate, input.endDate),
     periodChanged =
       sourcePeriod &&
       (sourcePeriod.startDate !== input.startDate || sourcePeriod.endDate !== input.endDate);
@@ -82,7 +80,6 @@ export default function RotaGenerator() {
       }
       setInput(next);
       setResult(null);
-      setNotice("");
       setRetry(null);
       setError("");
     };
@@ -90,7 +87,6 @@ export default function RotaGenerator() {
     perform(async () => {
       if (!replace("Load the demonstration?")) return;
       const r = await run("demo", { startDate: nextMonday() });
-      setFailedLoad(null);
       change(r.input);
       setSourcePeriod(null);
       setNotice(
@@ -102,12 +98,6 @@ export default function RotaGenerator() {
       if (!file) return;
       if (!/\.xlsx$/i.test(file.name) || file.size > 5 * 1024 * 1024)
         throw Error("Choose a generator .xlsx workbook no larger than 5 MB.");
-<<<<<<< HEAD
-      setResult(null);
-      const buffer = await file.arrayBuffer();
-      const r = await run("load", { buffer }, [buffer]);
-      setFailedLoad(null);
-=======
       if (!replace("Import this workbook?")) return;
       setLoading(true);
       let r;
@@ -117,7 +107,6 @@ export default function RotaGenerator() {
       } finally {
         setLoading(false);
       }
->>>>>>> origin/main
       change(r.input);
       setSourcePeriod(null);
       setNotice(
@@ -126,19 +115,11 @@ export default function RotaGenerator() {
     });
   const loadSource = () =>
     perform(async () => {
-<<<<<<< HEAD
-      if (dateProblem) throw Error(dateProblem);
-      if (
-        (input.staff.length || input.fixed.length || input.absences.length) &&
-        !window.confirm(
-          "Replace staff, requests and fixed duties with the latest app records? Download your inputs first to keep any manual changes.",
-=======
       const period = planningPeriod(input);
       if (
         hasRows &&
         !window.confirm(
           "Replace doctors, requests and fixed duties with app data? This clears manual changes and fixed duties. Download your inputs first to keep a copy.",
->>>>>>> origin/main
         )
       )
         return;
@@ -160,44 +141,15 @@ export default function RotaGenerator() {
         });
         setSourcePeriod(period);
         setNotice(r.warning);
-<<<<<<< HEAD
-        setFailedLoad(null);
-      } catch {
-        setFailedLoad("staff");
-=======
       } catch (e) {
         setRetry("staff");
         throw e;
->>>>>>> origin/main
       } finally {
         setLoading(false);
       }
     });
   const loadHolidays = () =>
     perform(async () => {
-<<<<<<< HEAD
-      if (dateProblem) throw Error(dateProblem);
-      setLoading(true);
-      setNotice("");
-      try {
-        const r = await holidays(),
-          years = [];
-        for (
-          let year = Number(input.startDate.slice(0, 4));
-          year <= Number(input.endDate.slice(0, 4));
-          year++
-        )
-          years.push(String(year));
-        if (years.some((y) => !r.years.includes(y)))
-          throw Error(
-            "The GOV.UK feed does not cover every planning year. Enter and verify bank holidays manually.",
-          );
-        change({
-          ...input,
-          holidays: r.holidays.filter((p) => p.date >= input.startDate && p.date <= input.endDate),
-          holidaysConfirmed: false,
-        });
-=======
       const period = planningPeriod(input);
       if (
         input.holidays.length &&
@@ -209,22 +161,14 @@ export default function RotaGenerator() {
       try {
         const rows = holidayRows(period, await holidays());
         change({ ...input, holidays: rows, holidaysConfirmed: false });
->>>>>>> origin/main
         setNotice(
           "Loaded " +
             rows.length +
             " England/Wales bank holidays from GOV.UK. Review and confirm the dates below.",
         );
-<<<<<<< HEAD
-        setFailedLoad(null);
-      } catch (err) {
-        setFailedLoad("holidays");
-        if (err?.message?.startsWith("The GOV.UK feed does not cover")) setNotice(err.message);
-=======
       } catch (e) {
         setRetry("holidays");
         throw e;
->>>>>>> origin/main
       } finally {
         setLoading(false);
       }
@@ -278,11 +222,7 @@ export default function RotaGenerator() {
               perform(async () => {
                 if (!replace("Clear all?")) return;
                 await run("clear");
-<<<<<<< HEAD
-                setFailedLoad(null);
-=======
                 setSourcePeriod(null);
->>>>>>> origin/main
                 change(DEFAULTS);
                 setNotice("");
               })
@@ -354,59 +294,13 @@ export default function RotaGenerator() {
             {dateProblem}
           </p>
         )}
-        {failedLoad && !loading && (
-          <div className="space-y-2">
-            <QueryErrorNotice
-              what={failedLoad === "staff" ? "staff and leave" : "bank holidays"}
-              error="Your current inputs have been kept."
-              onRetry={dateProblem ? undefined : failedLoad === "staff" ? loadSource : loadHolidays}
-            />
-            <button
-              type="button"
-              className={button}
-              onClick={() => {
-                change({
-                  ...input,
-                  ...(failedLoad === "staff"
-                    ? {
-                        availabilityConfirmed: false,
-                        budgetsConfirmed: false,
-                        referenceConfirmed: false,
-                        boundaryConfirmed: false,
-                      }
-                    : { holidaysConfirmed: false }),
-                });
-                setFailedLoad(null);
-                setNotice("Enter and verify the missing planning data manually before generating.");
-              }}
-            >
-              Enter the data manually
-            </button>
-          </div>
-        )}
         <div className="flex flex-wrap gap-3">
-          <button
-            type="button"
-            className={button}
-            disabled={!!dateProblem || failedLoad === "staff"}
-            onClick={loadHolidays}
-          >
+          <button type="button" className={button} disabled={!!dateProblem} onClick={loadHolidays}>
             Load GOV.UK bank holidays
           </button>
-<<<<<<< HEAD
-          {session.data?.canCoordinate && (
-            <button
-              type="button"
-              className={button}
-              disabled={!!dateProblem || failedLoad === "holidays"}
-              onClick={loadSource}
-            >
-              Load app staff, leave and requests
-=======
           {canCoordinate && (
-            <button type="button" className={button} onClick={loadSource}>
+            <button type="button" className={button} disabled={!!dateProblem} onClick={loadSource}>
               Load app staff and leave — replace current tables
->>>>>>> origin/main
             </button>
           )}
         </div>
@@ -422,7 +316,7 @@ export default function RotaGenerator() {
         <button
           type="button"
           className="rounded-lg bg-primary px-5 py-3 font-medium text-primary-foreground disabled:opacity-40"
-          disabled={!input.staff.length || !!dateProblem || !!failedLoad}
+          disabled={!input.staff.length || !!dateProblem}
           onClick={() =>
             perform(async () => {
               setResult(null);
