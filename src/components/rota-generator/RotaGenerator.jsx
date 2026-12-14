@@ -30,7 +30,7 @@ export default function RotaGenerator() {
     [notice, setNotice] = useState(""),
     [loading, setLoading] = useState(false),
     [failedLoad, setFailedLoad] = useState(null),
-    dateProblem = periodProblem(input.startDate,input.endDate),
+    dateProblem = periodProblem(input.startDate, input.endDate),
     { run, busy, error, setError, cancel } = useRotaGenerator(),
     auth = useAuth(),
     session = { data: { canCoordinate: auth.isCoordinatorOrAdmin() } },
@@ -48,8 +48,11 @@ export default function RotaGenerator() {
     change = (next) => {
       if (input.startDate !== next.startDate || input.endDate !== next.endDate) {
         setError("");
-        setNotice(input.staff.length || input.holidays.length || input.absences.length || input.fixed.length ?
-          "Planning dates changed. Review or reload leave, fixed duties, bank holidays and work-hour budgets for this period." : "");
+        setNotice(
+          input.staff.length || input.holidays.length || input.absences.length || input.fixed.length
+            ? "Planning dates changed. Review or reload leave, fixed duties, bank holidays and work-hour budgets for this period."
+            : "",
+        );
       }
       setInput(next);
       setResult(null);
@@ -233,21 +236,57 @@ export default function RotaGenerator() {
       )}
       <fieldset disabled={disabled} className="min-w-0 w-full space-y-5 disabled:opacity-70">
         <GeneratorSettings input={input} onChange={change} />
-        {dateProblem && <p role="status" className="text-sm font-medium">{dateProblem}</p>}
-        {failedLoad && !loading && <div className="space-y-2">
-          <QueryErrorNotice what={failedLoad==="staff"?"staff and leave":"bank holidays"} error="Your current inputs have been kept." onRetry={dateProblem?undefined:failedLoad==="staff"?loadSource:loadHolidays}/>
-          <button type="button" className={button} onClick={()=>{
-            change({...input,...(failedLoad==="staff"?{availabilityConfirmed:false,budgetsConfirmed:false,referenceConfirmed:false,boundaryConfirmed:false}:{holidaysConfirmed:false})});
-            setFailedLoad(null);
-            setNotice("Enter and verify the missing planning data manually before generating.");
-          }}>Enter the data manually</button>
-        </div>
+        {dateProblem && (
+          <p role="status" className="text-sm font-medium">
+            {dateProblem}
+          </p>
+        )}
+        {failedLoad && !loading && (
+          <div className="space-y-2">
+            <QueryErrorNotice
+              what={failedLoad === "staff" ? "staff and leave" : "bank holidays"}
+              error="Your current inputs have been kept."
+              onRetry={dateProblem ? undefined : failedLoad === "staff" ? loadSource : loadHolidays}
+            />
+            <button
+              type="button"
+              className={button}
+              onClick={() => {
+                change({
+                  ...input,
+                  ...(failedLoad === "staff"
+                    ? {
+                        availabilityConfirmed: false,
+                        budgetsConfirmed: false,
+                        referenceConfirmed: false,
+                        boundaryConfirmed: false,
+                      }
+                    : { holidaysConfirmed: false }),
+                });
+                setFailedLoad(null);
+                setNotice("Enter and verify the missing planning data manually before generating.");
+              }}
+            >
+              Enter the data manually
+            </button>
+          </div>
+        )}
         <div className="flex flex-wrap gap-3">
-          <button type="button" className={button} disabled={!!dateProblem || failedLoad === "staff"} onClick={loadHolidays}>
+          <button
+            type="button"
+            className={button}
+            disabled={!!dateProblem || failedLoad === "staff"}
+            onClick={loadHolidays}
+          >
             Load GOV.UK bank holidays
           </button>
           {session.data?.canCoordinate && (
-            <button type="button" className={button} disabled={!!dateProblem || failedLoad === "holidays"} onClick={loadSource}>
+            <button
+              type="button"
+              className={button}
+              disabled={!!dateProblem || failedLoad === "holidays"}
+              onClick={loadSource}
+            >
               Load app staff and leave — replace current tables
             </button>
           )}
