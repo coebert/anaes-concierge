@@ -1,3 +1,5 @@
+import { drainPages } from "@/lib/paged-fetch-core";
+import { queryProblem } from "@/components/query-problem";
 import { memo, useMemo, useState } from "react";
 import { buildSearchTokens, cellMatchesSearch } from "@/lib/calendar-search";
 import { filterAssignmentsForCell } from "@/features/clwrota/me-cell-visibility";
@@ -200,13 +202,28 @@ export function PeriodNav({
   })();
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Button variant="outline" size="sm" onClick={() => onChange(shiftAnchor(anchor, mode, -1))}>
+      <Button
+        aria-label={"Previous " + mode}
+        className="min-h-10 min-w-10"
+        variant="outline"
+        size="sm"
+        onClick={() => onChange(shiftAnchor(anchor, mode, -1))}
+      >
         <ChevronLeft className="h-4 w-4" />
       </Button>
-      <div className="flex-1 min-w-[140px] rounded-md border px-3 py-1 text-xs font-medium tabular-nums text-center sm:flex-none sm:min-w-[180px]">
+      <div
+        aria-live="polite"
+        className="flex-1 min-w-[140px] rounded-md border px-3 py-1 text-xs font-medium tabular-nums text-center sm:flex-none sm:min-w-[180px]"
+      >
         {label}
       </div>
-      <Button variant="outline" size="sm" onClick={() => onChange(shiftAnchor(anchor, mode, 1))}>
+      <Button
+        aria-label={"Next " + mode}
+        className="min-h-10 min-w-10"
+        variant="outline"
+        size="sm"
+        onClick={() => onChange(shiftAnchor(anchor, mode, 1))}
+      >
         <ChevronRight className="h-4 w-4" />
       </Button>
       <Button size="sm" variant="secondary" onClick={() => onChange(new Date())}>
@@ -227,12 +244,19 @@ export function WeekPicker({
 }) {
   void days;
   return (
-    <div className="flex items-center gap-2">
-      <Button variant="outline" size="sm" onClick={() => onChange(addDays(weekStart, -7))}>
+    <div className="flex flex-wrap items-center gap-2">
+      <Button
+        aria-label="Previous week"
+        className="min-h-10 min-w-10"
+        variant="outline"
+        size="sm"
+        onClick={() => onChange(addDays(weekStart, -7))}
+      >
         <ChevronLeft className="h-4 w-4" />
       </Button>
       <Input
         type="date"
+        aria-label="Week containing date"
         value={iso(weekStart)}
         onChange={(e) => {
           const d = parseDateLocal(e.target.value);
@@ -240,7 +264,13 @@ export function WeekPicker({
         }}
         className="h-8 w-40"
       />
-      <Button variant="outline" size="sm" onClick={() => onChange(addDays(weekStart, 7))}>
+      <Button
+        aria-label="Next week"
+        className="min-h-10 min-w-10"
+        variant="outline"
+        size="sm"
+        onClick={() => onChange(addDays(weekStart, 7))}
+      >
         <ChevronRight className="h-4 w-4" />
       </Button>
       <Button size="sm" variant="secondary" onClick={() => onChange(startOfWeek(new Date()))}>
@@ -597,43 +627,64 @@ export function GlobalWeekGrid({
 
   const searchTokens = useMemo(() => buildSearchTokens(searchQuery), [searchQuery]);
 
-  const { data: theatres } = useQuery({
+  const theatresQuery = useQuery({
     queryKey: ["theatres-active"],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("theatres")
-        .select("id,name,kind,sort_order")
-        .eq("active", true)
-        .order("sort_order");
-      if (error) throw error;
+      const data = await drainPages(
+        (from, to) =>
+          supabase
+            .from("theatres")
+            .select("id,name,kind,sort_order")
+            .eq("active", true)
+            .order("sort_order")
+            .order("id")
+            .range(from, to),
+        { label: "rota.theatres", maxRows: 50000 },
+      );
       return data;
     },
   });
+  const { data: theatres } = theatresQuery;
 
-  const { data: sessions } = useQuery({
+  const sessionsQuery = useQuery({
     queryKey: ["theatre-sessions", startIso, endIso],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("theatre_sessions")
-        .select("id,theatre_id,session,session_date,surgical_consultant,specialty_id,is_non_sag")
-        .gte("session_date", startIso)
-        .lte("session_date", endIso);
-      if (error) throw error;
+      const data = await drainPages(
+        (from, to) =>
+          supabase
+            .from("theatre_sessions")
+            .select(
+              "id,theatre_id,session,session_date,surgical_consultant,specialty_id,is_non_sag",
+            )
+            .gte("session_date", startIso)
+            .lte("session_date", endIso)
+            .order("id")
+            .range(from, to),
+        { label: "rota.theatre_sessions", maxRows: 50000 },
+      );
       return data;
     },
   });
+  const { data: sessions } = sessionsQuery;
 
-  const { data: assignments } = useQuery({
+  const assignmentsQuery = useQuery({
     queryKey: ["assignments", startIso, endIso],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("rota_assignments")
-        .select("id,staff_id,session,session_date,theatre_session_id,role_on_list,supervisor_id")
-        .eq("duty_type", "theatre")
-        .in("session", ["am", "pm"])
-        .gte("session_date", startIso)
-        .lte("session_date", endIso);
-      if (error) throw error;
+      const data = await drainPages(
+        (from, to) =>
+          supabase
+            .from("rota_assignments")
+            .select(
+              "id,staff_id,session,session_date,theatre_session_id,role_on_list,supervisor_id",
+            )
+            .eq("duty_type", "theatre")
+            .in("session", ["am", "pm"])
+            .gte("session_date", startIso)
+            .lte("session_date", endIso)
+            .order("id")
+            .range(from, to),
+        { label: "rota.rota_assignments", maxRows: 50000 },
+      );
       return (data ?? []) as Array<{
         id: string;
         staff_id: string;
@@ -645,17 +696,23 @@ export function GlobalWeekGrid({
       }>;
     },
   });
+  const { data: assignments } = assignmentsQuery;
 
-  const { data: nhhOncall } = useQuery({
+  const nhhOncallQuery = useQuery({
     queryKey: ["nhh-oncall", startIso, endIso],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("rota_assignments")
-        .select("id,staff_id,session,session_date")
-        .eq("duty_type", "nhh_oncall")
-        .gte("session_date", startIso)
-        .lte("session_date", endIso);
-      if (error) throw error;
+      const data = await drainPages(
+        (from, to) =>
+          supabase
+            .from("rota_assignments")
+            .select("id,staff_id,session,session_date")
+            .eq("duty_type", "nhh_oncall")
+            .gte("session_date", startIso)
+            .lte("session_date", endIso)
+            .order("id")
+            .range(from, to),
+        { label: "rota.rota_assignments", maxRows: 50000 },
+      );
       return (data ?? []) as Array<{
         id: string;
         staff_id: string;
@@ -664,29 +721,35 @@ export function GlobalWeekGrid({
       }>;
     },
   });
+  const { data: nhhOncall } = nhhOncallQuery;
 
-  const { data: spaAdmin } = useQuery({
+  const spaAdminQuery = useQuery({
     queryKey: ["spa-admin", startIso, endIso],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("rota_assignments")
-        .select(
-          "id,staff_id,session,session_date,duty_type,clwrota_external_id,source,role_on_list,notes,extra_type,locally_modified,is_non_sag,created_at,updated_at",
-        )
-        .or(
-          [
-            "duty_type.in.(spa,admin,medical_examiner)",
-            "duty_type.eq.teaching",
-            "and(duty_type.eq.teaching,notes.ilike.%tutorial%)",
-            "and(duty_type.eq.teaching,notes.ilike.%tutor%)",
-            "and(duty_type.eq.teaching,notes.ilike.%lecture%)",
-            "and(duty_type.eq.teaching,notes.ilike.%departmental teaching%)",
-          ].join(","),
-        )
-        .in("session", ["am", "pm"])
-        .gte("session_date", startIso)
-        .lte("session_date", endIso);
-      if (error) throw error;
+      const data = await drainPages(
+        (from, to) =>
+          supabase
+            .from("rota_assignments")
+            .select(
+              "id,staff_id,session,session_date,duty_type,clwrota_external_id,source,role_on_list,notes,extra_type,locally_modified,is_non_sag,created_at,updated_at",
+            )
+            .or(
+              [
+                "duty_type.in.(spa,admin,medical_examiner)",
+                "duty_type.eq.teaching",
+                "and(duty_type.eq.teaching,notes.ilike.%tutorial%)",
+                "and(duty_type.eq.teaching,notes.ilike.%tutor%)",
+                "and(duty_type.eq.teaching,notes.ilike.%lecture%)",
+                "and(duty_type.eq.teaching,notes.ilike.%departmental teaching%)",
+              ].join(","),
+            )
+            .in("session", ["am", "pm"])
+            .gte("session_date", startIso)
+            .lte("session_date", endIso)
+            .order("id")
+            .range(from, to),
+        { label: "rota.rota_assignments", maxRows: 50000 },
+      );
       return (data ?? [])
         .filter((r) => r.duty_type !== "teaching" || isTutorialAuditCandidate(r))
         .map((r) => ({
@@ -716,6 +779,7 @@ export function GlobalWeekGrid({
       }>;
     },
   });
+  const { data: spaAdmin } = spaAdminQuery;
 
   const extraDutyTypes = useMemo(
     () =>
@@ -732,17 +796,22 @@ export function GlobalWeekGrid({
       ] as const,
     [],
   );
-  const { data: extraDuties } = useQuery({
+  const extraDutiesQuery = useQuery({
     queryKey: ["extra-duties", startIso, endIso],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("rota_assignments")
-        .select("id,staff_id,session,session_date,duty_type")
-        .in("duty_type", [...extraDutyTypes])
-        .in("session", ["am", "pm"])
-        .gte("session_date", startIso)
-        .lte("session_date", endIso);
-      if (error) throw error;
+      const data = await drainPages(
+        (from, to) =>
+          supabase
+            .from("rota_assignments")
+            .select("id,staff_id,session,session_date,duty_type")
+            .in("duty_type", [...extraDutyTypes])
+            .in("session", ["am", "pm"])
+            .gte("session_date", startIso)
+            .lte("session_date", endIso)
+            .order("id")
+            .range(from, to),
+        { label: "rota.rota_assignments", maxRows: 50000 },
+      );
       return (data ?? []) as Array<{
         id: string;
         staff_id: string;
@@ -752,6 +821,7 @@ export function GlobalWeekGrid({
       }>;
     },
   });
+  const { data: extraDuties } = extraDutiesQuery;
 
   // Night on-call — separate row spanning the whole day. Covers general/ICU
   // consultants and registrar/SHO cover for the night shift (excludes NHH,
@@ -766,17 +836,22 @@ export function GlobalWeekGrid({
       ] as const,
     [],
   );
-  const { data: nightOnCall } = useQuery({
+  const nightOnCallQuery = useQuery({
     queryKey: ["night-oncall", startIso, endIso],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("rota_assignments")
-        .select("id,staff_id,session,session_date,duty_type")
-        .in("duty_type", [...nightOnCallDutyTypes])
-        .eq("session", "night")
-        .gte("session_date", startIso)
-        .lte("session_date", endIso);
-      if (error) throw error;
+      const data = await drainPages(
+        (from, to) =>
+          supabase
+            .from("rota_assignments")
+            .select("id,staff_id,session,session_date,duty_type")
+            .in("duty_type", [...nightOnCallDutyTypes])
+            .eq("session", "night")
+            .gte("session_date", startIso)
+            .lte("session_date", endIso)
+            .order("id")
+            .range(from, to),
+        { label: "rota.rota_assignments", maxRows: 50000 },
+      );
       return (data ?? []) as Array<{
         id: string;
         staff_id: string;
@@ -786,21 +861,26 @@ export function GlobalWeekGrid({
       }>;
     },
   });
+  const { data: nightOnCall } = nightOnCallQuery;
 
   const listActive = useServerFn(listActiveStaffSafe);
-  const { data: staff } = useQuery({
+  const staffQuery = useQuery({
     queryKey: ["staff-active-with-grade-safe"],
     queryFn: () => listActive(),
   });
+  const { data: staff } = staffQuery;
 
-  const { data: specs } = useQuery({
+  const specsQuery = useQuery({
     queryKey: ["specialties-list"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("specialties").select("id,name");
-      if (error) throw error;
+      const data = await drainPages(
+        (from, to) => supabase.from("specialties").select("id,name").order("id").range(from, to),
+        { label: "rota.specialties", maxRows: 50000 },
+      );
       return data;
     },
   });
+  const { data: specs } = specsQuery;
 
   // Stable lookup map of staff by id. Recomputed only when the staff list changes.
   const staffMap = useMemo(() => {
@@ -1143,6 +1223,21 @@ export function GlobalWeekGrid({
     return cellMatchesSearch(searchTokens, parts) ? undefined : "opacity-20";
   };
 
+  const problem = queryProblem(
+    [
+      theatresQuery,
+      sessionsQuery,
+      assignmentsQuery,
+      nhhOncallQuery,
+      spaAdminQuery,
+      extraDutiesQuery,
+      nightOnCallQuery,
+      staffQuery,
+      specsQuery,
+    ],
+    "calendar records",
+  );
+  if (problem) return problem;
   return (
     <Card>
       <CardContent className="p-0 overflow-x-auto">
@@ -1370,74 +1465,110 @@ export function StaffWeekView({ staffId }: { staffId: string }) {
   const endIso = iso(days[days.length - 1]);
 
   const lookupStaff = useServerFn(listStaffByIdsSafe);
-  const { data: profile } = useQuery({
+  const profileQuery = useQuery({
     queryKey: ["profile-safe", staffId],
     queryFn: async () => {
       const rows = await lookupStaff({ data: { ids: [staffId] } });
       return rows[0] ?? null;
     },
   });
+  const { data: profile } = profileQuery;
 
-  const { data: assigns } = useQuery({
+  const assignsQuery = useQuery({
     queryKey: ["staff-assigns", staffId, startIso, endIso],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("rota_assignments")
-        .select("id,session,session_date,theatre_session_id,role_on_list,supervisor_id")
-        .eq("staff_id", staffId)
-        .gte("session_date", startIso)
-        .lte("session_date", endIso);
-      if (error) throw error;
+      const data = await drainPages(
+        (from, to) =>
+          supabase
+            .from("rota_assignments")
+            .select("id,session,session_date,theatre_session_id,role_on_list,supervisor_id")
+            .eq("staff_id", staffId)
+            .gte("session_date", startIso)
+            .lte("session_date", endIso)
+            .order("id")
+            .range(from, to),
+        { label: "rota.rota_assignments", maxRows: 50000 },
+      );
       return data;
     },
   });
+  const { data: assigns } = assignsQuery;
 
   const sessionIds = (assigns ?? []).map((a) => a.theatre_session_id).filter(Boolean) as string[];
-  const { data: ts } = useQuery({
+  const tsQuery = useQuery({
     queryKey: ["staff-theatre-sessions", sessionIds],
     enabled: sessionIds.length > 0,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("theatre_sessions")
-        .select("id,theatre_id,specialty_id,surgical_consultant,is_non_sag")
-        .in("id", sessionIds);
-      if (error) throw error;
+      const data = await drainPages(
+        (from, to) =>
+          supabase
+            .from("theatre_sessions")
+            .select("id,theatre_id,specialty_id,surgical_consultant,is_non_sag")
+            .in("id", sessionIds)
+            .order("id")
+            .range(from, to),
+        { label: "rota.theatre_sessions", maxRows: 50000 },
+      );
       return data;
     },
   });
+  const { data: ts } = tsQuery;
 
-  const { data: theatres } = useQuery({
+  const theatresQuery = useQuery({
     queryKey: ["theatres-active"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("theatres").select("id,name").order("sort_order");
-      if (error) throw error;
+      const data = await drainPages(
+        (from, to) =>
+          supabase
+            .from("theatres")
+            .select("id,name")
+            .order("sort_order")
+            .order("id")
+            .range(from, to),
+        { label: "rota.theatres", maxRows: 50000 },
+      );
       return data;
     },
   });
+  const { data: theatres } = theatresQuery;
 
-  const { data: specs } = useQuery({
+  const specsQuery = useQuery({
     queryKey: ["specialties-list"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("specialties").select("id,name");
-      if (error) throw error;
+      const data = await drainPages(
+        (from, to) => supabase.from("specialties").select("id,name").order("id").range(from, to),
+        { label: "rota.specialties", maxRows: 50000 },
+      );
       return data;
     },
   });
+  const { data: specs } = specsQuery;
 
-  const { data: leave } = useQuery({
+  const leaveQuery = useQuery({
     queryKey: ["staff-leave", staffId, startIso, endIso],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("leave_requests")
-        .select("id,type,status,start_date,end_date,half_day_start,half_day_end")
-        .eq("staff_id", staffId)
-        .lte("start_date", endIso)
-        .gte("end_date", startIso);
-      if (error) throw error;
+      const data = await drainPages(
+        (from, to) =>
+          supabase
+            .from("leave_requests")
+            .select("id,type,status,start_date,end_date,half_day_start,half_day_end")
+            .eq("staff_id", staffId)
+            .lte("start_date", endIso)
+            .gte("end_date", startIso)
+            .order("id")
+            .range(from, to),
+        { label: "rota.leave_requests", maxRows: 50000 },
+      );
       return data;
     },
   });
+  const { data: leave } = leaveQuery;
 
+  const problem = queryProblem(
+    [profileQuery, assignsQuery, tsQuery, theatresQuery, specsQuery, leaveQuery],
+    "this rota",
+  );
+  if (problem) return problem;
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -1588,18 +1719,22 @@ export function StaffPicker({
   onChange: (id: string) => void;
 }) {
   const listActive = useServerFn(listActiveStaffSafe);
-  const { data } = useQuery({
+  const dataQuery = useQuery({
     queryKey: ["staff-active-safe"],
     queryFn: () => listActive(),
   });
+  const { data } = dataQuery;
+  const problem = queryProblem([dataQuery], "staff");
+  if (problem) return problem;
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger className="h-9 w-64">
+      <SelectTrigger aria-label="Jump to staff" className="h-9 w-64">
         <User className="mr-2 h-4 w-4" />
         <SelectValue placeholder="Jump to staff…" />
       </SelectTrigger>
       <SelectContent>
         {data
+          ?.slice()
           ?.sort((a, b) => compareBySurname(a.full_name, b.full_name))
           .map((s) => (
             <SelectItem key={s.id} value={s.id}>
@@ -1615,15 +1750,20 @@ export function StaffPicker({
 
 export function SpecialtyLegend() {
   const [open, setOpen] = useState(true);
-  const { data: specs } = useQuery({
+  const specsQuery = useQuery({
     queryKey: ["specialties-list"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("specialties").select("id,name");
-      if (error) throw error;
+      const data = await drainPages(
+        (from, to) => supabase.from("specialties").select("id,name").order("id").range(from, to),
+        { label: "rota.specialties", maxRows: 50000 },
+      );
       return data;
     },
   });
+  const { data: specs } = specsQuery;
 
+  const problem = queryProblem([specsQuery], "specialties");
+  if (problem) return problem;
   if (!specs?.length) return null;
 
   // Group by colour key so "Ortho", "Orthopedics", "Trauma" etc. share one swatch
