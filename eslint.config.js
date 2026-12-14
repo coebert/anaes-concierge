@@ -125,5 +125,32 @@ export default tseslint.config(
     files: ["src/lib/utils.ts"],
     rules: { "no-restricted-syntax": "off" },
   },
+  {
+    files: [
+      "src/features/rota-checker/**/*.js",
+      "src/features/rota-generator/**/*.js",
+      "src/components/rota-checker/**/*.jsx",
+      "src/components/rota-generator/**/*.jsx",
+      "src/components/rota/PageHeading.jsx",
+      "src/hooks/useRotaChecker.js",
+      "src/hooks/useRotaGenerator.js",
+      "src/workers/rota-*.worker.js",
+      "src/routes/_authenticated/rota-checker.jsx",
+      "src/routes/_authenticated/rota-generator.jsx",
+    ],
+    extends: [js.configs.recommended],
+    languageOptions: {
+      parser: tseslint.parser,
+      ecmaVersion: "latest",
+      globals: { ...globals.browser, ...globals.worker },
+      parserOptions: { ecmaFeatures: { jsx: true } },
+    },
+    plugins: { "react-hooks": reactHooks, "@typescript-eslint": tseslint.plugin },
+    rules: {
+      ...reactHooks.configs.recommended.rules,
+      "no-unused-vars": "off",
+      "@typescript-eslint/no-unused-vars": "error",
+    },
+  },
   eslintPluginPrettier,
 );

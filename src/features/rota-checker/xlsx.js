@@ -1,0 +1,375 @@
+// Parsing already runs in the dedicated app worker; avoid nested workers for ZIP/XML.
+import readXlsxFile from "read-excel-file/universal-single-thread";
+import writeXlsxFile from "write-excel-file/universal";
+import { Unzip, UnzipInflate, strFromU8 } from "fflate";
+import { cellAddress } from "./import-model.js";
+import { RULESET, RULES } from "./rules.js";
+import { formatTime, addDays } from "./time.js";
+const MAX_FILE = 5 * 1024 * 1024,
+  MAX_TOTAL = 30 * 1024 * 1024,
+  MAX_ENTRY = 10 * 1024 * 1024,
+  MAX_CELLS = 100000;
+const decodeXml = (text) =>
+  text.replace(/&(#x[0-9a-f]+|#\d+|quot|apos|lt|gt|amp);/gi, (entity, key) => {
+    if (key[0] !== "#") return { quot: '"', apos: "'", lt: "<", gt: ">", amp: "&" }[key] ?? entity;
+    const code = key[1].toLowerCase() === "x" ? parseInt(key.slice(2), 16) : Number(key.slice(1));
+    if (code <= 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff))
+      throw Error("Invalid XML character reference.");
+    return String.fromCodePoint(code);
+  });
+const attrs = (text) =>
+  Object.fromEntries(
+    [...text.matchAll(/([A-Za-z_:][\w:.-]*)\s*=\s*(["'])(.*?)\2/g)].map((m) => [
+      m[1],
+      decodeXml(m[3]),
+    ]),
+  );
+function columnIndex(name) {
+  let n = 0;
+  for (const c of name) n = n * 26 + c.charCodeAt(0) - 64;
+  return n;
+}
+export function inspectXlsxArchive(input, { maxTotal = MAX_TOTAL, maxEntry = MAX_ENTRY } = {}) {
+  const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+  if (bytes.length > MAX_FILE) throw Error("Use an .xlsx file no larger than 5 MB.");
+  if (bytes[0] !== 80 || bytes[1] !== 75 || bytes[2] !== 3 || bytes[3] !== 4)
+    throw Error(
+      "This is not an unencrypted .xlsx workbook. Save .xls or password-protected files as an unencrypted .xlsx copy first.",
+    );
+  let total = 0,
+    entries = 0,
+    failure = null;
+  const xml = new Map(),
+    names = new Set(),
+    active = [];
+  const unzip = new Unzip((file) => {
+    entries++;
+    if (
+      entries > 2000 ||
+      file.name.includes("\\") ||
+      file.name.startsWith("/") ||
+      file.name.split("/").includes("..") ||
+      /vbaProject\.bin$/i.test(file.name)
+    ) {
+      failure = Error("This workbook contains unsupported or unsafe archive entries.");
+      return;
+    }
+    names.add(file.name);
+    let size = 0;
+    const chunks = [],
+      collect =
+        file.name === "xl/workbook.xml" ||
+        file.name === "xl/_rels/workbook.xml.rels" ||
+        file.name === "[Content_Types].xml" ||
+        /^xl\/worksheets\/[^/]+\.xml$/.test(file.name);
+    file.ondata = (error, data, final) => {
+      if (error) {
+        failure = error;
+        return;
+      }
+      size += data.length;
+      total += data.length;
+      if (size > maxEntry || total > maxTotal) {
+        failure = Error(
+          "The expanded workbook exceeds its safe processing limit. Save just the rota sheet in a smaller workbook.",
+        );
+        for (const f of active) f.terminate();
+        return;
+      }
+      if (collect) chunks.push(data);
+      if (final && collect) {
+        const all = new Uint8Array(size);
+        let offset = 0;
+        for (const c of chunks) {
+          all.set(c, offset);
+          offset += c.length;
+        }
+        const text = strFromU8(all);
+        if (/<!DOCTYPE|<!ENTITY/i.test(text))
+          failure = Error("XML entity declarations are not supported in rota workbooks.");
+        else xml.set(file.name, text);
+      }
+    };
+    active.push(file);
+    file.start();
+  });
+  unzip.register(UnzipInflate);
+  try {
+    for (let i = 0; i < bytes.length && !failure; i += 4096)
+      unzip.push(bytes.subarray(i, i + 4096), i + 4096 >= bytes.length);
+  } catch (error) {
+    failure = error;
+  }
+  if (failure) throw Error(failure.message ?? "The workbook archive could not be read.");
+  if (!names.has("xl/workbook.xml") || !names.has("[Content_Types].xml"))
+    throw Error("An Excel workbook structure was not found.");
+  if (/macroEnabled|vbaProject/i.test(xml.get("[Content_Types].xml") ?? ""))
+    throw Error("Macro-enabled workbooks are not supported. Save a plain .xlsx copy.");
+  const workbook = xml.get("xl/workbook.xml") ?? "",
+    relationships = new Map(
+      [
+        ...(xml.get("xl/_rels/workbook.xml.rels") ?? "").matchAll(/<Relationship\b([^>]*?)\/?>/g),
+      ].map((m) => {
+        const a = attrs(m[1]);
+        return [a.Id, a.Target?.startsWith("/") ? a.Target.slice(1) : "xl/" + a.Target];
+      }),
+    );
+  const sheets = [...workbook.matchAll(/<sheet\b([^>]*?)\/?>/g)].map((m) => {
+    const a = attrs(m[1]);
+    return { name: a.name, path: relationships.get(a["r:id"]) };
+  });
+  if (new Set(sheets.map((s) => s.name?.toLowerCase())).size !== sheets.length)
+    throw Error("Worksheet names must be unique, including case differences.");
+  if (!sheets.length || sheets.length > 20)
+    throw Error("Use a workbook with no more than 20 sheets.");
+  let rectangles = 0,
+    formulaCount = 0;
+  const uncachedFormulas = {};
+  for (const sheet of sheets) {
+    const text = xml.get(sheet.path);
+    if (text === undefined) throw Error("A worksheet could not be verified.");
+    let rowMax = 0,
+      colMax = 0,
+      cells = 0,
+      pos = 0;
+    uncachedFormulas[sheet.name] = [];
+    for (const match of text.matchAll(/<row\b([^>]*?)>/g)) {
+      const r = Number(attrs(match[1]).r);
+      if (r > 20001)
+        throw Error(
+          "The worksheet has formatting or data beyond row 20,001. Trim the unused rows.",
+        );
+    }
+    while ((pos = text.indexOf("<c", pos)) >= 0) {
+      const next = text[pos + 2];
+      if (next !== ">" && !/\s/.test(next ?? "")) {
+        pos += 2;
+        continue;
+      }
+      const openEnd = text.indexOf(">", pos);
+      if (openEnd < 0) throw Error("Invalid worksheet XML.");
+      const a = attrs(text.slice(pos + 2, openEnd)),
+        m = /^([A-Z]+)([1-9]\d*)$/.exec(a.r ?? "");
+      if (!m) throw Error("A worksheet cell address is invalid.");
+      const r = +m[2],
+        c = columnIndex(m[1]);
+      if (r > 20001 || c > 370)
+        throw Error("Use no more than 20,001 rows and 370 columns; remove unused formatting.");
+      rowMax = Math.max(rowMax, r);
+      colMax = Math.max(colMax, c);
+      cells++;
+      if (cells > MAX_CELLS) throw Error("There are too many cells in this workbook.");
+      if (text[openEnd - 1] === "/") {
+        pos = openEnd + 1;
+        continue;
+      }
+      const close = text.indexOf("</c>", openEnd);
+      if (close < 0) throw Error("A worksheet cell is incomplete.");
+      const body = text.slice(openEnd + 1, close);
+      if (/<f(?:\s|>|\/)/.test(body)) {
+        formulaCount++;
+        if (!/<v(?:\s[^>]*)?>[^<]+<\/v>/.test(body)) uncachedFormulas[sheet.name].push(a.r);
+      }
+      pos = close + 4;
+    }
+    rectangles += rowMax * colMax;
+    if (rectangles > MAX_CELLS)
+      throw Error(
+        "The workbook's used areas exceed 100,000 cells. Save only the rota and its shift key.",
+      );
+  }
+  return {
+    uncompressedBytes: total,
+    date1904: /<workbookPr\b[^>]*date1904=["'](?:1|true)["']/.test(workbook),
+    formulaCount,
+    uncachedFormulas,
+    sheets: sheets.map((s) => s.name),
+  };
+}
+export async function readRotaWorkbook(buffer) {
+  const metadata = inspectXlsxArchive(buffer),
+    sheets = await readXlsxFile(buffer, { trim: false, worker: false });
+  if (sheets.length !== metadata.sheets.length)
+    throw Error("The workbook sheet list changed while reading.");
+  let cells = 0;
+  for (const s of sheets) {
+    if (!Array.isArray(s.data) || s.data.length > 20001) throw Error("A worksheet is too large.");
+    for (const row of s.data) {
+      cells += row.length;
+      if (row.length > 370 || cells > MAX_CELLS)
+        throw Error("Use a smaller workbook with at most 100,000 cells.");
+      for (const value of row)
+        if (typeof value === "string" && value.length > 5000)
+          throw Error("A cell contains unusually long text. Save a rota-only copy.");
+    }
+  }
+  return { metadata, sheets: sheets.map((s) => ({ name: s.sheet, grid: s.data })) };
+}
+const header = (values) =>
+  values.map((value) => ({
+    value: String(value),
+    type: String,
+    fontWeight: "bold",
+    backgroundColor: "#17435B",
+    textColor: "#FFFFFF",
+    wrap: true,
+  }));
+const textCell = (value) => ({ value: String(value ?? ""), type: String, wrap: true });
+export async function exportRotaReport({ grid, sheetName, grids, report, suggestions = [] }) {
+  const sources = grids ?? [{ name: sheetName, grid }];
+  const originalSheets = sources.map((source, index) => {
+    const grid = source.grid,
+      sheetName = source.name;
+    const marks = new Map();
+    for (const issue of report.issues)
+      for (const ref of issue.refs ?? [])
+        if (ref.sheet === sheetName) {
+          const prior = marks.get(ref.address);
+          if (!prior || issue.severity === "error") marks.set(ref.address, issue.severity);
+        }
+    for (const cell of report.unknownCells ?? [])
+      if (cell.sheet === sheetName && !marks.has(cell.address)) marks.set(cell.address, "unknown");
+    const original = grid.map((row, r) =>
+      row.map((value, c) => {
+        const severity = marks.get(cellAddress(r, c)),
+          cell =
+            value instanceof Date
+              ? { value, type: Date, format: "dd/mm/yyyy hh:mm" }
+              : typeof value === "number"
+                ? { value, type: Number }
+                : typeof value === "boolean"
+                  ? { value, type: Boolean }
+                  : textCell(value);
+        return {
+          ...cell,
+          ...(severity
+            ? {
+                backgroundColor:
+                  severity === "error" ? "#FECACA" : severity === "warning" ? "#FDE68A" : "#DBEAFE",
+              }
+            : {}),
+        };
+      }),
+    );
+    return { sheet: "Rota " + (index + 1), data: original };
+  });
+  const names = new Map(report.people.map((p) => [p.id, p.name]));
+  const issues = [
+    header([
+      "Doctor",
+      "Severity",
+      "Check",
+      "Issue",
+      "Source cells",
+      "Rule reference",
+      "Earliest next start",
+    ]),
+    ...report.issues.map((p) =>
+      [
+        names.get(p.personId) ?? "Import",
+        p.severity,
+        RULES[p.rule]?.label ?? "Spreadsheet import",
+        p.message,
+        (p.refs ?? []).map((r) => r.sheet + "!" + r.address).join(", "),
+        p.source ?? "",
+        p.earliestStartMs ? formatTime(p.earliestStartMs) : "",
+      ].map(textCell),
+    ),
+  ];
+  const coverage = [
+    header(["Doctor", "Check", "Status", "Detail", "Rule reference"]),
+    ...report.coverage.map((p) =>
+      [p.personName, RULES[p.rule]?.label ?? p.rule, p.status, p.detail, p.source].map(textCell),
+    ),
+  ];
+  const fixes = [
+    header(["Proposal", "Timing recheck", "Coverage", "Remaining review"]),
+    ...suggestions.map((p) =>
+      [
+        p.description,
+        p.timingChecked
+          ? "No new hard timing breaches in the supplied data"
+          : "Manual amendment needed",
+        p.coveragePreserved ? "Duty slots preserved" : "Coverage must be re-established",
+        p.review ?? "",
+      ].map(textCell),
+    ),
+  ];
+  const about = [
+    header(["Rota checker report", "Value"]),
+    ...Object.entries({
+      sourceSheets: sources.map((p, i) => "Rota " + (i + 1) + " = " + p.name).join("; "),
+      rules: RULESET.version,
+      source: RULESET.url,
+      checkedPeriod: report.window
+        ? report.window.start + " to " + report.window.end
+        : "No valid dated duties",
+      result: report.overall,
+      basis: report.basis,
+      legend:
+        "Red: error; amber: warning; blue: unresolved cell. Values-only copy: formulas, macros and external links are not exported.",
+      publication: "This report does not alter or publish the operational rota.",
+    }).map(([k, v]) => [textCell(k), textCell(v)]),
+  ];
+  return writeXlsxFile(
+    [
+      ...originalSheets,
+      {
+        sheet: "Issues",
+        data: issues,
+        columns: [
+          { width: 24 },
+          { width: 12 },
+          { width: 35 },
+          { width: 80 },
+          { width: 35 },
+          { width: 35 },
+          { width: 28 },
+        ],
+      },
+      {
+        sheet: "Rule coverage",
+        data: coverage,
+        columns: [{ width: 24 }, { width: 40 }, { width: 20 }, { width: 100 }, { width: 40 }],
+      },
+      {
+        sheet: "Suggested changes",
+        data: fixes,
+        columns: [{ width: 100 }, { width: 60 }, { width: 35 }, { width: 90 }],
+      },
+      { sheet: "About", data: about, columns: [{ width: 30 }, { width: 120 }] },
+    ],
+    { worker: false },
+  ).toArrayBuffer();
+}
+export async function templateWorkbook(startDate = "2026-12-14") {
+  const rows = [
+    header([
+      "Doctor",
+      "Date",
+      "Start",
+      "Finish",
+      "Shift code",
+      "Rota group",
+      "Training grade",
+      "Paid break minutes",
+    ]),
+  ];
+  for (let i = 0; i < 5; i++)
+    for (const person of ["Doctor A", "Doctor B"])
+      rows.push([person, addDays(startDate, i), "08:00", "17:00", "D", "SHO", "CT1", 30]);
+  const key = [
+    header(["Code", "Meaning", "Start", "Finish", "Kind"]),
+    ["D", "Example day duty: confirm your local timings", "08:00", "17:00", "resident"],
+    ["N", "Example night duty: confirm your local timings", "20:00", "08:00", "resident"],
+    ["OFF", "Rest day", "", "", "off"],
+    ["AL", "Annual leave", "", "", "annual_leave"],
+  ];
+  return writeXlsxFile(
+    [
+      { sheet: "Rota", data: rows },
+      { sheet: "Shift key", data: key },
+    ],
+    { worker: false },
+  ).toArrayBuffer();
+}

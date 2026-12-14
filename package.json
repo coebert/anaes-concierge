@@ -21,13 +21,15 @@
     "test:base44": "node --test tests/base44/*.node.mjs",
     "test:stress": "vitest run src/lib/wellbeing-leave-pagination-stress.test.ts",
     "test:stress:large": "LEAVE_STRESS_PROFILE=large vitest run src/lib/wellbeing-leave-pagination-stress.test.ts",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "test:rota-tools": "node --test tests/rota-tools/*.node.mjs"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^2.0.48",
     "@ai-sdk/react": "^3.0.193",
     "@cloudflare/vite-plugin": "^1.42.3",
     "@hookform/resolvers": "^5.2.2",
+    "@js-temporal/polyfill": "0.5.1",
     "@lovable.dev/cloud-auth-js": "^1.1.2",
     "@radix-ui/react-accordion": "^1.2.12",
     "@radix-ui/react-alert-dialog": "^1.1.15",
@@ -75,6 +77,7 @@
     "cmdk": "^1.1.1",
     "date-fns": "^4.1.0",
     "embla-carousel-react": "^8.6.0",
+    "fflate": "0.8.4",
     "input-otp": "^1.4.2",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.8",
@@ -88,6 +91,7 @@
     "react-hook-form": "^7.71.2",
     "react-markdown": "^10.1.0",
     "react-resizable-panels": "^4.6.5",
+    "read-excel-file": "9.3.26",
     "recharts": "^2.15.4",
     "rehype-katex": "7.0.1",
     "sonner": "^2.0.7",
@@ -99,6 +103,7 @@
     "vaul": "^1.1.2",
     "vite-tsconfig-paths": "^6.0.2",
     "web-push": "^3.6.7",
+    "write-excel-file": "4.1.13",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "zod": "4.6.7"
   },

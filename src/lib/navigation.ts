@@ -205,6 +205,22 @@ export const NAV_ITEMS: NavItem[] = [
 
   // ── Rota (shared) ──────────────────────────────────────────────────────
   {
+    id: "excel-rota-checker",
+    label: "Excel rota checker",
+    to: "/rota-checker",
+    icon: ShieldCheck,
+    group: "rota",
+    keywords: ["Excel", "SHO", "registrar", "2016", "rest", "clashes"],
+  },
+  {
+    id: "junior-rota-generator",
+    label: "Generate junior rota",
+    to: "/rota-generator",
+    icon: CalendarClock,
+    group: "rota",
+    keywords: ["LTFT", "annual leave", "study leave", "not on call", "draft"],
+  },
+  {
     id: "rota-theatre",
     label: "Theatre rota",
     to: "/coordinator/rota",

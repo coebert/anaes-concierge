@@ -43,6 +43,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run test
       - run: bun run test:base44
+      - run: bun run test:rota-tools
 
   stress-tests:
     # Large-dataset pagination stress test. Runs on pushes to `main`, on the
