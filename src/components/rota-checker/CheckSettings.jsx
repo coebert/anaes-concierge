@@ -7,6 +7,10 @@ export default function CheckSettings({ imported, options, setOptions }) {
       setOptions((p) => ({
         ...p,
         [name]: value,
+        ...(name === "windowStart" || name === "windowEnd"
+          ? { completeWindow: false, fullCycle: false, repeats: false, referenceConfirmed: false }
+          : {}),
+        ...(name === "leaveAdjustmentDays" ? { referenceConfirmed: false } : {}),
         ...((name === "fullCycle" || name === "completeWindow") && !value
           ? { repeats: false }
           : {}),
@@ -263,6 +267,7 @@ export default function CheckSettings({ imported, options, setOptions }) {
             <input
               className="mt-1"
               type="checkbox"
+              className="mt-1"
               checked={!!options.referenceConfirmed}
               onChange={(e) =>
                 setOptions((p) => ({
