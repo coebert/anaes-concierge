@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useRotaChecker, downloadWorkbook } from "@/hooks/useRotaChecker";
 import ImportSetup from "./ImportSetup";
@@ -33,8 +33,21 @@ export default function RotaChecker() {
     [sources, setSources] = useState([]),
     [options, updateOptions] = useState(defaults),
     [result, setResult] = useState(null),
-    [fileName, setFileName] = useState("");
+    [fileName, setFileName] = useState(""),
+    [reading, setReading] = useState(false),
+    feedback = useRef(null),
+    report = useRef(null),
+    blocked = !!busy || reading;
+  useEffect(() => {
+    if (error) feedback.current?.focus();
+  }, [error]);
+  useEffect(() => {
+    if (result) report.current?.focus();
+  }, [result]);
+  const replace = () =>
+    !model || window.confirm("Discard the current workbook, mappings and results if this succeeds? Download your report first to keep it.");
   const perform = async (task) => {
+    setError("");
     try {
       await task();
     } catch (e) {
@@ -77,9 +90,19 @@ export default function RotaChecker() {
     setImported(next.imported);
     setSources(next.sources);
     setResult(null);
-    if (next.imported)
+    if (!next.imported) updateOptions(defaults);
+    else
       updateOptions((p) => ({
-        ...p,
+        ...defaults,
+        profiles: Object.fromEntries(
+          next.imported.people.flatMap((person) => {
+            const previous = imported?.people.find((old) => old.id === person.id);
+            return previous && previous.name === person.name &&
+              previous.rotaCohort === person.rotaCohort && Object.hasOwn(p.profiles, person.id)
+              ? [[person.id, p.profiles[person.id]]]
+              : [];
+          }),
+        ),
         windowStart:
           !p.windowStart || p.windowStart === imported?.firstDate
             ? (next.imported.firstDate ?? "")
@@ -102,11 +125,17 @@ export default function RotaChecker() {
           "Save the rota as an unencrypted .xlsx workbook first. Legacy .xls files are not supported.",
         );
       if (file.size > 5 * 1024 * 1024) throw Error("Use a rota-only workbook no larger than 5 MB.");
-      reset();
-      const buffer = await file.arrayBuffer(),
-        next = await run("load", { buffer }, [buffer]);
-      selectModel(next);
-      setFileName(file.name);
+      if (!replace()) return;
+      setReading(true);
+      try {
+        const buffer = await file.arrayBuffer(),
+          next = await run("load", { buffer }, [buffer]);
+        reset();
+        selectModel(next);
+        setFileName(file.name);
+      } finally {
+        setReading(false);
+      }
     });
   const add = () =>
     perform(async () => {
@@ -140,8 +169,10 @@ export default function RotaChecker() {
     });
   const demo = () =>
     perform(async () => {
+      if (!replace()) return;
+      const next = await run("demo", { today: today() });
       reset();
-      selectModel(await run("demo", { today: today() }));
+      selectModel(next);
       setFileName("Demonstration rota — synthetic doctors");
     });
   const currentIncluded = sources.some((p) => p.name === model?.sheetName);
@@ -167,13 +198,13 @@ export default function RotaChecker() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <label className={button + " cursor-pointer"}>
+          <label className={button + " cursor-pointer focus-within:ring-2 focus-within:ring-primary"}>
             Choose Excel file
             <input
               className="sr-only"
               type="file"
               accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-              disabled={!!busy}
+              disabled={blocked}
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 e.target.value = "";
@@ -183,7 +214,7 @@ export default function RotaChecker() {
           </label>
           <button
             type="button"
-            disabled={!!busy}
+            disabled={blocked}
             className={button}
             onClick={() =>
               perform(async () => downloadWorkbook(await run("template", { today: today() })))
@@ -191,16 +222,17 @@ export default function RotaChecker() {
           >
             Download template
           </button>
-          <button type="button" disabled={!!busy} className={button} onClick={demo}>
+          <button type="button" disabled={blocked} className={button} onClick={demo}>
             Try a demonstration
           </button>
           {model && (
             <button
               type="button"
-              disabled={!!busy}
+              disabled={blocked}
               className={button}
               onClick={() =>
                 perform(async () => {
+                  if (!replace()) return;
                   await run("clear");
                   reset();
                 })
@@ -210,7 +242,7 @@ export default function RotaChecker() {
             </button>
           )}
         </div>
-        {fileName && <p className="text-sm font-medium">{fileName}</p>}
+        {fileName && <p className="break-all text-sm font-medium">{fileName}</p>}
         <p className="text-xs text-muted-foreground">
           Up to 5 MB, 20 sheets and 100,000 cells. The rules are based on {RULESET.version}; missing
           evidence is reported as unassessed. The report does not certify full compliance.
@@ -218,12 +250,15 @@ export default function RotaChecker() {
       </section>
       {error && (
         <div
+          ref={feedback}
+          tabIndex={-1}
           role="alert"
-          className="rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-950"
+          className="scroll-mt-24 rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm"
         >
           {error}
         </div>
       )}
+      {reading && !busy && <p role="status">Reading workbook…</p>}
       {busy && (
         <div
           role="status"
@@ -244,7 +279,7 @@ export default function RotaChecker() {
         </div>
       )}
       {model && (
-        <fieldset disabled={!!busy} className="min-w-0 w-full space-y-5 disabled:opacity-70">
+        <fieldset disabled={blocked} className="min-w-0 w-full space-y-5 disabled:opacity-70">
           <ImportSetup
             model={model}
             config={config}
@@ -253,9 +288,10 @@ export default function RotaChecker() {
             setDefinitions={setDefinitions}
             onSheet={switchSheet}
             onRefresh={refresh}
-            busy={!!busy}
+            busy={blocked}
           />
           <section className="space-y-3 rounded-xl border bg-card p-5">
+            <h2 className="text-lg font-semibold">2. Include worksheets</h2>
             <button type="button" className={button + " bg-accent"} onClick={add}>
               {currentIncluded ? "Update included worksheet" : "Add this worksheet to the analysis"}
             </button>
@@ -290,7 +326,7 @@ export default function RotaChecker() {
           </section>
           {imported && (
             <>
-              <CheckSettings imported={imported} options={options} setOptions={setOptions} />
+              <CheckSettings key={JSON.stringify(imported.sheets)} imported={imported} options={options} setOptions={setOptions} />
               <button
                 type="button"
                 className="rounded-lg bg-primary px-5 py-3 font-medium text-primary-foreground disabled:opacity-40"
@@ -304,12 +340,14 @@ export default function RotaChecker() {
         </fieldset>
       )}
       {result && (
-        <CheckResults
-          key={JSON.stringify([result.report.window, options])}
-          result={result}
-          busy={!!busy}
-          onExport={() => perform(async () => downloadWorkbook(await run("export")))}
-        />
+        <div ref={report} tabIndex={-1} className="scroll-mt-24">
+          <CheckResults
+            key={JSON.stringify([result.report.window, options])}
+            result={result}
+            busy={blocked}
+            onExport={() => perform(async () => downloadWorkbook(await run("export")))}
+          />
+        </div>
       )}
     </>
   );
