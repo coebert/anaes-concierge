@@ -117,11 +117,27 @@ export default function CheckSettings({ imported, options, setOptions }) {
     <section className="space-y-5 rounded-xl border bg-card p-5">
       <h2 className="text-lg font-semibold">Set the period and rota groups</h2>
       <p className="text-sm">
-        {imported.shifts.length} duties and {imported.people.length} doctors read.{" "}
+        {imported.shifts.length} {imported.shifts.length === 1 ? "duty" : "duties"} and{" "}
+        {imported.people.length} {imported.people.length === 1 ? "doctor" : "doctors"} read.{" "}
         {imported.issues.length} import issue{imported.issues.length === 1 ? "" : "s"};{" "}
         {imported.unknownCells.length} unresolved blank cell
         {imported.unknownCells.length === 1 ? "" : "s"}.
       </p>
+      {imported.draftPeriod && (
+        <p className="rounded-md border bg-muted/50 p-3 text-sm">
+          Draft period{" "}
+          <strong>
+            {imported.draftPeriod.start.split("-").reverse().join("/")} to{" "}
+            {imported.draftPeriod.end.split("-").reverse().join("/")}
+          </strong>
+          .{" "}
+          {options.windowStart === imported.draftPeriod.start &&
+          options.windowEnd === imported.draftPeriod.end
+            ? "These dates are selected."
+            : "You are checking a different period."}{" "}
+          Keep the preceding night in the worksheet to check morning cover and rest.
+        </p>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="text-sm">
           Check from

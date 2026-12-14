@@ -12,11 +12,16 @@ import { reviewDepartment } from "../features/rota-checker/department.js";
 import { analyzeRota } from "../features/rota-checker/engine.js";
 import { suggestRotaChanges } from "../features/rota-checker/solver.js";
 import { addDays, dayNumber } from "../features/rota-checker/time.js";
+import { draftPeriod } from "../features/rota-checker/draft-period.js";
 import { combineRotaSheets } from "../features/rota-checker/combine.js";
 let book = null,
   last = null;
 const included = new Map();
-const combined = () => combineRotaSheets([...included.values()].map((p) => p.imported));
+const combined = () => {
+  const data = combineRotaSheets([...included.values()].map((p) => p.imported));
+  if (data) data.draftPeriod = draftPeriod(book, data);
+  return data;
+};
 const sourceGrids = () => [...included.keys()].map((name) => ({ name, grid: selected(name).grid }));
 const selected = (name) => {
   const sheet = book?.sheets.find((s) => s.name === name);
