@@ -78,7 +78,7 @@ export default function CheckSettings({ imported, options, setOptions }) {
   );
   return (
     <section className="space-y-5 rounded-xl border bg-card p-5">
-      <h2 className="text-lg font-semibold">3. Set the period and rota groups</h2>
+      <h2 className="text-lg font-semibold">Set the period and rota groups</h2>
       <p className="text-sm">
         {imported.shifts.length} duties and {imported.people.length} doctors read.{" "}
         {imported.issues.length} import issue{imported.issues.length === 1 ? "" : "s"};{" "}

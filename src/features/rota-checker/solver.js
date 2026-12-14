@@ -332,8 +332,14 @@ export function suggestRotaChanges(imported, report, options = {}, limits = {}) 
       .filter((p) => p.severity === "error" && !covered.has(p.id))
       .slice(0, 20)
       .map((p) => practicalRemedy(p, report));
+  const manual = new Map();
+  for (const action of advice) {
+    const existing = manual.get(action.description);
+    if (existing && !action.timingChecked) existing.issueIds.push(...action.issueIds);
+    else manual.set(action.description, action);
+  }
   return {
-    suggestions: [...suggestions, ...advice],
+    suggestions: [...suggestions, ...manual.values()],
     considered,
     searchLimited: considered >= maxCandidates || performance.now() - started > budgetMs,
     missingCohorts: imported.people.filter((p) => !doctorCohort(p, options)).map((p) => p.id),

@@ -139,7 +139,7 @@ export default function CheckResults({ result, onExport, busy }) {
               <p className="text-sm">{issue.message}</p>
               {issue.earliestStartMs && (
                 <p className="text-sm font-medium">
-                  Earliest next duty: {formatTime(issue.earliestStartMs)}
+                  Earliest restart under the applicable rest rules: {formatTime(issue.earliestStartMs)}
                 </p>
               )}
               <div className="flex flex-wrap gap-2">

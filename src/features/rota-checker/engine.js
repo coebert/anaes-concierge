@@ -370,6 +370,7 @@ export function analyzeRota(imported, options = {}) {
             requiredHours: 11,
             earliestStartMs: before.endMs + 11 * HOUR,
             targetShiftId: after.originalIds[0],
+            targetStartMs: after.startMs,
           },
         );
     }
@@ -417,6 +418,7 @@ export function analyzeRota(imported, options = {}) {
             requiredHours,
             earliestStartMs: anchor.endMs + requiredHours * HOUR,
             targetShiftId: next.originalIds[0],
+            targetStartMs: next.startMs,
           },
         );
       else if (
@@ -891,6 +893,22 @@ export function analyzeRota(imported, options = {}) {
       peak168: round(peak.hours),
       workedWeekends: weekends.length,
     });
+  }
+  // Multiple rest rules can constrain the same next duty. Retain each finding
+  // but show one safe lower bound in advice, on screen and in exported reports.
+  // Include the actual occurrence time so repeated cycles remain distinct.
+  const restLimits = new Map();
+  for (const issue of issues) {
+    if (!issue.earliestStartMs || !issue.targetShiftId) continue;
+    const key = JSON.stringify([issue.personId, issue.targetShiftId, issue.targetStartMs]);
+    const group = restLimits.get(key) ?? [];
+    group.push(issue);
+    restLimits.set(key, group);
+  }
+  for (const group of restLimits.values()) {
+    if (group.length < 2) continue;
+    const latest = Math.max(...group.map(row=>row.earliestStartMs));
+    for (const issue of group) issue.earliestStartMs = latest;
   }
   const errorCount = issues.filter((p) => p.severity === "error").length,
     warningCount = issues.filter((p) => p.severity === "warning").length,
