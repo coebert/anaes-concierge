@@ -5,6 +5,7 @@ import ImportSetup from "./ImportSetup";
 import CheckSettings from "./CheckSettings";
 import CheckResults from "./CheckResults";
 import PageHeading from "@/components/rota/PageHeading";
+import { initialCheckDates } from "@/features/rota-checker/draft-period";
 import { RULESET } from "@/features/rota-checker/rules";
 const button = "rounded-lg border px-4 py-2 text-sm font-medium disabled:opacity-40";
 const defaults = {
@@ -108,14 +109,7 @@ export default function RotaChecker() {
               : [];
           }),
         ),
-        windowStart:
-          !p.windowStart || p.windowStart === imported?.firstDate
-            ? (next.imported.firstDate ?? "")
-            : p.windowStart,
-        windowEnd:
-          !p.windowEnd || p.windowEnd === imported?.lastDate
-            ? (next.imported.lastDate ?? "")
-            : p.windowEnd,
+        ...initialCheckDates(next.imported, imported, p),
         allClinicalCover: false,
         holidaysConfirmed: false,
         bankHolidays: "",

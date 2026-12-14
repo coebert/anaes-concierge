@@ -1,4 +1,6 @@
 import test from "node:test";
+import { draftPeriod, initialCheckDates } from "../../src/features/rota-checker/draft-period.js";
+import { combineRotaSheets } from "../../src/features/rota-checker/combine.js";
 import {
   detectMapping,
   discoverCodes,
@@ -382,4 +384,69 @@ test("app seeding scopes to trainees, keeps unknown cohorts unknown and omits pr
   assert.equal(r.absences.length, 1);
   assert.ok(!JSON.stringify(r).includes("PROTECTED"));
   assert.match(r.warning, /not a current live feed/);
+});
+
+test("a generated Excel draft starts after its lead-in night without losing that duty", async () => {
+  const book = await readRotaWorkbook(await exportGeneratedRota(input, result));
+  const sheet = book.sheets.find((s) => s.name === "Generated rota"),
+    cfg = detectMapping(sheet.grid);
+  const data = combineRotaSheets([
+    normalizeRota(sheet.grid, cfg, discoverCodes(sheet.grid, cfg), { sheet: sheet.name }),
+  ]);
+  const period = draftPeriod(book, data);
+  assert.deepEqual(period, { start: input.startDate, end: input.endDate });
+  assert.equal(data.firstDate, addDays(input.startDate, -1));
+  const draft = { ...data, draftPeriod: period };
+  const opts = {
+    ...initialCheckDates(draft),
+    completeWindow: true,
+    checkCover: true,
+    bankHolidays: input.holidays.map((h) => h.date).join(", "),
+    holidaysConfirmed: true,
+  };
+  assert.equal(opts.windowStart, input.startDate);
+  assert.equal(opts.windowEnd, input.endDate);
+  const reviewed = reviewDepartment(draft, analyzeRota(draft, opts), opts);
+  assert.equal(reviewed.department.status, "checked");
+  assert.equal(reviewed.summary.errors, 0);
+  const multiple = {
+    ...data,
+    sheets: [data.sheet, "More duties"],
+    firstDate: addDays(data.firstDate, -1),
+  };
+  assert.equal(draftPeriod(book, multiple), null);
+  assert.equal(initialCheckDates(multiple, draft, opts).windowStart, multiple.firstDate);
+  const custom = addDays(input.startDate, 1);
+  assert.equal(
+    initialCheckDates(draft, draft, { ...opts, windowStart: custom }).windowStart,
+    custom,
+  );
+});
+test("an edited draft cannot hide separate shifts or use ambiguous or invalid dates to shorten checks", async () => {
+  const book = await readRotaWorkbook(await exportGeneratedRota(input, result));
+  const sheet = book.sheets.find((s) => s.name === "Generated rota"),
+    cfg = detectMapping(sheet.grid);
+  const data = combineRotaSheets([
+    normalizeRota(sheet.grid, cfg, discoverCodes(sheet.grid, cfg), { sheet: sheet.name }),
+  ]);
+  const broken = {
+    ...data,
+    shifts: [
+      { ...data.shifts[0], endMs: localMs(input.startDate, "00:00") },
+      ...data.shifts.slice(1),
+    ],
+  };
+  assert.equal(draftPeriod(book, broken), null);
+  assert.equal(draftPeriod({ ...book, metadata: { formulaCount: 1 } }, data), null);
+  assert.equal(draftPeriod(book, { ...data, issues: [{ rule: "import" }] }), null);
+  const settings = book.sheets.find((s) => s.name === "Settings").grid;
+  const start = settings.find((r) => r[0] === "startDate");
+  settings.push(start);
+  assert.equal(draftPeriod(book, data), null);
+  settings.pop();
+  start[1] = "2026-02-31";
+  assert.equal(draftPeriod(book, data), null);
+  start[1] = addDays(input.startDate, 1);
+  assert.equal(draftPeriod(book, data), null);
+  assert.equal(initialCheckDates(data).windowStart, data.firstDate);
 });

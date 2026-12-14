@@ -61,7 +61,9 @@ export function reviewDepartment(imported, report, options = {}) {
   const detail = missing.length
     ? "To check departmental cover, " + missing.join(", ") + "."
     : gaps.length
-      ? gaps.length + " uncovered intervals. Include the night before the first date."
+      ? gaps.length +
+        (gaps.length === 1 ? " uncovered interval." : " uncovered intervals.") +
+        " Include the night before the first date."
       : "Every required interval has at least one recorded SHO and registrar. Check eligibility, handovers and break relief locally.";
   const extra = gaps.map((gap, i) => {
     const group = gap.cohort === "sho" ? "SHO" : "registrar";
