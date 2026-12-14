@@ -907,7 +907,7 @@ export function analyzeRota(imported, options = {}) {
   }
   for (const group of restLimits.values()) {
     if (group.length < 2) continue;
-    const latest = Math.max(...group.map(row=>row.earliestStartMs));
+    const latest = Math.max(...group.map((row) => row.earliestStartMs));
     for (const issue of group) issue.earliestStartMs = latest;
   }
   const errorCount = issues.filter((p) => p.severity === "error").length,

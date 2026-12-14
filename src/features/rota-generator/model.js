@@ -38,7 +38,7 @@ export function periodHours(shift, plan) {
   );
 }
 export function normalizePlan(input) {
-  const {startDate,endDate,days} = planningPeriod(input.startDate,input.endDate);
+  const { startDate, endDate, days } = planningPeriod(input.startDate, input.endDate);
   if (input.fullCycle && days % 7 !== 0)
     throw Error("A declared full cycle must contain a whole number of weeks.");
   if (input.referenceConfirmed && !input.fullCycle)

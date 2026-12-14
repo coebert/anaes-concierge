@@ -113,12 +113,17 @@ test("incomplete inputs generate targeted manual actions instead of timing-teste
 });
 test("a night into a day gives one manual correction using the longest applicable rest", () => {
   const { data, report } = fixture("Registrar");
-  const findings = report.issues.filter(x=>["daily_rest","night_rest"].includes(x.rule));
-  assert.equal(findings.length,2);
-  assert.deepEqual(findings.map(x=>x.requiredHours).sort((a,b)=>a-b),[11,46]);
-  assert.ok(findings.every(x=>x.earliestStartMs===Date.parse("2026-12-17T06:00:00Z")));
-  const manual = suggestRotaChanges(data, report, {completeWindow:false}).suggestions.filter(x=>x.description.includes("no earlier than"));
-  assert.equal(manual.length,1);
-  assert.match(manual[0].description,/17 Dec 2026, 06:00/);
-  assert.deepEqual(new Set(manual[0].issueIds),new Set(findings.map(x=>x.id)));
+  const findings = report.issues.filter((x) => ["daily_rest", "night_rest"].includes(x.rule));
+  assert.equal(findings.length, 2);
+  assert.deepEqual(
+    findings.map((x) => x.requiredHours).sort((a, b) => a - b),
+    [11, 46],
+  );
+  assert.ok(findings.every((x) => x.earliestStartMs === Date.parse("2026-12-17T06:00:00Z")));
+  const manual = suggestRotaChanges(data, report, { completeWindow: false }).suggestions.filter(
+    (x) => x.description.includes("no earlier than"),
+  );
+  assert.equal(manual.length, 1);
+  assert.match(manual[0].description, /17 Dec 2026, 06:00/);
+  assert.deepEqual(new Set(manual[0].issueIds), new Set(findings.map((x) => x.id)));
 });
