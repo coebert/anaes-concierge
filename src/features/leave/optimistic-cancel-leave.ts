@@ -130,6 +130,11 @@ export interface OptimisticUpdateLeaveStatusOptions {
   reason: string;
   /** Decision extras (`decision_notes`, `reserve_listed_at`); others ignored. */
   extraPatch?: Record<string, unknown>;
+  checkedApproval?: () => PromiseLike<{
+    data: Array<Record<string, unknown>> | null;
+    error: { message: string } | null;
+  }>;
+  decisionGuard?: { updatedAt: string; studyCost?: number | null };
   supabase: SupabaseLike;
   qc: QueryClient;
   patchRows?: Patcher;
@@ -147,6 +152,9 @@ export async function optimisticUpdateLeaveStatus(
 ): Promise<OptimisticUpdateLeaveStatusResult> {
   const { id, status, reason, extraPatch, supabase, qc, patchRows, patchMyLeave } = opts;
   const rowPatch = buildLeaveStatusPatch(status, extraPatch);
+  const guard = opts.decisionGuard;
+  if (status !== "cancelled" && guard && guard.studyCost !== undefined)
+    rowPatch.study_cost_gbp = guard.studyCost;
 
   // -- 1/2. Optimistic patches: status (+ notes) only; no invented
   // authoritative metadata. The server row replaces it on success.
@@ -204,11 +212,19 @@ export async function optimisticUpdateLeaveStatus(
   let data: Array<Record<string, unknown>> | null = null;
   let errMsg: string | null = null;
   try {
-    const res = await supabase
-      .from("leave_requests")
-      .update(rowPatch)
-      .eq("id", id)
-      .select(LEAVE_RECONCILE_COLUMNS);
+    const ordinaryUpdate = async () => {
+      const byId = supabase.from("leave_requests").update(rowPatch).eq("id", id);
+      // PostgREST applies these conditions in the UPDATE. A second writer gets zero rows.
+      type Conditional = typeof byId & { eq: (column: string, value: string) => Conditional };
+      const target = guard
+        ? (byId as Conditional).eq("status", "pending").eq("updated_at", guard.updatedAt)
+        : byId;
+      return target.select(LEAVE_RECONCILE_COLUMNS);
+    };
+    const res =
+      status === "approved" && opts.checkedApproval
+        ? await opts.checkedApproval()
+        : await ordinaryUpdate();
     data = res.data;
     if (res.error) errMsg = res.error.message;
   } catch (e) {
@@ -243,6 +259,7 @@ export async function optimisticUpdateLeaveStatus(
 
 export interface OptimisticCancelOptions {
   id: string;
+  updatedAt?: string;
   supabase: SupabaseLike;
   qc: QueryClient;
   patchRows: Patcher;
@@ -259,6 +276,7 @@ export async function optimisticCancelLeave(
     id: opts.id,
     status: "cancelled",
     reason: "leave.cancel",
+    decisionGuard: opts.updatedAt ? { updatedAt: opts.updatedAt } : undefined,
     supabase: opts.supabase,
     qc: opts.qc,
     patchRows: opts.patchRows,

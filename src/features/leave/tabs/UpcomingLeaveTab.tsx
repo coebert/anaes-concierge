@@ -1,3 +1,4 @@
+import { leaveDates } from "@/features/leave/leave-dates";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -8,7 +9,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatDateGB } from "@/lib/utils";
 import { gradeLabel, statusVariant, type LeaveRow, type ProfileRow } from "./shared";
 import { PageLoading } from "@/components/loading";
 
@@ -48,9 +48,7 @@ export function UpcomingLeaveTab({
                 const p = profileById.get(r.staff_id);
                 return (
                   <TableRow key={r.id}>
-                    <TableCell className="font-mono text-xs">
-                      {formatDateGB(r.start_date)} → {formatDateGB(r.end_date)}
-                    </TableCell>
+                    <TableCell className="font-mono text-xs">{leaveDates(r)}</TableCell>
                     <TableCell>{p?.full_name ?? "Unknown"}</TableCell>
                     <TableCell>{gradeLabel(p?.grade)}</TableCell>
                     <TableCell className="capitalize">{r.type}</TableCell>

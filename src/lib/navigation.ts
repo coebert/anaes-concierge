@@ -232,11 +232,11 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     id: "rota-theatre",
-    label: "Theatre rota",
+    label: "Assign anaesthetists",
     to: "/coordinator/rota",
     icon: CalendarRange,
     group: "rota",
-    roles: ["admin", "rota_coordinator"],
+    roles: ["admin"],
     keywords: ["editor", "weekly", "lists"],
   },
   {
@@ -258,7 +258,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     id: "rota-gaps",
-    label: "Rota gaps",
+    label: "Missing imports",
     to: "/admin/rota-gaps",
     icon: CalendarX,
     group: "rota",

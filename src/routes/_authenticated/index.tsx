@@ -19,7 +19,11 @@ import {
   ShieldAlert,
   Users,
 } from "lucide-react";
-import { todayISO, addDaysISO, formatDateGB } from "@/lib/utils";
+import { runSummary } from "@/features/clwrota/run-summary";
+import { RotaWeekEvidence } from "@/components/rota-week-evidence";
+import { isoWeekStart } from "@/features/clwrota/week-status-core";
+import { addDaysIso } from "@/features/leave/leave-count";
+import { todayISO, addDaysISO, formatDateTimeGB } from "@/lib/utils";
 import { SummaryDashboard } from "@/components/summary-dashboard";
 import { QueryErrorNotice } from "@/components/query-state-notice";
 import { TodayInHospital } from "@/components/today-in-hospital";
@@ -42,7 +46,7 @@ function DashboardPage() {
 
 /* ---------- Shared header ---------- */
 function Header({ subtitle }: { subtitle: string }) {
-  const { user, fullName, roles, grade } = useAuth();
+  const { fullName, roles, grade } = useAuth();
   const roleLabel = roles.includes("admin")
     ? "Admin"
     : roles.includes("rota_coordinator")
@@ -57,8 +61,8 @@ function Header({ subtitle }: { subtitle: string }) {
 
   return (
     <PageHeader
-      title={`Welcome back${fullName ? `, ${fullName.split(" ")[0]}` : ""}`}
-      description={`${user?.email ?? ""} · ${subtitle}`}
+      title={fullName || "Salisbury Anaesthetics"}
+      description={subtitle}
       actions={<Badge variant="secondary">{roleLabel} · Salisbury DGH</Badge>}
     />
   );
@@ -67,14 +71,18 @@ function Header({ subtitle }: { subtitle: string }) {
 /* ---------- AUDIT DASHBOARD (admin + coordinator) ---------- */
 function AuditDashboard() {
   const today = todayISO();
-  const in90 = addDaysISO(90);
+  const in90 = addDaysIso(today, 89);
+  const weekStart = isoWeekStart(today);
+  const { hasRole, grade } = useAuth();
+  const admin = hasRole("admin");
 
   const {
     data,
     error: loadError,
     refetch,
   } = useQuery({
-    queryKey: ["audit-dashboard"],
+    queryKey: ["audit-dashboard", today],
+    refetchInterval: 300000,
     queryFn: async () => {
       const [trainees, leaveSoon, sync, rotaRows] = await Promise.all([
         supabase
@@ -110,12 +118,12 @@ function AuditDashboard() {
     },
   });
 
-  const syncOk = data?.sync?.last_status?.includes("success") ?? false;
-  const syncWarning = data?.sync && !syncOk;
+  const run = runSummary(loadError ? null : data?.sync);
+  const syncWarning = !run.ok;
 
   return (
     <div className="space-y-6">
-      <Header subtitle="Audit workspace — synced from CLWRota" />
+      <Header subtitle="Department rota and leave" />
       {loadError ? (
         <QueryErrorNotice
           error={loadError}
@@ -143,24 +151,63 @@ function AuditDashboard() {
             <div>
               <div className="text-sm font-medium">
                 {data?.sync?.last_sync_at
-                  ? `Last sync: ${formatDateGB(data.sync.last_sync_at)}`
-                  : "No sync recorded yet"}
+                  ? `Last run · ${formatDateTimeGB(data.sync.last_sync_at)}`
+                  : "Last run unknown"}
               </div>
               <div className="text-xs text-muted-foreground">
-                Status: {data?.sync?.last_status ?? "—"}
-                {data?.sync?.last_error ? ` · ${data.sync.last_error.slice(0, 80)}` : ""}
+                {run.label}
+                {syncWarning && data?.sync?.last_status && (
+                  <details className="mt-1 max-w-prose break-words">
+                    <summary className="cursor-pointer font-medium underline">
+                      Show import details
+                    </summary>
+                    <p className="mt-1">{data.sync.last_status.replaceAll("_", " ")}</p>
+                    {admin && data.sync.last_error && <p>{data.sync.last_error}</p>}
+                  </details>
+                )}
               </div>
             </div>
           </div>
-          <Link to="/admin/settings" className="text-xs font-medium text-primary hover:underline">
-            Sync settings →
-          </Link>
+          {admin && (
+            <Link to="/admin/settings" className="text-xs font-medium text-primary hover:underline">
+              Sync settings →
+            </Link>
+          )}
         </CardContent>
       </Card>
 
-      <TodayInHospital />
-
+      <RotaWeekEvidence start={weekStart} end={addDaysIso(weekStart, 6)} />
+      <section className="space-y-3">
+        <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
+          Coordinator tools
+        </h2>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ActionCard
+            to={admin ? "/coordinator/rota" : "/calendar"}
+            icon={CalendarRange}
+            title={admin ? "Assign anaesthetists" : "View department rota"}
+            body={
+              admin
+                ? "Edit list assignments and review suggestions."
+                : "Check the department calendar."
+            }
+          />
+          <ActionCard
+            to="/coordinator/leave"
+            icon={ClipboardList}
+            title="Approve leave"
+            body="Review and decide pending leave requests."
+          />
+          <ActionCard
+            to="/coordinator/duties"
+            icon={Stethoscope}
+            title="Duties & on-call"
+            body="Review allocations and check leave for each slot."
+          />
+        </div>
+      </section>
       <SummaryDashboard />
+      <TodayInHospital />
 
       {/* Audit pillars */}
       <section className="space-y-3">
@@ -168,19 +215,21 @@ function AuditDashboard() {
           Audit pillars
         </h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <PillarCard
-            to="/trainees"
-            icon={GraduationCap}
-            title="Trainee experience"
-            body="Specialty breadth, solo/supervised mix, named supervisor exposure, and training-list displacement against curriculum targets."
-            stat={`${data?.trainees ?? "—"} active trainees`}
-          />
+          {(admin || grade === "trainee") && (
+            <PillarCard
+              to="/trainees"
+              icon={GraduationCap}
+              title="Trainee experience"
+              body="Specialty breadth, solo/supervised mix, named supervisor exposure, and training-list displacement against curriculum targets."
+              stat={`${data?.trainees ?? "—"} active trainees`}
+            />
+          )}
           <PillarCard
             to="/leave/forecast"
             icon={ClipboardList}
             title="Leave pressure"
-            body="Heatmap of approved + pending leave across the calendar; predict surge weeks and recurring hot spots."
-            stat={`${data?.leaveSoon ?? "—"} leave items next 90d`}
+            body="Heatmap of approved + pending leave across the calendar. Identify busy weeks and recurring peaks."
+            stat={`${data?.leaveSoon ?? "—"} leave ${data?.leaveSoon === 1 ? "item" : "items"} in the next 90 days`}
           />
           <PillarCard
             to="/robustness"
@@ -205,34 +254,7 @@ function AuditDashboard() {
           />
           <Stat label="Active trainees" value={data?.trainees ?? "—"} icon={GraduationCap} />
           <Stat label="Leave next 90d" value={data?.leaveSoon ?? "—"} icon={ClipboardList} />
-          <Stat label="Sync status" value={syncOk ? "Healthy" : "Check"} icon={RefreshCw} />
-        </div>
-      </section>
-
-      {/* Coordinator tools (de-emphasised) */}
-      <section className="space-y-3">
-        <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
-          Coordinator tools
-        </h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <ActionCard
-            to="/coordinator/rota"
-            icon={CalendarRange}
-            title="Rota editor"
-            body="Manual edits and AI-assisted candidate suggestions."
-          />
-          <ActionCard
-            to="/coordinator/leave"
-            icon={ClipboardList}
-            title="Approve leave"
-            body="Review and decide pending leave requests."
-          />
-          <ActionCard
-            to="/chat"
-            icon={MessageSquare}
-            title="AI assistant"
-            body="Plain-English questions about rotas, leave and training."
-          />
+          <Stat label="Last import task" value={run.label} icon={RefreshCw} />
         </div>
       </section>
     </div>
@@ -251,7 +273,7 @@ function ConsultantSasDashboard() {
     queryKey: ["consultant-dashboard", user?.id],
     queryFn: async () => {
       const today = todayISO();
-      const in14 = addDaysISO(14);
+      const in14 = addDaysISO(13);
       const [upcoming, pendingLeave, jobPlan] = await Promise.all([
         supabase
           .from("rota_assignments")
@@ -292,15 +314,6 @@ function ConsultantSasDashboard() {
         />
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Sessions next 14 days" value={data?.upcoming ?? "—"} icon={CalendarRange} />
-        <Stat label="Pending leave" value={data?.pendingLeave ?? "—"} icon={ClipboardList} />
-        <Stat label="Total PAs" value={data?.jobPlan?.total_pas ?? "—"} icon={Briefcase} />
-        <Stat label="LTFT %" value={data?.jobPlan?.ltft_percentage ?? "—"} icon={Stethoscope} />
-      </div>
-
-      <TodayInHospital />
-
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <ActionCard
           to="/me"
@@ -311,7 +324,7 @@ function ConsultantSasDashboard() {
         <ActionCard
           to="/calendar"
           icon={CalendarDays}
-          title="Global calendar"
+          title="View department rota"
           body="See the full department theatre grid."
         />
         <ActionCard
@@ -327,6 +340,14 @@ function ConsultantSasDashboard() {
           body="Ask about your rota, swaps or job plan."
         />
       </div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat label="Sessions next 14 days" value={data?.upcoming ?? "—"} icon={CalendarRange} />
+        <Stat label="Pending leave" value={data?.pendingLeave ?? "—"} icon={ClipboardList} />
+        <Stat label="Total PAs" value={data?.jobPlan?.total_pas ?? "—"} icon={Briefcase} />
+        <Stat label="LTFT %" value={data?.jobPlan?.ltft_percentage ?? "—"} icon={Stethoscope} />
+      </div>
+
+      <TodayInHospital />
     </div>
   );
 }
@@ -343,7 +364,7 @@ function TraineeDashboard() {
     queryKey: ["trainee-dashboard", user?.id],
     queryFn: async () => {
       const today = todayISO();
-      const in14 = addDaysISO(14);
+      const in14 = addDaysISO(13);
       const [upcoming, pendingLeave, pastLogged, profile] = await Promise.all([
         supabase
           .from("rota_assignments")
@@ -387,15 +408,6 @@ function TraineeDashboard() {
         />
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Sessions next 14 days" value={data?.upcoming ?? "—"} icon={CalendarRange} />
-        <Stat label="Pending leave" value={data?.pendingLeave ?? "—"} icon={ClipboardList} />
-        <Stat label="Sessions logged" value={data?.pastLogged ?? "—"} icon={GraduationCap} />
-        <Stat label="Training level" value={data?.trainingLevel ?? "—"} icon={Stethoscope} />
-      </div>
-
-      <TodayInHospital />
-
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <ActionCard
           to="/me"
@@ -422,6 +434,14 @@ function TraineeDashboard() {
           body="Ask about rotas, supervisors and curriculum."
         />
       </div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat label="Sessions next 14 days" value={data?.upcoming ?? "—"} icon={CalendarRange} />
+        <Stat label="Pending leave" value={data?.pendingLeave ?? "—"} icon={ClipboardList} />
+        <Stat label="Sessions logged" value={data?.pastLogged ?? "—"} icon={GraduationCap} />
+        <Stat label="Training level" value={data?.trainingLevel ?? "—"} icon={Stethoscope} />
+      </div>
+
+      <TodayInHospital />
     </div>
   );
 }
@@ -440,9 +460,9 @@ function ActionCard({
   body: React.ReactNode;
 }) {
   return (
-    <Link to={to} className="group">
+    <Link to={to} className="group min-w-0">
       <Card className="h-full transition-colors group-hover:border-primary/40">
-        <CardHeader>
+        <CardHeader className="p-3 sm:p-5 sm:pb-2">
           <div className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary/10 text-primary">
               <Icon className="h-4 w-4" />
@@ -450,7 +470,7 @@ function ActionCard({
             <CardTitle className="text-base">{title}</CardTitle>
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="hidden sm:block sm:px-5 sm:pb-4">
           <p className="text-sm text-muted-foreground">{body}</p>
         </CardContent>
       </Card>
@@ -472,7 +492,7 @@ function PillarCard({
   stat: string;
 }) {
   return (
-    <Link to={to} className="group">
+    <Link to={to} className="group min-w-0">
       <Card className="h-full transition-all group-hover:border-primary/60 group-hover:shadow-sm">
         <CardHeader>
           <div className="flex items-center gap-3">
@@ -485,7 +505,7 @@ function PillarCard({
             </div>
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="hidden sm:block sm:px-5 sm:pb-4">
           <p className="text-sm text-muted-foreground">{body}</p>
         </CardContent>
       </Card>

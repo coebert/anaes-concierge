@@ -11,7 +11,7 @@ import { listActiveStaffSafe } from "@/features/staff/staff-directory.functions"
 import { PageLoading } from "@/components/loading";
 
 /**
- * "Who's in today" — staff assigned to a clinical activity for today's AM/PM
+ * "Who's in today" — AM and PM clinical sessions for today's AM/PM
  * sessions, grouped by grade. Non-clinical duty types (SPA, admin, teaching,
  * non-clinical) are excluded so the panel reflects on-site clinical presence.
  *
@@ -140,9 +140,9 @@ export function TodayInHospital() {
             <Users className="h-5 w-5" />
           </div>
           <div>
-            <CardTitle className="text-base">In hospital today</CardTitle>
+            <CardTitle className="text-base">Today’s daytime assignments</CardTitle>
             <CardDescription className="text-xs">
-              {formatDateGB(today)} · staff assigned to a clinical activity
+              {formatDateGB(today)} · AM and PM clinical sessions
             </CardDescription>
           </div>
         </div>

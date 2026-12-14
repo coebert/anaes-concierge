@@ -84,7 +84,12 @@ export function LocationLineCard({
           .
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-2 overflow-x-auto">
+      <CardContent
+        tabIndex={0}
+        role="region"
+        aria-label={locationName + " duties"}
+        className="space-y-2 overflow-x-auto"
+      >
         {q.error ? (
           <QueryErrorNotice
             error={q.error}

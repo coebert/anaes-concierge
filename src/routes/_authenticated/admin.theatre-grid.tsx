@@ -373,6 +373,7 @@ function VirtualGrid({
                         <Cell
                           cell={cell}
                           theatreId={t.id}
+                          theatreName={t.name}
                           date={date}
                           session={s}
                           theatreKind={t.kind}
@@ -402,6 +403,7 @@ function VirtualGrid({
 function Cell({
   cell,
   theatreId,
+  theatreName,
   date,
   session,
   theatreKind,
@@ -411,6 +413,7 @@ function Cell({
 }: {
   cell: SessionRow | undefined;
   theatreId: string;
+  theatreName: string;
   date: string;
   session: Sess;
   theatreKind: "main" | "day_surgery" | "private";
@@ -418,6 +421,7 @@ function Cell({
   onChange: (patch: SessionPatch) => void;
   onClear: () => void;
 }) {
+  const slotLabel = theatreName + " · " + formatDateGB(date) + " · " + session.toUpperCase();
   const [consultant, setConsultant] = useState(cell?.surgical_consultant ?? "");
   // Reset local value if cell identity changes
   const cellKey = `${theatreId}|${date}|${session}|${cell?.id ?? ""}`;
@@ -433,7 +437,7 @@ function Cell({
         value={cell?.specialty_id ?? "__none"}
         onValueChange={(v) => onChange({ specialty_id: v === "__none" ? null : v })}
       >
-        <SelectTrigger className="h-7 text-xs">
+        <SelectTrigger aria-label={"Specialty for " + slotLabel} className="h-9 text-xs">
           <SelectValue placeholder="Specialty" />
         </SelectTrigger>
         <SelectContent>
@@ -448,6 +452,7 @@ function Cell({
       <div className="flex items-center gap-1">
         <Input
           value={consultant}
+          aria-label={"Consultant for " + slotLabel}
           placeholder="Consultant"
           onChange={(e) => setConsultant(e.target.value)}
           onBlur={() => {
@@ -455,14 +460,22 @@ function Cell({
               onChange({ surgical_consultant: consultant.trim() || null });
             }
           }}
-          className="h-7 text-xs"
+          className="h-9 text-xs"
         />
         {cell && (
           <Button
             size="icon"
             variant="ghost"
-            className="h-7 w-7 shrink-0"
-            onClick={onClear}
+            className="h-9 w-9 shrink-0"
+            aria-label={"Clear session for " + slotLabel}
+            onClick={() => {
+              if (
+                window.confirm(
+                  "Clear " + slotLabel + "? Check linked assignments before removing this session.",
+                )
+              )
+                onClear();
+            }}
             title="Clear session"
           >
             <Trash2 className="h-3.5 w-3.5" />

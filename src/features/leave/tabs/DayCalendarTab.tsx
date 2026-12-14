@@ -1,3 +1,4 @@
+import { leaveDates } from "@/features/leave/leave-dates";
 import { useMemo, useState } from "react";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
@@ -15,7 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { CalendarIcon } from "lucide-react";
-import { cn, formatDateGB } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { compareBySurname } from "@/lib/name-sort";
 import {
   Stat,
@@ -219,15 +220,7 @@ export function DayCalendarTab({
                     </TableCell>
                     <TableCell>{gradeLabel(profile?.grade)}</TableCell>
                     <TableCell className="capitalize">{row.type}</TableCell>
-                    <TableCell className="font-mono text-xs">
-                      {formatDateGB(row.start_date)}
-                      {row.half_day_start
-                        ? ` (${row.half_day_start === "am" ? "PM only" : "AM only"})`
-                        : ""}
-                      {" → "}
-                      {formatDateGB(row.end_date)}
-                      {row.half_day_end ? ` (${row.half_day_end} only)` : ""}
-                    </TableCell>
+                    <TableCell className="font-mono text-xs">{leaveDates(row)}</TableCell>
                     <TableCell>
                       <Badge variant={statusVariant(row.status)} className="capitalize">
                         {row.status}

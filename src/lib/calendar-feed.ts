@@ -127,9 +127,17 @@ export function renderCalendarFeed(input: FeedInput): string {
     const theatre = ts?.theatres?.name ?? undefined;
     const specialty = ts?.specialties?.name ?? undefined;
     const dutyLabel = TITLE_CASE(String(a.duty_type ?? "session"));
-    const title = [theatre ?? dutyLabel, ...(specialty ? [specialty] : [])].join(" – ");
+    const overnight = a.session === "night";
+    const next = fmtDatePlus(a.session_date, 1);
+    const prefix = overnight
+      ? `Night into ${next.slice(6)}/${next.slice(4, 6)}/${next.slice(0, 4)} · `
+      : a.session === "eve"
+        ? "Evening · "
+        : "";
+    const title = prefix + [theatre ?? dutyLabel, ...(specialty ? [specialty] : [])].join(" – ");
     const desc: string[] = [`Duty: ${dutyLabel}`];
     if (a.session) desc.push(`Session: ${String(a.session).toUpperCase()}`);
+    desc.push("Calendar times are indicative. Confirm exact hours in CLWRota.");
     if (a.role_on_list) desc.push(`Role: ${TITLE_CASE(String(a.role_on_list))}`);
     if (ts?.surgical_consultant) desc.push(`Surgeon: ${ts.surgical_consultant}`);
     const sup = a.supervisor_id ? input.supervisors.get(a.supervisor_id) : undefined;
@@ -146,15 +154,17 @@ export function renderCalendarFeed(input: FeedInput): string {
       const [s, e] = a.session === "am" ? [AM_START, AM_END_PM_START] : [AM_END_PM_START, PM_END];
       lines.push(`DTSTART;TZID=Europe/London:${d}T${s}`, `DTEND;TZID=Europe/London:${d}T${e}`);
     } else {
-      lines.push(
-        `DTSTART;VALUE=DATE:${fmtDate(a.session_date)}`,
-        `DTEND;VALUE=DATE:${fmtDatePlus(a.session_date, 1)}`,
-      );
+      lines.push(`DTSTART;VALUE=DATE:${fmtDate(a.session_date)}`, `DTEND;VALUE=DATE:${next}`);
     }
     lines.push(foldIcsLine(`SUMMARY:${escapeIcsText(title)}`));
     lines.push(foldIcsLine(`DESCRIPTION:${escapeIcsText(desc.join("\n"))}`));
     if (theatre) lines.push(foldIcsLine(`LOCATION:${escapeIcsText(theatre)}`));
-    lines.push("TRANSP:OPAQUE", "END:VEVENT");
+    // Untimed evening/night duties are markers on the start date. A full-day
+    // block misstates availability outside the shift and across handover.
+    lines.push(
+      overnight || a.session === "eve" ? "TRANSP:TRANSPARENT" : "TRANSP:OPAQUE",
+      "END:VEVENT",
+    );
   }
 
   for (const l of input.leave) {

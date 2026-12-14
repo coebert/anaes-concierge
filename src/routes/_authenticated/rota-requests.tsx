@@ -114,9 +114,10 @@ function Requests() {
               {data.writer ? "Submit on behalf of a trainee" : "Send your dates"}
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Include both the first and last day. Leave protects the whole date, including
-              overnight work. Not on call still allows ordinary daytime work. For study leave,
-              include attendance times if known.
+              These are planning requests. Submit formal leave separately. Include both the first
+              and last day. Leave protects the whole date, including overnight work. Not on call
+              still allows ordinary daytime work. For study leave, include attendance times if
+              known.
             </p>
             <form
               className="mt-4 space-y-4"
@@ -165,7 +166,22 @@ function Requests() {
                       className={field}
                       value={who}
                       onChange={(e) => {
-                        choose(e.target.value);
+                        const next = e.target.value;
+                        if (next === who) return;
+                        if (
+                          (paste.trim() ||
+                            JSON.stringify(entries) !== JSON.stringify([emptyEntry()])) &&
+                          !window.confirm(
+                            "Discard the unsent dates and pasted text for " +
+                              (who ? name(who) : "this draft") +
+                              " before switching trainee?",
+                          )
+                        )
+                          return;
+                        setEntries([emptyEntry()]);
+                        setPaste("");
+                        setConfirm("");
+                        choose(next);
                         setIssue("");
                         setNotice("");
                       }}
@@ -308,7 +324,17 @@ function Requests() {
                   >
                     Add another date range
                   </Button>
-                  <Button type="submit" className="min-h-11" disabled={!staffId || !!paste.trim()}>
+                  {staffId && (
+                    <p role="status" className="self-center text-sm">
+                      For <strong>{name(staffId)}</strong> · {entries.length}{" "}
+                      {entries.length === 1 ? "request" : "requests"}
+                    </p>
+                  )}
+                  <Button
+                    type="submit"
+                    className="min-h-11"
+                    disabled={!staffId || !!paste.trim() || entries.some((e) => !e.start_date)}
+                  >
                     Submit list ({entries.length})
                   </Button>
                 </div>

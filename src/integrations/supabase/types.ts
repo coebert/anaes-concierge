@@ -2590,6 +2590,22 @@ export type Database = {
         }
         Relationships: []
       }
+      rota_group_days: {
+        Row: {
+          staff_id: string
+          duty_date: string
+          duty_group: "sho_oncall" | "registrar_oncall"
+          confirmed_at: string
+          confirmed_by: string
+        }
+        Insert: {
+          staff_id: string
+          duty_date: string
+          duty_group: "sho_oncall" | "registrar_oncall"
+        }
+        Update: never
+        Relationships: []
+      }
       rota_planning_requests: {
         Row: {
           created_at: string
@@ -4136,6 +4152,17 @@ export type Database = {
       }
     }
     Functions: {
+      approve_checked_leave: {
+        Args: { p_id: string; p_version: string; p_duties: Json; p_notes: string | null; p_cost: number | null }
+        Returns: {
+          id: string
+          status: Database["public"]["Enums"]["leave_status"]
+          decided_at: string | null
+          decided_by: string | null
+          decision_notes: string | null
+          reserve_listed_at: string | null
+        }[]
+      }
       _enc_key: { Args: Record<PropertyKey, never>; Returns: string }
       _hmac_key: { Args: Record<PropertyKey, never>; Returns: string }
       _is_active_member_profile: {

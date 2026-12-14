@@ -479,7 +479,7 @@ function RotaGapsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Rota gaps"
+        title="Missing rota imports"
         description="Working weekdays for every active staff member where no rota assignment was synced. Contiguous gaps — including spans bridged by weekends or LTFT off days — are grouped into ranges."
         actions={
           <>
