@@ -31,17 +31,24 @@ function integral(intervals) {
     return prefix[lo] + (lo < list.length ? Math.max(0, t - list[lo][0]) : 0);
   };
 }
-export function peakRollingHours(shifts) {
+export function peakRollingHours(shifts, startMs = -Infinity, endMs = Infinity) {
   const resident = shifts.filter((s) => s.kind !== "nroc"),
     onCall = shifts.filter((s) => s.kind === "nroc" && Number.isFinite(s.expectedWorkHours)),
     intervals = unionIntervals(resident.map((s) => [s.startMs, s.endMs])),
     f = integral(intervals),
     width = 168 * HOUR;
+  // A larger peak wholly in surrounding context must not hide an in-period
+  // breach. Keep adjacent hours, but consider only windows containing a
+  // duty that touches the checked period.
+  const selected = shifts.filter((s) => s.endMs > startMs && s.startMs < endMs);
+  const inside =
+    selected.length === shifts.length ? null : integral(selected.map((s) => [s.startMs, s.endMs]));
   const points = unique(
     [...intervals, ...onCall.map((s) => [s.startMs, s.endMs])].flatMap(([a, b]) => [a, b - width]),
   );
   let best = { hours: 0, startMs: points[0] ?? 0, endMs: (points[0] ?? 0) + width, shiftIds: [] };
   for (const t of points) {
+    if (inside && inside(t + width) <= inside(t)) continue;
     const nroc = onCall.filter((s) => s.startMs >= t && s.endMs <= t + width),
       total = (f(t + width) - f(t)) / HOUR + nroc.reduce((n, s) => n + s.expectedWorkHours, 0);
     if (total > best.hours)
@@ -226,7 +233,7 @@ export function analyzeRota(imported, options = {}) {
     const all = (grouped.get(person.id) ?? []).sort(
         (a, b) => a.startMs - b.startMs || a.endMs - b.endMs,
       ),
-      central = all.filter((s) => !s.virtual && s.date >= startDate && s.date <= endDate),
+      central = all.filter((s) => !s.virtual && s.endMs > startMs && s.startMs < endMs),
       relevant = all.filter(
         (s) => s.endMs > startMs - 14 * 24 * HOUR && s.startMs < endMs + 3 * 24 * HOUR,
       );
@@ -259,7 +266,7 @@ export function analyzeRota(imported, options = {}) {
       longLimit = agreementValid(options.fiveLongAgreement, endDate, startDate) ? 5 : 4,
       dayLimit = agreementValid(options.eightDaysAgreement, endDate, startDate) ? 8 : 7;
     if (!central.length) {
-      unknown("boundaries", "No work duties start within the analysis period.");
+      unknown("boundaries", "No work duties overlap the analysis period.");
       continue;
     }
     const duplicates = new Map();
@@ -375,7 +382,7 @@ export function analyzeRota(imported, options = {}) {
         );
     }
     checked("daily_rest", "NROC duty periods use their separate rest rules.");
-    const peak = peakRollingHours(distinct);
+    const peak = peakRollingHours(distinct, startMs, endMs);
     if (peak.hours > 72 + 1e-7)
       addIssue(
         "rolling_hours",
@@ -759,12 +766,20 @@ export function analyzeRota(imported, options = {}) {
         "breaks",
         "Supplied break totals are checked; break timing and actual receipt require separate review.",
       );
-    const uniqueCentral = distinct.filter(
-      (s) => !s.virtual && s.date >= startDate && s.date <= endDate,
+    const uniqueCentral = distinct.filter((s) =>
+      options.repeats
+        ? !s.virtual && s.date >= startDate && s.date <= endDate
+        : !s.virtual && s.endMs > startMs && s.startMs < endMs,
     );
     const totalHours =
         unionIntervals(
-          uniqueCentral.filter((s) => s.kind !== "nroc").map((s) => [s.startMs, s.endMs]),
+          uniqueCentral
+            .filter((s) => s.kind !== "nroc")
+            .map((s) =>
+              options.repeats
+                ? [s.startMs, s.endMs]
+                : [Math.max(s.startMs, startMs), Math.min(s.endMs, endMs)],
+            ),
         ).reduce((n, [a, b]) => n + hour(a, b), 0) +
         uniqueCentral
           .filter((s) => s.kind === "nroc" && s.expectedWorkHours != null)
@@ -783,7 +798,11 @@ export function analyzeRota(imported, options = {}) {
     if (
       fullReference &&
       denominator > 0 &&
-      !central.some((s) => s.kind === "nroc" && s.expectedWorkHours == null)
+      !central.some(
+        (s) =>
+          s.kind === "nroc" &&
+          (s.expectedWorkHours == null || s.startMs < startMs || s.endMs > endMs),
+      )
     ) {
       average = totalHours / denominator;
       const cap = profile.ltft === true ? 40 : 48;
