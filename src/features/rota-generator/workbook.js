@@ -3,8 +3,7 @@ import { readRotaWorkbook } from "../rota-checker/xlsx.js";
 import { TABLES, SETTINGS, DEFAULTS, OOH_RULE } from "./config.js";
 import { group, truth } from "./model.js";
 import { excelDate } from "../rota-checker/import-model.js";
-import { clock } from "../rota-checker/time.js";
-import { addDays, localDate, localTime, formatTime } from "../rota-checker/time.js";
+import { addDays, clock, localDate, localTime, formatTime } from "../rota-checker/time.js";
 const sheetNames = {
   staff: "Staff",
   absences: "Requests",
