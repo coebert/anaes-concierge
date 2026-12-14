@@ -22,19 +22,20 @@ const selected = (name) => {
   if (!sheet) throw Error("Choose a worksheet.");
   return sheet;
 };
-function sheetReply(name) {
-  const sheet = selected(name),
-    config = included.get(name)?.config ?? {
-      ...detectMapping(sheet.grid, book.metadata.date1904),
-      date1904: book.metadata.date1904,
-    };
+function sheetReply(name, workbook = book, mappings = included) {
+  const sheet = workbook?.sheets.find((s) => s.name === name);
+  if (!sheet) throw Error("Choose a worksheet.");
+  const config = mappings.get(name)?.config ?? {
+    ...detectMapping(sheet.grid, workbook.metadata.date1904),
+    date1904: workbook.metadata.date1904,
+  };
   return {
-    sheetNames: book.sheets.map((s) => s.name),
-    metadata: book.metadata,
+    sheetNames: workbook.sheets.map((s) => s.name),
+    metadata: workbook.metadata,
     sheetName: name,
     grid: sheet.grid,
     config,
-    definitions: included.get(name)?.definitions ?? discoverCodes(sheet.grid, config),
+    definitions: mappings.get(name)?.definitions ?? discoverCodes(sheet.grid, config),
   };
 }
 self.onmessage = async (event) => {
@@ -42,13 +43,17 @@ self.onmessage = async (event) => {
   try {
     let result;
     if (kind === "load") {
-      book = null;
+      // Stage parsing and mapping first. A failed replacement must keep the
+      // original workbook, included sheets and exportable report together.
+      const candidate = await readRotaWorkbook(payload.buffer);
+      result = sheetReply(
+        candidate.sheets.find((s) => /rota/i.test(s.name))?.name ?? candidate.sheets[0]?.name,
+        candidate,
+        new Map(),
+      );
+      book = candidate;
       last = null;
       included.clear();
-      book = await readRotaWorkbook(payload.buffer);
-      result = sheetReply(
-        book.sheets.find((s) => /rota/i.test(s.name))?.name ?? book.sheets[0].name,
-      );
     } else if (kind === "demo") {
       const monday = addDays(payload.today, (8 - dayNumber(payload.today)) % 7),
         people = [
