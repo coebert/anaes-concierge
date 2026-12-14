@@ -1,3 +1,4 @@
+import { RULES } from "@/features/rota-checker/rules";
 import { useState } from "react";
 import { formatTime, localDate, localTime } from "@/features/rota-checker/time";
 export default function GeneratorResults({ result, onExport, busy }) {
@@ -11,9 +12,13 @@ export default function GeneratorResults({ result, onExport, busy }) {
           <h2 className="text-xl font-semibold">
             {result.inputErrors.length
               ? "Fixed constraints need correction"
-              : result.fullCoverage
-                ? "Complete out-of-hours cover — draft for review"
-                : "Uncovered out-of-hours periods"}
+              : !result.fullCoverage
+                ? "Uncovered out-of-hours periods"
+                : result.report.summary.errors
+                  ? "Cover filled · rule errors to resolve"
+                  : result.status === "review_required"
+                    ? "Cover filled · checks still need review"
+                    : "Cover filled · ready for local review"}
           </h2>
           <p className="mt-2 text-sm text-muted-foreground">
             {result.shifts.length} duties · {result.evaluated} candidate checks ·{" "}
@@ -43,6 +48,41 @@ export default function GeneratorResults({ result, onExport, busy }) {
         ))}
       </div>
       <p className="text-sm">{result.basis}</p>
+      {result.report.summary.truncated && (
+        <p role="alert" className="rounded-lg border p-3 text-destructive">
+          Report incomplete. Split the period and recheck before relying on this draft.
+        </p>
+      )}
+      {!!result.report.summary.notAssessed && (
+        <details className="rounded-lg border p-4 text-sm">
+          <summary className="cursor-pointer font-semibold">
+            What still needs checking ({result.report.summary.notAssessed})
+          </summary>
+          <ul className="mt-3 space-y-3">
+            {[
+              ...new Set(
+                result.report.coverage
+                  .filter((p) => p.status === "not_assessed")
+                  .map((p) => p.rule),
+              ),
+            ].map((rule) => {
+              const rows = result.report.coverage.filter(
+                (p) => p.rule === rule && p.status === "not_assessed",
+              );
+              return (
+                <li key={rule}>
+                  <strong>
+                    {RULES[rule]?.label ?? rule} · {rows.length}
+                  </strong>
+                  {[...new Set(rows.map((p) => p.detail))].map((detail) => (
+                    <p key={detail}>{detail}</p>
+                  ))}
+                </li>
+              );
+            })}
+          </ul>
+        </details>
+      )}
       {result.declarations.length > 0 && (
         <p className="rounded-lg border bg-amber-50 p-3 text-sm text-amber-950">
           Some planning evidence is unconfirmed. Review the declarations above before relying on
