@@ -1,6 +1,8 @@
 import writeXlsxFile from "write-excel-file/universal";
 import { readRotaWorkbook } from "../rota-checker/xlsx.js";
 import { TABLES, SETTINGS, DEFAULTS, OOH_RULE } from "./config.js";
+import { excelDate } from "../rota-checker/import-model.js";
+import { clock } from "../rota-checker/time.js";
 import { truth } from "./model.js";
 import { addDays, localDate, localTime, formatTime } from "../rota-checker/time.js";
 const sheetNames = {
@@ -10,6 +12,27 @@ const sheetNames = {
   holidays: "Bank holidays",
 };
 const text = (value) => (value instanceof Date ? value.toISOString().slice(0, 10) : (value ?? ""));
+export function templateValue(key, value, date1904 = false) {
+  if (value == null || value === "") return "";
+  if (
+    [
+      "dayStart",
+      "dayEnd",
+      "nightStart",
+      "nightEnd",
+      "normalStart",
+      "normalEnd",
+      "start",
+      "end",
+    ].includes(key)
+  )
+    return clock(value);
+  if (["date", "from", "to", "startDate", "endDate"].includes(key))
+    return excelDate(value, date1904);
+  if (value instanceof Date)
+    throw Error("Unexpected Excel date or time in " + key + ". Check its column format.");
+  return value;
+}
 const header = (values) =>
   values.map((value) => ({
     value,
@@ -40,10 +63,19 @@ export async function importGeneratorWorkbook(buffer) {
     settings = book.sheets.find((s) => s.name === "Settings");
   if (!settings || !book.sheets.some((s) => s.name === "Staff"))
     throw Error("Use the generator template with Settings and Staff worksheets.");
+  const seen = new Set();
   for (const row of settings.grid.slice(1)) {
     if (!SETTINGS.includes(row[0])) continue;
     const key = row[0],
-      value = text(row[1]);
+      value = templateValue(key, row[1], book.metadata.date1904);
+    if (seen.has(key))
+      throw Error("Repeated generator setting " + key + ". Check the Settings sheet.");
+    seen.add(key);
+    if (
+      typeof DEFAULTS[key] === "boolean" &&
+      !["true", "false", "yes", "no", "1", "0"].includes(String(value).trim().toLowerCase())
+    )
+      throw Error("Choose yes or no for " + key + ".");
     input[key] =
       typeof DEFAULTS[key] === "boolean"
         ? truth(value)
@@ -53,14 +85,29 @@ export async function importGeneratorWorkbook(buffer) {
   }
   for (const [key, columns] of Object.entries(TABLES)) {
     const sheet = book.sheets.find((s) => s.name === sheetNames[key]);
-    if (!sheet) continue;
+    if (!sheet)
+      throw Error(
+        "Missing " +
+          sheetNames[key] +
+          " worksheet. Keep the original template sheets, even when empty.",
+      );
     const indexes = columns.map(([, label]) => sheet.grid[0]?.findIndex((v) => v === label));
-    if (indexes.some((i) => i < 0))
+    if (
+      indexes.some((i) => i < 0) ||
+      columns.some(([, label]) => sheet.grid[0].filter((v) => v === label).length !== 1)
+    )
       throw Error(sheetNames[key] + " headers differ from the template.");
     input[key] = sheet.grid
       .slice(1)
       .filter((row) => row.some((v) => v !== null && v !== ""))
-      .map((row) => Object.fromEntries(columns.map(([name], i) => [name, text(row[indexes[i]])])));
+      .map((row) =>
+        Object.fromEntries(
+          columns.map(([name], i) => [
+            name,
+            templateValue(name, row[indexes[i]], book.metadata.date1904),
+          ]),
+        ),
+      );
   }
   if (book.metadata.formulaCount)
     throw Error(
@@ -159,7 +206,7 @@ export async function exportGeneratedRota(input, result) {
       s.code,
       s.rotaCohort === "sho" ? "SHO" : "Registrar",
       s.breakMinutes,
-      "resident",
+      s.requestId && s.code === "STUDY" ? "study_leave" : "resident",
       s.personId,
       s.onCall ? "yes" : "no",
       s.covers ? "yes" : "no",
@@ -224,6 +271,10 @@ export async function exportGeneratedRota(input, result) {
   const about = [
     header(["Draft rota", "Value"]),
     ["Status", result.status],
+    ["Errors", result.report.summary.errors],
+    ["Warnings", result.report.summary.warnings],
+    ["Checks awaiting evidence", result.report.summary.notAssessed],
+    ["Report incomplete", result.report.summary.truncated ? "Yes – split and recheck" : "No"],
     ["Minimum cover", OOH_RULE],
     ["Period", input.startDate + " to " + input.endDate],
     ["Basis", result.basis],

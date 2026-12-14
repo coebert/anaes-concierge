@@ -28,14 +28,7 @@ export const Route = createFileRoute("/_authenticated/rota-requests")({
 });
 const field =
   "block min-h-11 mt-1 w-full min-w-0 rounded-md border bg-background px-3 py-2 text-base text-foreground sm:text-sm";
-const uk = (d: string) =>
-  new Intl.DateTimeFormat("en-GB", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(d + "T12:00Z"));
+import { formatDateGB as uk } from "@/lib/utils";
 function Requests() {
   const auth = useAuth(),
     enabled = auth.isTrainee() || auth.isCoordinatorOrAdmin();
