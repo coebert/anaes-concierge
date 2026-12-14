@@ -267,7 +267,6 @@ export default function CheckSettings({ imported, options, setOptions }) {
             <input
               className="mt-1"
               type="checkbox"
-              className="mt-1"
               checked={!!options.referenceConfirmed}
               onChange={(e) =>
                 setOptions((p) => ({
