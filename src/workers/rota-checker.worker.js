@@ -8,6 +8,7 @@ import {
   discoverCodes,
   normalizeRota,
 } from "../features/rota-checker/import-model.js";
+import { reviewDepartment } from "../features/rota-checker/department.js";
 import { analyzeRota } from "../features/rota-checker/engine.js";
 import { suggestRotaChanges } from "../features/rota-checker/solver.js";
 import { addDays, dayNumber } from "../features/rota-checker/time.js";
@@ -121,7 +122,11 @@ self.onmessage = async (event) => {
       if (!imported) throw Error("Add at least one worksheet to the analysis first.");
       if (kind === "preview") result = { imported, sources };
       else {
-        const report = analyzeRota(imported, payload.options),
+        const report = reviewDepartment(
+            imported,
+            analyzeRota(imported, payload.options),
+            payload.options,
+          ),
           proposals = suggestRotaChanges(imported, report, payload.options);
         last = {
           grid: sheet.grid,

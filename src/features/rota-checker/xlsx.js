@@ -266,7 +266,7 @@ export async function exportRotaReport({ grid, sheetName, grids, report, suggest
     ]),
     ...report.issues.map((p) =>
       [
-        names.get(p.personId) ?? "Import",
+        p.rule === "service_cover" ? "Department" : (names.get(p.personId) ?? "Import"),
         p.severity,
         RULES[p.rule]?.label ?? "Spreadsheet import",
         p.message,
@@ -305,6 +305,9 @@ export async function exportRotaReport({ grid, sheetName, grids, report, suggest
         ? report.window.start + " to " + report.window.end
         : "No valid dated duties",
       result: report.overall,
+      reportTruncated: report.summary?.truncated ? "Yes — split and recheck" : "No",
+      outOfHours: report.department?.detail ?? "Departmental cover was not requested",
+      bankHolidays: report.department?.holidays.join(", ") ?? "Unconfirmed",
       basis: report.basis,
       legend:
         "Red: error; amber: warning; blue: unresolved cell. Values-only copy: formulas, macros and external links are not exported.",

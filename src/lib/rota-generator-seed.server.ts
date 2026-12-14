@@ -3,6 +3,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { drainPages } from "@/lib/paged-fetch-core";
 import { generatorSeed } from "@/features/rota-generator/source-model.js";
 import { addDays } from "@/features/rota-checker/time.js";
+import { loadRequests } from "@/features/rota-requests/service.server";
 export async function loadLiveGeneratorSeed(
   client: SupabaseClient<Database>,
   roles: ReadonlySet<string>,
@@ -24,7 +25,7 @@ export async function loadLiveGeneratorSeed(
   );
   const ids = profiles.map((p) => p.id);
   if (!ids.length) return generatorSeed([], [], [], data.from, data.to, false);
-  const [allowances, leave] = await Promise.all([
+  const [allowances, leave, planning] = await Promise.all([
     drainPages(
       (from, to) =>
         client
@@ -48,6 +49,7 @@ export async function loadLiveGeneratorSeed(
           .range(from, to),
       { maxRows: 5000, label: "generator.leave" },
     ),
+    loadRequests(client, ids, addDays(data.from, -14), addDays(data.to, 3)),
   ]);
-  return generatorSeed(profiles, allowances, leave, data.from, data.to, false);
+  return generatorSeed(profiles, allowances, leave, data.from, data.to, false, planning);
 }

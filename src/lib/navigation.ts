@@ -73,6 +73,7 @@ export interface NavItem {
   roles?: AppRole[];
   /** If true, also visible when the user's grade is "trainee". */
   traineeOrAdmin?: boolean;
+  traineeOrWriter?: boolean;
   /** Keywords improve command-palette matching. */
   keywords?: string[];
   /**
@@ -204,6 +205,15 @@ export const NAV_ITEMS: NavItem[] = [
   },
 
   // ── Rota (shared) ──────────────────────────────────────────────────────
+  {
+    id: "trainee-rota-requests",
+    label: "Trainee rota requests",
+    to: "/rota-requests",
+    icon: ClipboardList,
+    group: "mine",
+    traineeOrWriter: true,
+    keywords: ["annual leave", "study leave", "not on call", "preferences", "trainees", "NOC"],
+  },
   {
     id: "excel-rota-checker",
     label: "Excel rota checker",
@@ -847,6 +857,8 @@ export function filterNavForUser(opts: {
   const isAdmin = opts.hasRole("admin");
   const isTrainee = opts.grade === "trainee";
   return NAV_ITEMS.filter((item) => {
+    if (item.traineeOrWriter && !(isAdmin || isTrainee || opts.hasRole("rota_coordinator")))
+      return false;
     if (item.traineeOrAdmin && !(isAdmin || isTrainee)) return false;
     if (item.roles && !item.roles.some((r) => opts.hasRole(r))) return false;
     return true;

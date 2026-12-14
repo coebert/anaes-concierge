@@ -1,5 +1,5 @@
 import { PageHeader } from "@/components/page-header";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
@@ -32,7 +32,7 @@ export const Route = createFileRoute("/_authenticated/leave")({
 });
 
 function LeavePage() {
-  const { user, isCoordinatorOrAdmin } = useAuth();
+  const { user, isCoordinatorOrAdmin, isTrainee } = useAuth();
   const qc = useQueryClient();
   const [rows, setRows] = useState<LeaveRow[]>([]);
   const [profiles, setProfiles] = useState<ProfileRow[]>([]);
@@ -233,9 +233,16 @@ function LeavePage() {
         title="Leave"
         description="Department-wide leave calendar. Search any date to see who is off and the grade breakdown."
         actions={
-          <Button onClick={() => setOpen(true)}>
-            <Plus className="mr-2 h-4 w-4" /> New request
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {(isTrainee() || isCoordinatorOrAdmin()) && (
+              <Button asChild variant="outline">
+                <Link to="/rota-requests">Trainee rota requests</Link>
+              </Button>
+            )}
+            <Button onClick={() => setOpen(true)}>
+              <Plus className="mr-2 h-4 w-4" /> New leave request
+            </Button>
+          </div>
         }
       />
 

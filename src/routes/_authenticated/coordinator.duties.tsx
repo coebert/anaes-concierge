@@ -1,3 +1,5 @@
+import { drainPages } from "@/lib/paged-fetch-core";
+import { queryProblem } from "@/components/query-problem";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -117,6 +119,7 @@ interface StaffRow {
   id: string;
   full_name: string;
   grade: string | null;
+  start_date: string | null;
   rotation_end_date: string | null;
 }
 
@@ -128,46 +131,65 @@ function DutiesPage() {
   const startIso = isoLocal(days[0]);
   const endIso = isoLocal(days[6]);
 
-  const { data: staff } = useQuery({
+  const staffQuery = useQuery({
     queryKey: ["duties-staff-active"],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("id,full_name,grade,rotation_end_date")
-        .eq("active", true)
-        .order("full_name");
-      if (error) throw error;
+      const data = await drainPages(
+        (from, to) =>
+          supabase
+            .from("profiles")
+            .select("id,full_name,grade,start_date,rotation_end_date")
+            .eq("active", true)
+            .is("left_at", null)
+            .order("full_name")
+            .order("id")
+            .range(from, to),
+        { label: "rota.profiles", maxRows: 50000 },
+      );
       return (data ?? []) as StaffRow[];
     },
   });
+  const { data: staff } = staffQuery;
 
-  const { data: rows, refetch } = useQuery({
+  const rowsQuery = useQuery({
     queryKey: ["duty-assignments", startIso, endIso],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("rota_assignments")
-        .select("id,staff_id,session_date,session,duty_type")
-        .neq("duty_type", "theatre")
-        .gte("session_date", startIso)
-        .lte("session_date", endIso);
-      if (error) throw error;
+      const data = await drainPages(
+        (from, to) =>
+          supabase
+            .from("rota_assignments")
+            .select("id,staff_id,session_date,session,duty_type")
+            .neq("duty_type", "theatre")
+            .gte("session_date", startIso)
+            .lte("session_date", endIso)
+            .order("id")
+            .range(from, to),
+        { label: "rota.rota_assignments", maxRows: 50000 },
+      );
       return (data ?? []) as DutyRow[];
     },
   });
+  const { data: rows, refetch } = rowsQuery;
 
-  const { data: leave } = useQuery({
+  const leaveQuery = useQuery({
     queryKey: ["duties-leave", startIso, endIso],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("leave_requests")
-        .select("staff_id,start_date,end_date,status")
-        .eq("status", "approved")
-        .lte("start_date", endIso)
-        .gte("end_date", startIso);
-      if (error) throw error;
+      const data = await drainPages(
+        (from, to) =>
+          supabase
+            .from("leave_requests")
+            .select("staff_id,start_date,end_date,status")
+            .eq("status", "approved")
+            .lte("start_date", endIso)
+            .gte("end_date", startIso)
+            .order("id")
+            .range(from, to),
+        { label: "rota.leave_requests", maxRows: 50000 },
+      );
       return data ?? [];
     },
   });
+  const { data: leave } = leaveQuery;
 
   const staffName = (id: string) => staff?.find((s) => s.id === id)?.full_name ?? "—";
   const isOnLeave = (staffId: string, dateIso: string) =>
@@ -178,6 +200,7 @@ function DutiesPage() {
   const eligibleStaff = (duty: DutyConfig, dateIso: string): StaffRow[] => {
     if (!staff) return [];
     return staff.filter((s) => {
+      if (s.start_date && s.start_date > dateIso) return false;
       // Trainees can't be allocated after their rotation end
       if (s.grade === "trainee" && s.rotation_end_date && s.rotation_end_date < dateIso)
         return false;
@@ -211,6 +234,13 @@ function DutiesPage() {
       session: Slot;
       duty_type: DutyType;
     }) => {
+      if (
+        isOnLeave(args.staff_id, args.session_date) &&
+        !window.confirm(
+          "Approved leave overlaps this date. Check any part-day leave and the shift times before continuing. Assign this duty?",
+        )
+      )
+        return false;
       const { error } = await supabase.from("rota_assignments").insert({
         staff_id: args.staff_id,
         session_date: args.session_date,
@@ -220,7 +250,8 @@ function DutiesPage() {
       });
       if (error) throw error;
     },
-    onSuccess: () => {
+    onSuccess: (saved) => {
+      if (saved === false) return;
       void refetch();
       qc.invalidateQueries({ queryKey: ["assignments"] });
       toast.success("Duty allocated");
@@ -246,16 +277,25 @@ function DutiesPage() {
       (r) => r.duty_type === duty && r.session_date === dateIso && r.session === slot,
     );
 
+  const problem = queryProblem([staffQuery, rowsQuery, leaveQuery], "staff, duties and leave");
+  if (problem) return problem;
   return (
     <div className="space-y-4">
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-2">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
           <div>
-            <CardTitle>Duties &amp; on-call</CardTitle>
-            <CardDescription>Week of {formatDateLongGB(startIso)}</CardDescription>
+            <h1 className="text-xl font-semibold">Duties &amp; on-call</h1>
+            <CardDescription aria-live="polite">
+              Week of {formatDateLongGB(startIso)}
+            </CardDescription>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="icon" onClick={() => setAnchor(addDays(anchor, -7))}>
+            <Button
+              aria-label="Previous week"
+              variant="outline"
+              size="icon"
+              onClick={() => setAnchor(addDays(anchor, -7))}
+            >
               <ChevronLeft className="h-4 w-4" />
             </Button>
             <Button
@@ -265,7 +305,12 @@ function DutiesPage() {
             >
               This week
             </Button>
-            <Button variant="outline" size="icon" onClick={() => setAnchor(addDays(anchor, 7))}>
+            <Button
+              aria-label="Next week"
+              variant="outline"
+              size="icon"
+              onClick={() => setAnchor(addDays(anchor, 7))}
+            >
               <ChevronRight className="h-4 w-4" />
             </Button>
           </div>
@@ -332,8 +377,31 @@ function DutiesPage() {
                                 </span>
                                 <button
                                   className="text-muted-foreground hover:text-destructive"
-                                  onClick={() => removeMut.mutate(r.id)}
-                                  aria-label="Remove"
+                                  disabled={removeMut.isPending}
+                                  onClick={() => {
+                                    if (
+                                      window.confirm(
+                                        "Remove this " +
+                                          duty.label +
+                                          " duty on " +
+                                          formatDateGB(dateIso) +
+                                          " (" +
+                                          SLOT_LABEL[slot] +
+                                          ")?",
+                                      )
+                                    )
+                                      removeMut.mutate(r.id);
+                                  }}
+                                  aria-label={
+                                    "Remove " +
+                                    duty.label +
+                                    " for " +
+                                    staffName(r.staff_id) +
+                                    " on " +
+                                    formatDateGB(dateIso) +
+                                    " " +
+                                    SLOT_LABEL[slot]
+                                  }
                                 >
                                   <Trash2 className="h-3 w-3" />
                                 </button>
@@ -350,7 +418,18 @@ function DutiesPage() {
                                 })
                               }
                             >
-                              <SelectTrigger className="h-7 text-xs">
+                              <SelectTrigger
+                                aria-label={
+                                  "Assign " +
+                                  duty.label +
+                                  " on " +
+                                  formatDateGB(dateIso) +
+                                  " " +
+                                  SLOT_LABEL[slot]
+                                }
+                                disabled={addMut.isPending}
+                                className="h-9 text-xs"
+                              >
                                 <SelectValue placeholder="+ Assign" />
                               </SelectTrigger>
                               <SelectContent>

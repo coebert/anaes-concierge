@@ -6,6 +6,10 @@ export const RULESET = {
   timeZone: "Europe/London",
 };
 export const RULES = {
+  service_cover: {
+    label: "Out-of-hours SHO and registrar cover",
+    reference: "Salisbury local cover requirement",
+  },
   fixed_days: {
     label: "Work on recorded fixed non-working weekdays",
     reference: "Agreed individual work schedule / availability",

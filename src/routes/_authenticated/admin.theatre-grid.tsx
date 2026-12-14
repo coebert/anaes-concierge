@@ -1,3 +1,5 @@
+import { drainPages } from "@/lib/paged-fetch-core";
+import { queryProblem } from "@/components/query-problem";
 import { PageHeader } from "@/components/page-header";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -65,46 +67,62 @@ function TheatreGridPage() {
 
   const qc = useQueryClient();
 
-  const { data: theatres } = useQuery({
+  const theatresQuery = useQuery({
     queryKey: ["theatres"],
     staleTime: 5 * 60_000,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("theatres")
-        .select("id,name,kind,active,sort_order")
-        .eq("active", true)
-        .order("sort_order");
-      if (error) throw error;
+      const data = await drainPages(
+        (from, to) =>
+          supabase
+            .from("theatres")
+            .select("id,name,kind,active,sort_order")
+            .eq("active", true)
+            .order("sort_order")
+            .order("id")
+            .range(from, to),
+        { label: "rota.theatres", maxRows: 50000 },
+      );
       return data;
     },
   });
+  const { data: theatres } = theatresQuery;
 
-  const { data: specialties } = useQuery({
+  const specialtiesQuery = useQuery({
     queryKey: ["specialties"],
     staleTime: 5 * 60_000,
     queryFn: async () => {
-      const { data, error } = await supabase.from("specialties").select("id,name").order("name");
-      if (error) throw error;
+      const data = await drainPages(
+        (from, to) =>
+          supabase.from("specialties").select("id,name").order("name").order("id").range(from, to),
+        { label: "rota.specialties", maxRows: 50000 },
+      );
       return data;
     },
   });
+  const { data: specialties } = specialtiesQuery;
 
-  const { data: sessions, isLoading } = useQuery({
+  const sessionsQuery = useQuery({
     queryKey: ["theatre-sessions-grid", startISO, endISO],
     staleTime: 30_000,
-    placeholderData: (prev) => prev,
+
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("theatre_sessions")
-        .select(
-          "id,theatre_id,session_date,session,specialty_id,surgical_consultant,is_non_sag,non_sag_override",
-        )
-        .gte("session_date", startISO)
-        .lte("session_date", endISO);
-      if (error) throw error;
+      const data = await drainPages(
+        (from, to) =>
+          supabase
+            .from("theatre_sessions")
+            .select(
+              "id,theatre_id,session_date,session,specialty_id,surgical_consultant,is_non_sag,non_sag_override",
+            )
+            .gte("session_date", startISO)
+            .lte("session_date", endISO)
+            .order("id")
+            .range(from, to),
+        { label: "rota.theatre_sessions", maxRows: 50000 },
+      );
       return data as SessionRow[];
     },
   });
+  const { data: sessions, isLoading } = sessionsQuery;
 
   const cellIndex = useMemo(() => {
     const m = new Map<string, SessionRow>();
@@ -156,6 +174,10 @@ function TheatreGridPage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const problem = queryProblem(
+    [theatresQuery, specialtiesQuery, sessionsQuery],
+    "theatre sessions",
+  );
   return (
     <div className="space-y-4">
       <PageHeader
@@ -182,24 +204,25 @@ function TheatreGridPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {isLoading ? (
-            <PageLoading />
-          ) : !theatres?.length ? (
-            <p className="text-sm text-muted-foreground">
-              No active theatres. Add some in Theatres first.
-            </p>
-          ) : (
-            <VirtualGrid
-              theatres={theatres}
-              days={days}
-              cellIndex={cellIndex}
-              specialties={specialties ?? []}
-              onUpsert={(theatre_id, session_date, session, cell, patch) =>
-                upsert.mutate({ cell, theatre_id, session_date, session, patch })
-              }
-              onRemove={(id) => remove.mutate(id)}
-            />
-          )}
+          {problem ??
+            (isLoading ? (
+              <PageLoading />
+            ) : !theatres?.length ? (
+              <p className="text-sm text-muted-foreground">
+                No active theatres. Add some in Theatres first.
+              </p>
+            ) : (
+              <VirtualGrid
+                theatres={theatres}
+                days={days}
+                cellIndex={cellIndex}
+                specialties={specialties ?? []}
+                onUpsert={(theatre_id, session_date, session, cell, patch) =>
+                  upsert.mutate({ cell, theatre_id, session_date, session, patch })
+                }
+                onRemove={(id) => remove.mutate(id)}
+              />
+            ))}
         </CardContent>
       </Card>
     </div>

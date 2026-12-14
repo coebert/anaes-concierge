@@ -21,12 +21,17 @@ export const dayNumber = (date) => Temporal.PlainDate.from(date).dayOfWeek;
 export const daysBetween = (a, b) =>
   Temporal.PlainDate.from(a).until(Temporal.PlainDate.from(b), { largestUnit: "days" }).days;
 export function clock(value) {
-  if (value instanceof Date) return value.toISOString().slice(11, 16);
+  if (value instanceof Date) {
+    if (!Number.isFinite(value.getTime()) || value.getUTCSeconds() || value.getUTCMilliseconds())
+      throw Error("Use whole minutes for Excel duty times.");
+    return value.toISOString().slice(11, 16);
+  }
   if (typeof value === "number") {
     if (!Number.isFinite(value) || value < 0 || value >= 1)
       throw Error("Excel times must be fractions of one day.");
     const minutes = Math.round(value * 1440);
-    if (minutes >= 1440) return "00:00";
+    if (minutes >= 1440 || Math.abs(minutes - value * 1440) > 0.00001)
+      throw Error("Use whole minutes for Excel duty times.");
     return (
       String(Math.floor(minutes / 60)).padStart(2, "0") +
       ":" +
@@ -65,9 +70,19 @@ export function timestamp(date, time) {
   return localMs(date, time);
 }
 export function shiftTimes({ date, start, end, endDate }) {
-  const first = plainDate(date),
-    startMs = timestamp(first, start);
-  let last = endDate ? plainDate(endDate) : first;
+  const first = plainDate(date);
+  // Excel emits time-only values against 1899 or 1904. Honour real dated
+  // timestamps and never silently trim an explicit next-day finish.
+  const dated = (v) => (v instanceof Date && v.getUTCFullYear() >= 2000 ? plainDate(v) : null);
+  const startDay = dated(start),
+    finishDay = dated(end);
+  if (
+    (startDay && startDay !== first) ||
+    (finishDay && endDate && finishDay !== plainDate(endDate))
+  )
+    throw Error("The Excel timestamp and date column disagree.");
+  const startMs = timestamp(first, start);
+  let last = endDate ? plainDate(endDate) : (finishDay ?? first);
   if (!endDate && typeof end === "string" && /^\d{4}-\d{2}-\d{2}T/.test(end))
     last = plainDate(
       Temporal.Instant.from(end.replace("[Europe/London]", ""))
@@ -76,7 +91,7 @@ export function shiftTimes({ date, start, end, endDate }) {
         .toString(),
     );
   let endMs = timestamp(last, end);
-  if (!endDate && endMs <= startMs && !/^\d{4}-\d{2}-\d{2}T/.test(String(end)))
+  if (!endDate && !finishDay && endMs <= startMs && !/^\d{4}-\d{2}-\d{2}T/.test(String(end)))
     endMs = timestamp(addDays(first, 1), end);
   if (endMs <= startMs || endMs - startMs > 48 * 3600000)
     throw Error("Finish must follow start, with a duty period of no more than 48 hours.");

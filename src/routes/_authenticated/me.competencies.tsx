@@ -1,3 +1,6 @@
+import { todayISO } from "@/lib/utils";
+import { drainPages } from "@/lib/paged-fetch-core";
+import { queryProblem } from "@/components/query-problem";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -42,8 +45,6 @@ export const Route = createFileRoute("/_authenticated/me/competencies")({
   component: MyCompetenciesPage,
 });
 
-const TODAY = new Date().toISOString().slice(0, 10);
-
 function MyCompetenciesPage() {
   const { user } = useAuth();
   return (
@@ -73,46 +74,69 @@ function MyCompetenciesPage() {
 // ------------------------------------------------------------------
 
 function ProgressTab({ staffId }: { staffId: string }) {
-  const { data: comps } = useQuery({
+  const TODAY = todayISO();
+  const compsQuery = useQuery({
     queryKey: ["competencies-active"],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("competencies")
-        .select("id,code,name,description,category,applies_to_grades,active,sort_order")
-        .eq("active", true);
-      if (error) throw error;
+      const data = await drainPages(
+        (from, to) =>
+          supabase
+            .from("competencies")
+            .select("id,code,name,description,category,applies_to_grades,active,sort_order")
+            .eq("active", true)
+            .order("id")
+            .range(from, to),
+        { label: "rota.competencies", maxRows: 50000 },
+      );
       return (data ?? []) as Competency[];
     },
   });
-  const { data: specialties } = useQuery({
+  const { data: comps } = compsQuery;
+  const specialtiesQuery = useQuery({
     queryKey: ["specialties-list"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("specialties").select("id,name").order("name");
-      if (error) throw error;
+      const data = await drainPages(
+        (from, to) =>
+          supabase.from("specialties").select("id,name").order("name").order("id").range(from, to),
+        { label: "rota.specialties", maxRows: 50000 },
+      );
       return (data ?? []) as { id: string; name: string }[];
     },
   });
-  const { data: reqs } = useQuery({
+  const { data: specialties } = specialtiesQuery;
+  const reqsQuery = useQuery({
     queryKey: ["specialty-competency-requirements"],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("specialty_competency_requirements")
-        .select("id,specialty_id,competency_id,requirement,applies_to_role");
-      if (error) throw error;
+      const data = await drainPages(
+        (from, to) =>
+          supabase
+            .from("specialty_competency_requirements")
+            .select("id,specialty_id,competency_id,requirement,applies_to_role")
+            .order("id")
+            .range(from, to),
+        { label: "rota.specialty_competency_requirements", maxRows: 50000 },
+      );
       return (data ?? []) as CompetencyRequirement[];
     },
   });
-  const { data: myHoldings } = useQuery({
+  const { data: reqs } = reqsQuery;
+  const myHoldingsQuery = useQuery({
     queryKey: ["my-staff-competencies", staffId],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("staff_competencies")
-        .select("id,staff_id,competency_id,level,granted_at,expires_at,revoked_at,notes")
-        .eq("staff_id", staffId);
-      if (error) throw error;
+      const data = await drainPages(
+        (from, to) =>
+          supabase
+            .from("staff_competencies")
+            .select("id,staff_id,competency_id,level,granted_at,expires_at,revoked_at,notes")
+            .eq("staff_id", staffId)
+            .order("id")
+            .range(from, to),
+        { label: "rota.staff_competencies", maxRows: 50000 },
+      );
       return (data ?? []) as StaffCompetency[];
     },
   });
+  const { data: myHoldings } = myHoldingsQuery;
 
   const progress = useMemo<SpecialtyProgress[]>(() => {
     if (!comps || !specialties || !reqs || !myHoldings) return [];
@@ -124,7 +148,7 @@ function ProgressTab({ staffId }: { staffId: string }) {
       requirements: reqs,
       staffCompetencies: myHoldings,
     });
-  }, [comps, specialties, reqs, myHoldings, staffId]);
+  }, [comps, specialties, reqs, myHoldings, staffId, TODAY]);
 
   const totals = useMemo(() => {
     let total = 0,
@@ -136,6 +160,11 @@ function ProgressTab({ staffId }: { staffId: string }) {
     return { total, held };
   }, [progress]);
 
+  const problem = queryProblem(
+    [compsQuery, specialtiesQuery, reqsQuery, myHoldingsQuery],
+    "training progress",
+  );
+  if (problem) return problem;
   if (!comps || !specialties || !reqs || !myHoldings) {
     return <p className="text-sm text-muted-foreground">Loading…</p>;
   }
@@ -294,13 +323,21 @@ interface EligibilityRow {
 }
 
 function EligibilityTab() {
-  const { data, isLoading, error } = useQuery({
+  const TODAY = todayISO();
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["competency-eligibility", TODAY],
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("get_competency_eligibility", {
-        p_on_date: TODAY,
-      });
-      if (error) throw error;
+      const data = await drainPages(
+        (from, to) =>
+          supabase
+            .rpc("get_competency_eligibility", {
+              p_on_date: TODAY,
+            })
+            .order("specialty_id")
+            .order("staff_id")
+            .range(from, to),
+        { label: "rota.get_competency_eligibility", maxRows: 50000 },
+      );
       return (data ?? []) as EligibilityRow[];
     },
   });
@@ -332,15 +369,7 @@ function EligibilityTab() {
   }, [data]);
 
   if (isLoading) return <p className="text-sm text-muted-foreground">Loading…</p>;
-  if (error) {
-    return (
-      <Card>
-        <CardContent className="p-6 text-sm text-destructive">
-          Could not load eligibility: {(error as Error).message}
-        </CardContent>
-      </Card>
-    );
-  }
+  if (error) return queryProblem([{ error, refetch, isLoading: false }], "competency eligibility");
   if (grouped.length === 0) {
     return (
       <Card>
