@@ -83,6 +83,13 @@ export default function RotaGenerator() {
   const loadSource = () =>
     perform(async () => {
       if (dateProblem) throw Error(dateProblem);
+      if (
+        (input.staff.length || input.fixed.length || input.absences.length) &&
+        !window.confirm(
+          "Replace staff, requests and fixed duties with the latest app records? Download your inputs first to keep any manual changes.",
+        )
+      )
+        return;
       setLoading(true);
       setNotice("");
       try {
@@ -193,6 +200,11 @@ export default function RotaGenerator() {
           >
             Clear all
           </button>
+          {(auth.isTrainee() || auth.isCoordinatorOrAdmin()) && (
+            <Link className={button} to="/rota-requests">
+              Trainee rota requests
+            </Link>
+          )}
           <Link className={button} to="/rota-checker">
             Check an existing Excel rota
           </Link>
@@ -287,7 +299,7 @@ export default function RotaGenerator() {
               disabled={!!dateProblem || failedLoad === "holidays"}
               onClick={loadSource}
             >
-              Load app staff and leave — replace current tables
+              Load app staff, leave and requests
             </button>
           )}
         </div>
