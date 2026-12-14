@@ -11,8 +11,8 @@ self.onmessage = async (event) => {
   try {
     let result;
     if (kind === "load") {
-      last = null;
       result = { input: await importGeneratorWorkbook(payload.buffer) };
+      last = null;
     } else if (kind === "demo") {
       last = null;
       result = { input: demonstrationPlan(payload.startDate) };

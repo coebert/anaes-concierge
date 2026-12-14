@@ -22,7 +22,7 @@ export default function GeneratorDeclarations({ input, onChange }) {
     ],
     [
       "referenceConfirmed",
-      "This full cycle is also the generic work-schedule reference period (shorter of cycle, placement or 26 weeks). Each doctor has a verified prospective leave adjustment in days, including study-leave prospective cover where applicable.",
+      "Select the complete cycle above to confirm that this is also the generic work-schedule reference period (shorter of cycle, placement or 26 weeks). Each doctor has a verified prospective leave adjustment in days, including study-leave prospective cover where applicable.",
     ],
   ];
   return (
@@ -33,6 +33,7 @@ export default function GeneratorDeclarations({ input, onChange }) {
           <input
             className="mt-1"
             type="checkbox"
+            disabled={key === "referenceConfirmed" && !input.fullCycle}
             checked={!!input[key]}
             onChange={(e) =>
               onChange({

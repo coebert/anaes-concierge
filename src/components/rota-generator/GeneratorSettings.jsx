@@ -1,6 +1,8 @@
+import { changeSetting } from "@/features/rota-generator/planning-period";
 import { OOH_RULE } from "@/features/rota-generator/config";
 const inputClass = "mt-1 block w-full rounded border bg-background p-2 text-sm";
 export default function GeneratorSettings({ input, onChange }) {
+<<<<<<< HEAD
   const set = (key, value) =>
     onChange({
       ...input,
@@ -16,6 +18,9 @@ export default function GeneratorSettings({ input, onChange }) {
           }
         : {}),
     });
+=======
+  const set = (key, value) => onChange(changeSetting(input, key, value));
+>>>>>>> origin/main
   return (
     <section className="space-y-4 rounded-xl border bg-card p-5">
       <h2 className="text-lg font-semibold">Planning period and duty times</h2>
@@ -50,13 +55,14 @@ export default function GeneratorSettings({ input, onChange }) {
         ].map(([key, label]) => (
           <div key={key} className="rounded-lg border p-3">
             <p className="text-sm font-semibold">{label}</p>
-            <div className="mt-2 flex gap-3">
+            <div className="mt-2 flex gap-2">
               {["Start", "End"].map((part) => (
                 <label className="min-w-0 flex-1 text-xs" key={part}>
                   {part === "End" ? "Finish" : "Start"}
                   <input
                     className={inputClass}
                     type="time"
+                    aria-label={label + (part === "End" ? " finish" : " start")}
                     value={input[key + part]}
                     onChange={(e) => set(key + part, e.target.value)}
                   />

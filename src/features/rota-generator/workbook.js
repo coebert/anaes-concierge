@@ -1,10 +1,16 @@
 import writeXlsxFile from "write-excel-file/universal";
 import { readRotaWorkbook } from "../rota-checker/xlsx.js";
 import { TABLES, SETTINGS, DEFAULTS, OOH_RULE } from "./config.js";
+<<<<<<< HEAD
 import { excelDate } from "../rota-checker/import-model.js";
 import { clock } from "../rota-checker/time.js";
 import { truth } from "./model.js";
 import { addDays, localDate, localTime, formatTime } from "../rota-checker/time.js";
+=======
+import { group, truth } from "./model.js";
+import { excelDate } from "../rota-checker/import-model.js";
+import { addDays, clock, localDate, localTime, formatTime } from "../rota-checker/time.js";
+>>>>>>> origin/main
 const sheetNames = {
   staff: "Staff",
   absences: "Requests",
@@ -12,16 +18,30 @@ const sheetNames = {
   holidays: "Bank holidays",
 };
 const text = (value) => (value instanceof Date ? value.toISOString().slice(0, 10) : (value ?? ""));
+<<<<<<< HEAD
 export function templateValue(key, value, date1904 = false) {
   if (value == null || value === "") return "";
   if (
     [
+=======
+// Native date and time cells can arrive as Date objects or Excel numbers.
+// Text must also be canonical before binding it to HTML date/time/select fields.
+function inputValue(key, value, date1904) {
+  if (value == null || String(value).trim() === "") return "";
+  if (["startDate", "endDate", "date", "from", "to"].includes(key))
+    return excelDate(value, date1904);
+  if (
+    [
+      "start",
+      "end",
+>>>>>>> origin/main
       "dayStart",
       "dayEnd",
       "nightStart",
       "nightEnd",
       "normalStart",
       "normalEnd",
+<<<<<<< HEAD
       "start",
       "end",
     ].includes(key)
@@ -32,6 +52,25 @@ export function templateValue(key, value, date1904 = false) {
   if (value instanceof Date)
     throw Error("Unexpected Excel date or time in " + key + ". Check its column format.");
   return value;
+=======
+    ].includes(key)
+  )
+    return clock(value);
+  if (key === "cohort") {
+    const cohort = group(value);
+    if (!cohort || typeof cohort !== "string")
+      throw Error("Use SHO or registrar for the rota group.");
+    return cohort;
+  }
+  if (key === "onCall" || key === "covers") {
+    if (truth(value)) return "yes";
+    if (["false", "0", "no"].includes(String(value).trim().toLowerCase())) return "no";
+    throw Error("Use yes or no for On call and Counts towards cover.");
+  }
+  if (["type", "status"].includes(key)) return String(value).trim().toLowerCase();
+  if (["id", "personId"].includes(key)) return String(value).trim();
+  return text(value);
+>>>>>>> origin/main
 }
 const header = (values) =>
   values.map((value) => ({
@@ -67,6 +106,7 @@ export async function importGeneratorWorkbook(buffer) {
   for (const row of settings.grid.slice(1)) {
     if (!SETTINGS.includes(row[0])) continue;
     const key = row[0],
+<<<<<<< HEAD
       value = templateValue(key, row[1], book.metadata.date1904);
     if (seen.has(key))
       throw Error("Repeated generator setting " + key + ". Check the Settings sheet.");
@@ -76,6 +116,9 @@ export async function importGeneratorWorkbook(buffer) {
       !["true", "false", "yes", "no", "1", "0"].includes(String(value).trim().toLowerCase())
     )
       throw Error("Choose yes or no for " + key + ".");
+=======
+      value = inputValue(key, row[1], book.metadata.date1904);
+>>>>>>> origin/main
     input[key] =
       typeof DEFAULTS[key] === "boolean"
         ? truth(value)
@@ -92,20 +135,38 @@ export async function importGeneratorWorkbook(buffer) {
           " worksheet. Keep the original template sheets, even when empty.",
       );
     const indexes = columns.map(([, label]) => sheet.grid[0]?.findIndex((v) => v === label));
+<<<<<<< HEAD
     if (
       indexes.some((i) => i < 0) ||
       columns.some(([, label]) => sheet.grid[0].filter((v) => v === label).length !== 1)
     )
+=======
+    if (indexes.some((i) => i == null || i < 0))
+>>>>>>> origin/main
       throw Error(sheetNames[key] + " headers differ from the template.");
     input[key] = sheet.grid
       .slice(1)
       .filter((row) => row.some((v) => v !== null && v !== ""))
+<<<<<<< HEAD
       .map((row) =>
         Object.fromEntries(
           columns.map(([name], i) => [
             name,
             templateValue(name, row[indexes[i]], book.metadata.date1904),
           ]),
+=======
+      .map((row, n) =>
+        Object.fromEntries(
+          columns.map(([name, label], i) => {
+            try {
+              return [name, inputValue(name, row[indexes[i]], book.metadata.date1904)];
+            } catch (error) {
+              throw Error(
+                sheetNames[key] + " row " + (n + 2) + ", " + label + ". " + error.message,
+              );
+            }
+          }),
+>>>>>>> origin/main
         ),
       );
   }
@@ -113,6 +174,7 @@ export async function importGeneratorWorkbook(buffer) {
     throw Error(
       "Generator inputs must be saved values, not formulas. Paste the input tables as values into a copy.",
     );
+  input.fullCycle = false;
   input.availabilityConfirmed = false;
   input.boundaryConfirmed = false;
   input.budgetsConfirmed = false;
