@@ -4,7 +4,7 @@ const hardKey = (p) =>
   p.rule + "|" + p.personId + "|" + [...(p.shiftIds ?? [])].sort().join(",") + "|" + p.severity;
 const knownCohort = (value) => (["sho", "registrar"].includes(value) ? value : null);
 export const doctorCohort = (person, options = {}) =>
-  knownCohort(options.profiles?.[person.id]?.rotaCohort ?? person.rotaCohort);
+  knownCohort(person.rotaCohort || options.profiles?.[person.id]?.rotaCohort);
 export function canSwapDoctors(a, b, options = {}) {
   const first = doctorCohort(a, options),
     second = doctorCohort(b, options);
@@ -61,7 +61,11 @@ export function slotCoverageSignature(imported, options = {}) {
 }
 export function checkCandidate(imported, report, changes, options = {}) {
   const people = new Map(imported.people.map((p) => [p.id, p]));
-  if (!changes.length || new Set(changes.map((p) => p.shiftId)).size !== changes.length)
+  if (
+    report.summary?.truncated ||
+    !changes.length ||
+    new Set(changes.map((p) => p.shiftId)).size !== changes.length
+  )
     return null;
   for (const c of changes) {
     const source = imported.shifts.find((s) => s.id === c.shiftId),
@@ -94,7 +98,7 @@ export function checkCandidate(imported, report, changes, options = {}) {
     before = report.issues.filter((p) => affected.has(p.personId)),
     baselineKeys = new Set(before.map(hardKey)),
     afterKeys = new Set(next.issues.map(hardKey));
-  if (next.issues.some((p) => !baselineKeys.has(hardKey(p)))) return null;
+  if (next.summary.truncated || next.issues.some((p) => !baselineKeys.has(hardKey(p)))) return null;
   const beforeErrors = before.filter((p) => p.severity === "error").length,
     afterErrors = next.issues.filter((p) => p.severity === "error").length;
   if (afterErrors >= beforeErrors) return null;
@@ -159,7 +163,13 @@ export function practicalRemedy(issue, report) {
       issue.refs?.map((p) => p.sheet + "!" + p.address).join(", ") ??
       "the highlighted duty";
   let description;
-  if (target?.locked || target?.studyAttendance)
+  if (issue.rule === "service_cover")
+    description =
+      issue.message +
+      " Check the preceding night and any omitted sheets. Arrange eligible " +
+      issue.group +
+      " cover and recheck rest, hours and availability.";
+  else if (target?.locked || target?.studyAttendance)
     description =
       "Preserve " +
       person +
@@ -243,6 +253,7 @@ export function suggestRotaChanges(imported, report, options = {}, limits = {}) 
   let considered = 0;
   const complete =
     options.completeWindow === true &&
+    !report.summary?.truncated &&
     !imported.unknownCells?.length &&
     !(imported.issues ?? []).some((p) => p.severity === "error" && p.rule !== "leave_conflict");
   const targetIds = [
