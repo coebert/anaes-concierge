@@ -23,6 +23,7 @@ function fixture({ allowances = 1, failPage = false, people = 1 } = {}) {
         leave_year_start: "2026-01-01",
         ltft_fraction: 0.8,
       })),
+      rota_planning_requests: [],
       leave_requests: [
         {
           id: "leave-1",
