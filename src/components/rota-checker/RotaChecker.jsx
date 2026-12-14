@@ -116,6 +116,9 @@ export default function RotaChecker() {
           !p.windowEnd || p.windowEnd === imported?.lastDate
             ? (next.imported.lastDate ?? "")
             : p.windowEnd,
+        allClinicalCover: false,
+        holidaysConfirmed: false,
+        bankHolidays: "",
         completeWindow: false,
         fullCycle: false,
         repeats: false,

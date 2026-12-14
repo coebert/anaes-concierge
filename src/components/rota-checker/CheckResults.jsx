@@ -60,6 +60,24 @@ export default function CheckResults({ result, onExport, busy }) {
       <p className="text-sm">
         {report.basis} The report does not certify full compliance or change the operational rota.
       </p>
+      {report.department ? (
+        <p role="status" className="rounded-lg border bg-muted/50 p-3 text-sm">
+          <strong>
+            Departmental cover ·{" "}
+            {report.department.status === "checked"
+              ? "covered"
+              : report.department.status === "issues_found"
+                ? "gaps found"
+                : "unassessed"}
+          </strong>{" "}
+          {report.department.detail}
+        </p>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          Departmental cover was not checked. To assess minimum staffing, include both groups and
+          enable the out-of-hours check.
+        </p>
+      )}
       {report.summary.truncated && (
         <p role="alert" className="rounded-lg border bg-amber-50 p-3 text-sm text-amber-950">
           The detailed report reached its issue limit. Correct the input problems or split the
@@ -131,15 +149,18 @@ export default function CheckResults({ result, onExport, busy }) {
             >
               <div className="flex flex-wrap justify-between gap-2">
                 <h3 className="font-semibold">
-                  {names.get(issue.personId) ?? "Spreadsheet import"} ·{" "}
-                  {RULES[issue.rule]?.label ?? "Input needs correction"}
+                  {issue.rule === "service_cover"
+                    ? "Department"
+                    : (names.get(issue.personId) ?? "Spreadsheet import")}{" "}
+                  · {RULES[issue.rule]?.label ?? "Input needs correction"}
                 </h3>
                 <span className="text-xs uppercase">{issue.severity}</span>
               </div>
               <p className="text-sm">{issue.message}</p>
               {issue.earliestStartMs && (
                 <p className="text-sm font-medium">
-                  Earliest next duty: {formatTime(issue.earliestStartMs)}
+                  Earliest restart under the applicable rest rules:{" "}
+                  {formatTime(issue.earliestStartMs)}
                 </p>
               )}
               <div className="flex flex-wrap gap-2">

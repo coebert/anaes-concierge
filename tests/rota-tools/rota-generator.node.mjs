@@ -1,4 +1,11 @@
 import test from "node:test";
+import {
+  detectMapping,
+  discoverCodes,
+  normalizeRota,
+} from "../../src/features/rota-checker/import-model.js";
+import { analyzeRota } from "../../src/features/rota-checker/engine.js";
+import { reviewDepartment } from "../../src/features/rota-checker/department.js";
 import assert from "node:assert/strict";
 import { validateGenerated } from "../../src/features/rota-generator/validate.js";
 import { generateRota } from "../../src/features/rota-generator/generate.js";
@@ -228,6 +235,33 @@ test("generator Excel inputs and exported draft round-trip with values only", as
   assert.equal(imported.absences[2].type, "not_on_call");
   const out = await readRotaWorkbook(await exportGeneratedRota(input, result));
   assert.equal(out.metadata.formulaCount, 0);
+  const sheet = out.sheets.find((s) => s.name === "Generated rota"),
+    cfg = detectMapping(sheet.grid);
+  const parsed = normalizeRota(sheet.grid, cfg, discoverCodes(sheet.grid, cfg), {
+    sheet: sheet.name,
+  });
+  assert.deepEqual(parsed.issues, []);
+  assert.equal(parsed.shifts.length, result.shifts.length);
+  assert.equal(parsed.shifts.filter((s) => s.studyAttendance).length, 1);
+  for (const [i, s] of result.shifts.entries()) {
+    const row = parsed.shifts[i];
+    assert.equal(row.startMs, s.startMs);
+    assert.equal(row.endMs, s.endMs);
+    assert.equal(row.personId, s.personId);
+    assert.equal(row.rotaCohort, s.rotaCohort);
+    assert.equal(row.covers, !!s.covers);
+  }
+  const flags = {
+    completeWindow: true,
+    windowStart: input.startDate,
+    windowEnd: input.endDate,
+    checkCover: true,
+    bankHolidays: input.holidays.map((h) => h.date).join(", "),
+    holidaysConfirmed: true,
+  };
+  const report = reviewDepartment(parsed, analyzeRota(parsed, flags), flags);
+  assert.equal(report.department.status, "checked");
+  assert.equal(report.summary.errors, 0);
   assert.ok(out.sheets.some((p) => p.name === "Uncovered OOH"));
   assert.ok(out.sheets.some((p) => p.name === "Rule coverage"));
   assert.equal(

@@ -19,6 +19,7 @@ export const FIELDS = {
   episodes: "NROC work episodes",
   handoverMinutes: "NROC handover extension minutes",
   group: "Continuous duty ID",
+  covers: "Service cover (yes/no)",
   locked: "Fixed / locked duty (yes/no)",
   fte: "FTE / WTE fraction",
   contractedHours: "Personal contracted hours/week",
@@ -77,6 +78,7 @@ const aliases = {
   episodes: ["episodes", "workepisodes"],
   handoverMinutes: ["handoverminutes"],
   group: ["dutyid", "shiftid", "continuousdutyid"],
+  covers: ["servicecover", "countstowardscover", "clinicalcover"],
   locked: ["fixed", "locked", "fixedduty", "fixedstudyduty"],
   fte: ["fte", "wte", "ltftfraction"],
   contractedHours: [
@@ -122,6 +124,7 @@ export function detectMapping(grid, date1904 = false) {
         layout: "staff-rows",
         headerRow: r + 1,
         firstDataRow: r + 2,
+        fields,
         personColumn: fields.person ?? 0,
         score: dates.length + 5,
       };
@@ -407,13 +410,11 @@ export function normalizeRota(
           throw Error("Conflicting fixed weekdays off for this doctor.");
         p.fixedDaysOff = off;
       }
-      const hasTimes =
-        startValue !== null &&
-        startValue !== undefined &&
-        startValue !== "" &&
-        endValue !== null &&
-        endValue !== undefined &&
-        endValue !== "";
+      const hasTimes = clean(startValue) !== "" && clean(endValue) !== "";
+      if (!hasTimes && (clean(startValue) !== "" || clean(endValue) !== ""))
+        throw Error(
+          "A start or finish is missing. Supply both times or use a confirmed code alone.",
+        );
       const kind = kindValue ? normalizeKind(kindValue) : (definition?.kind ?? "resident"),
         ref = {
           sheet,
@@ -453,7 +454,20 @@ export function normalizeRota(
           endDate: endDateValue ? excelDate(endDateValue, config.date1904) : undefined,
         }),
         id = sheet + ":" + r + ":" + c;
-      const lockedValue = key(extra.locked);
+      const lockedValue = key(extra.locked),
+        coverValue = key(extra.covers);
+      if (!["", "true", "yes", "1", "false", "no", "0"].includes(coverValue))
+        throw Error("Service cover must be yes or no.");
+      if (
+        !coverValue &&
+        config.layout === "records" &&
+        config.fields?.covers != null &&
+        !study &&
+        kind === "resident"
+      )
+        throw Error("The service cover cell is blank. Confirm yes or no.");
+      if ((study || kind === "nroc") && ["yes", "true", "1"].includes(coverValue))
+        throw Error("Study and NROC duties cannot count towards resident service cover.");
       if (!["", "true", "false", "yes", "no", "0", "1"].includes(lockedValue))
         throw Error("Fixed/locked duty must be yes or no.");
       const row = {
@@ -465,6 +479,12 @@ export function normalizeRota(
         code: code || "Work",
         kind: study ? "resident" : kind,
         studyAttendance: study,
+        covers:
+          study || kind === "nroc"
+            ? false
+            : coverValue
+              ? ["true", "yes", "1"].includes(coverValue)
+              : null,
         locked: study || ["true", "yes", "1"].includes(lockedValue),
         ...times,
         refs: [ref],
@@ -523,6 +543,7 @@ export function normalizeRota(
           "handoverMinutes",
           "group",
           "locked",
+          "covers",
           "fte",
           "contractedHours",
           "fixedDaysOff",
@@ -568,7 +589,12 @@ export function normalizeRota(
         if (!code && !formulaSet.has(cellAddress(r, c))) {
           if (config.blankMeansRest) {
             try {
-              const p = person(name, null, null);
+              const p = person(
+                name,
+                value(row, "personId"),
+                value(row, "grade"),
+                value(row, "rotaCohort"),
+              );
               result.off.push({
                 personId: p.id,
                 date,
@@ -594,6 +620,14 @@ export function normalizeRota(
           c,
           dateValue: date,
           name,
+          idValue: value(row, "personId"),
+          grade: value(row, "grade"),
+          rotaCohort: value(row, "rotaCohort"),
+          extra: {
+            fte: value(row, "fte"),
+            contractedHours: value(row, "contractedHours"),
+            fixedDaysOff: value(row, "fixedDaysOff"),
+          },
           codeValue: code,
           personColumn: config.personColumn,
         });
@@ -604,6 +638,15 @@ export function normalizeRota(
       .map((v, c) => ({ name: clean(v), c }))
       .filter((p) => p.c > config.dateColumn && p.name);
     if (!columns.length) throw Error("No doctor names were found in the header row.");
+    if (new Set(columns.map((p) => key(p.name))).size !== columns.length)
+      issue(
+        header,
+        columns[0].c,
+        "Repeated doctor name in the header. Use distinct doctor IDs in a one-duty-per-row sheet.",
+      );
+    for (let c = config.dateColumn + 1; c < (grid[header]?.length ?? 0); c++)
+      if (!clean(grid[header]?.[c]) && grid.slice(start, end).some((row) => clean(row?.[c])))
+        issue(header, c, "Missing doctor name above a populated column.");
     for (let r = start; r < end; r++) {
       const row = grid[r] ?? [],
         date = maybeDate(row[config.dateColumn], config.date1904);

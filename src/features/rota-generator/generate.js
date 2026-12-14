@@ -249,6 +249,8 @@ export function generateRota(input, limits = {}) {
     hardErrors = errors(report).length,
     needsReview =
       !!declarations.length ||
+      limited ||
+      report.summary.truncated ||
       !!report.summary.notAssessed ||
       report.summary.warnings > 0 ||
       stats.some((p) => p.shortfall > 0.01) ||
@@ -279,6 +281,6 @@ export function generateRota(input, limits = {}) {
     elapsedMs: Math.round(performance.now() - started),
     period: { start: plan.startDate, end: plan.endDate },
     basis:
-      "Draft only. Hard SHO/registrar boundaries, supplied leave/NOC requests, fixed patterns and hour budgets are never relaxed. Search is bounded; gaps do not prove mathematical infeasibility. Staffing competence, full reference-period averages, actual breaks and local approval still need review.",
+      "Draft only. Check fixed duties and any issues shown here before use. A longer search or a different pattern may fill gaps. Review eligibility, rest, average hours, actual breaks and local approval.",
   };
 }

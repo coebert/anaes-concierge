@@ -76,12 +76,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         </SidebarFooter>
       </Sidebar>
 
-      <SidebarInset>
+      <SidebarInset className="min-w-0">
         <a href="#main-content" className="skip-to-content">
           Skip to content
         </a>
         <header className="safe-top sticky top-0 z-30 flex items-center gap-2 border-b bg-card/95 px-3 py-2 backdrop-blur supports-[backdrop-filter]:bg-card/70">
-          <SidebarTrigger aria-label="Toggle navigation" />
+          <SidebarTrigger aria-label="Toggle navigation" className="size-11 sm:size-9" />
           <div className="ml-auto flex items-center gap-1 sm:gap-2">
             <CommandPalette />
             <ThemeToggle />
@@ -91,7 +91,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <main
           id="main-content"
           tabIndex={-1}
-          className="mx-auto w-full max-w-7xl p-3 sm:p-4 md:p-8 focus:outline-none"
+          className="mx-auto min-w-0 w-full max-w-7xl scroll-mt-20 p-3 sm:p-4 md:p-8 focus:outline-none"
         >
           <Breadcrumbs pathname={location.pathname} items={visibleItems} />
           {children}
@@ -140,14 +140,21 @@ function SidebarNavBody({ visibleItems }: { visibleItems: NavItem[] }) {
             placeholder="Search menu…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="h-8 w-full rounded-md border border-input bg-background pl-7 pr-7 text-sm outline-none ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && query) {
+                e.preventDefault();
+                e.stopPropagation();
+                setQuery("");
+              }
+            }}
+            className="h-11 sm:h-9 w-full rounded-md border border-input bg-background pl-7 pr-10 text-base sm:text-sm outline-none ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           />
           {query ? (
             <button
               type="button"
               aria-label="Clear search"
               onClick={() => setQuery("")}
-              className="absolute right-1 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+              className="absolute right-1 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:bg-accent hover:text-accent-foreground"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -273,7 +280,12 @@ function NavLeaf({ item, pathname }: { item: NavItem; pathname: string }) {
   return (
     <SidebarMenuItem>
       <SidebarMenuButton asChild isActive={active} tooltip={item.label}>
-        <Link to={item.to} onClick={handleClick} className={cn("flex items-center gap-2")}>
+        <Link
+          to={item.to}
+          onClick={handleClick}
+          aria-current={active ? "page" : undefined}
+          className={cn("flex items-center gap-2 max-md:min-h-11")}
+        >
           <Icon className="h-4 w-4" />
           <span>{item.label}</span>
         </Link>

@@ -54,7 +54,7 @@ export default function ImportSetup({
   return (
     <div className="space-y-5">
       <section className="space-y-4 rounded-xl border bg-card p-5">
-        <h2 className="text-lg font-semibold">1. Map the spreadsheet</h2>
+        <h2 className="text-lg font-semibold">Map the spreadsheet</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="text-sm">
             Worksheet
@@ -138,6 +138,23 @@ export default function ImportSetup({
                 ))}
               </select>
             </label>
+            {config.layout === "staff-rows" && (
+              <details>
+                <summary className="cursor-pointer text-sm font-semibold">
+                  Doctor ID, rota group and working pattern
+                </summary>
+                <div className="grid gap-3 sm:grid-cols-2 mt-2">
+                  {[
+                    "personId",
+                    "grade",
+                    "rotaCohort",
+                    "fte",
+                    "contractedHours",
+                    "fixedDaysOff",
+                  ].map(mapping)}
+                </div>
+              </details>
+            )}
             <label className="flex items-start gap-3 rounded-lg bg-muted/40 p-3 text-sm">
               <input
                 className="mt-1"

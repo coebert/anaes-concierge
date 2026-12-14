@@ -45,11 +45,16 @@ export function CommandPalette() {
         variant="outline"
         size="sm"
         onClick={() => setOpen(true)}
-        className="h-9 w-full justify-start gap-2 text-muted-foreground sm:w-64"
+        aria-keyshortcuts="Meta+K Control+K"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        className="h-11 sm:h-9 min-w-0 justify-start gap-2 text-muted-foreground sm:w-64"
       >
         <Search className="h-4 w-4" />
         <span className="flex-1 text-left">Search tools…</span>
-        <kbd className="hidden rounded border bg-muted px-1.5 py-0.5 text-[10px] sm:inline">⌘K</kbd>
+        <kbd className="hidden rounded border bg-muted px-1.5 py-0.5 text-[10px] sm:inline">
+          Ctrl / ⌘ K
+        </kbd>
       </Button>
       <CommandDialog open={open} onOpenChange={setOpen} filter={commandPaletteFilter}>
         <CommandInput placeholder="Jump to a tool or view…" />
