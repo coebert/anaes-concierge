@@ -175,7 +175,7 @@ export default function ImportSetup({
       </section>
       {definitions.length > 0 && (
         <section className="space-y-4 rounded-xl border bg-card p-5">
-          <h2 className="text-lg font-semibold">2. Confirm shift-code meanings</h2>
+          <h2 className="text-lg font-semibold">Confirm shift-code meanings</h2>
           <p className="text-sm text-muted-foreground">
             Explicit start/finish columns take precedence. When only a code is present, enter its
             actual local timings and confirm it. Study leave needs actual attendance times: it
