@@ -1,3 +1,4 @@
+import {requestSummary} from "@/features/rota-generator/period";
 import { editDoctorId } from "@/features/rota-generator/planning-period";
 import InputTable from "./InputTable";
 const details = {
@@ -19,6 +20,7 @@ const details = {
   ],
 };
 export default function GeneratorTables({ input, onChange }) {
+  const summary=requestSummary(input.absences,input.startDate,input.endDate);
   const linked = new Set(
     [...input.absences, ...input.fixed].map((row) => row.personId).filter(Boolean),
   );
@@ -30,6 +32,7 @@ export default function GeneratorTables({ input, onChange }) {
             {title} · {input[table].length}
           </summary>
           <p className="my-4 text-sm text-muted-foreground">{description}</p>
+          {table==="absences"&&summary&&<p className="my-3 text-sm font-medium">{summary}</p>}
           <InputTable
             table={table}
             rows={input[table]}

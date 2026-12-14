@@ -20,8 +20,8 @@ export default function GeneratorSettings({ input, onChange }) {
             <input
               className={inputClass}
               type={type}
-              min={type === "number" ? 1 : undefined}
-              max={type === "number" ? 48 : undefined}
+              min={type === "number" ? 1 : "2000-01-01"}
+              max={type === "number" ? 48 : "2100-12-31"}
               step={type === "number" ? 0.25 : undefined}
               value={input[key]}
               onChange={(e) => set(key, e.target.value)}

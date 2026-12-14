@@ -1,21 +1,11 @@
-import { daysBetween, plainDate } from "../rota-checker/time.js";
-
-export function planningPeriod(from, to) {
-  if (!from || !to)
-    throw Error("Choose both planning dates before loading data or generating a draft.");
-  let startDate, endDate;
-  try {
-    startDate = plainDate(from);
-    endDate = plainDate(to);
-  } catch {
-    throw Error("Use valid planning dates between 2000 and 2100.");
-  }
-  const days = daysBetween(startDate, endDate) + 1;
-  if (days < 1) throw Error("Choose an end date on or after the start date.");
-  if (days > 182) throw Error("Choose a planning period of 1–182 days (up to 26 weeks).");
-  return { startDate, endDate, days };
+import { planningPeriod as validatePeriod } from "./planning-period.js";
+export function planningPeriod(from,to){
+try{return validatePeriod({startDate:from,endDate:to})}catch(error){
+ if(error.message.includes("182"))throw Error("Choose up to 26 weeks (182 days).");
+ if(error.message.includes("end date")||error.message.includes("both planning"))throw error;
+ throw Error("Choose valid dates between 2000 and 2100.");
 }
-
+}
 export function periodProblem(from, to) {
   try {
     planningPeriod(from, to);

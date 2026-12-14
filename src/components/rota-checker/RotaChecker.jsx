@@ -119,7 +119,6 @@ export default function RotaChecker() {
         allClinicalCover: false,
         holidaysConfirmed: false,
         bankHolidays: "",
-        profiles: {},
         completeWindow: false,
         fullCycle: false,
         repeats: false,
