@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import writeXlsxFile from "write-excel-file/universal";
 import { DEFAULTS, TABLES } from "../../src/features/rota-generator/config.js";
-import { changeSetting, planningPeriod, holidayRows } from "../../src/features/rota-generator/planning-period.js";
+import { changeSetting, planningPeriod, holidayRows, editDoctorId } from "../../src/features/rota-generator/planning-period.js";
 import { demonstrationPlan, importGeneratorWorkbook, exportGeneratorInputs } from "../../src/features/rota-generator/workbook.js";
 import { group } from "../../src/features/rota-generator/model.js";
 const period = { startDate: "2026-12-14", endDate: "2027-01-10" };
@@ -38,6 +38,18 @@ test("no declarations are inherited from a re-imported workbook", async()=>{
   const original = {...demonstrationPlan(period.startDate), ...confirmations};
   const imported = await importGeneratorWorkbook(await exportGeneratorInputs(original));
   for(const k of Object.keys(confirmations)) assert.equal(imported[k],false,k);
+});
+test("renaming a doctor moves their own leave and fixed duties without reassigning other staff",()=>{
+  const plan={...demonstrationPlan(period.startDate), ...confirmations, fixed:[{personId:"sho-1"},{personId:"sho-2"}]};
+  const next=editDoctorId(plan,0,"  new-id  ");
+  assert.equal(next.staff[0].id,"new-id");
+  assert.equal(next.absences[0].personId,"new-id");
+  assert.equal(next.absences[1].personId,"sho-2");
+  assert.deepEqual(next.fixed.map(row=>row.personId),["new-id","sho-2"]);
+  assert.equal(next.boundaryConfirmed,false);
+  assert.equal(plan.fixed[0].personId,"sho-1");
+  assert.throws(()=>editDoctorId(plan,0,"sho-2"),/already in use/);
+  assert.throws(()=>editDoctorId(plan,0,"   "),/1–100/);
 });
 test("Excel dates, fractional times, shift flags and group labels match the controls",async()=>{
   const header=key=>TABLES[key].map(([,label])=>label);
