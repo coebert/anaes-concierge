@@ -1,3 +1,4 @@
+import { requestSummary } from "@/features/rota-generator/period";
 import InputTable from "./InputTable";
 const details = {
   staff: [
@@ -18,12 +19,14 @@ const details = {
   ],
 };
 export default function GeneratorTables({ input, onChange }) {
+  const summary = requestSummary(input.absences, input.startDate, input.endDate);
   return (
     <div className="space-y-5">
       {Object.entries(details).map(([table, [title, description]]) => (
         <details key={table} open={table === "staff"} className="rounded-xl border bg-card p-5">
           <summary className="cursor-pointer text-lg font-semibold">
             {title} · {input[table].length}
+            {table === "absences" && summary && <span className="mt-1 block text-sm font-normal text-muted-foreground">{summary}</span>}
           </summary>
           <p className="my-4 text-sm text-muted-foreground">{description}</p>
           <InputTable
