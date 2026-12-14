@@ -43,7 +43,8 @@ import {
 import { loadTheatreNameAliases, loadDutyTypeMappings } from "./parsing.server";
 import { getEnv } from "./settings.functions";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { assignmentNaturalKey, dedupeAssignmentsBySyncKeys } from "./assignment-dedupe";
+import { dedupeAssignmentsBySyncKeys } from "./assignment-dedupe";
+import { planAssignmentWrites, type StoredAssignment } from "./assignment-write-plan";
 import {
   SourceLabelCollector,
   extractRowSourceLabels,
@@ -1676,33 +1677,6 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
     }
   }
 
-  // --- Pass 3b: purge stale un-suffixed medical_examiner rows whose all-day
-  // CLWRota source has now been split into `|am` / `|pm` halves. Without
-  // this, a re-sync would leave the pre-split legacy row alongside the two
-  // new halves (duplicate ME assignment for that day), and could also
-  // trip the (staff_id, session_date, session) unique constraint on
-  // insert. Only purge un-modified CLWRota rows — never touch rows the
-  // coordinator has edited locally.
-  if (splitMeParentExtIds.size > 0) {
-    const parentIds = Array.from(splitMeParentExtIds);
-    const PURGE_CHUNK = SUPABASE_IN_CHUNK;
-    for (let i = 0; i < parentIds.length; i += PURGE_CHUNK) {
-      const ids = parentIds.slice(i, i + PURGE_CHUNK);
-      const { error: purgeErr } = await supabaseAdmin
-        .from("rota_assignments")
-        .delete()
-        .in("clwrota_external_id", ids)
-        .eq("duty_type", "medical_examiner")
-        .eq("locally_modified", false);
-      if (purgeErr) {
-        errors.push({
-          label: `(medical_examiner pre-split purge chunk ${i}-${i + ids.length})`,
-          error: purgeErr.message,
-        });
-      }
-    }
-  }
-
   // --- Pass 4: bulk-upsert rota assignments. ------------------------------
   // The database intentionally allows only one row per staff member per
   // half-day. CLWRota sometimes emits multiple rows for the same
@@ -1726,59 +1700,66 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
   }
   const dedupedDrafts = dedupedAssignments.assignments;
 
-  // Skip rows the coordinator has locally edited — they are "locked" and
-  // must not be overwritten by upstream sync. Also remove stale CLWRota rows
-  // that have the same staff/date/session but an old external id; otherwise
-  // the natural UNIQUE constraint rejects the incoming row even though the
-  // source feed is simply replacing a prior assignment id.
-  const lockedExtIds = new Set<string>();
-  const lockedNaturalKeys = new Set<string>();
-  const staleNaturalConflictIds = new Set<string>();
-  const incomingByNaturalKey = new Map(
-    dedupedDrafts.map((a) => [assignmentNaturalKey(a), a] as const),
-  );
-  const allDates = dedupedDrafts.map((a) => a.session_date);
+  // Read both unique keys before doing any assignment cleanup. A date-only
+  // lookup cannot see an external ID reused from a different import window.
+  // Never treat a failed/partial lookup as an empty table.
+  const requested = trace.requested;
+  const storedById = new Map<string, StoredAssignment>();
+  const columns = "id,source,clwrota_external_id,staff_id,session_date,session,locally_modified";
+  const allDates = dedupedDrafts.map((a) => a.session_date).sort();
   if (allDates.length > 0) {
-    allDates.sort();
-    const minDate = allDates[0];
-    const maxDate = allDates[allDates.length - 1];
-    const PAGE_SIZE = 1000;
-    for (let from = 0; ; from += PAGE_SIZE) {
-      const { data: existingRows, error: existingErr } = await supabaseAdmin
+    const present = await drainPages<StoredAssignment>(
+      (from, to) => supabaseAdmin.from("rota_assignments").select(columns)
+        .gte("session_date", allDates[0])
+        .lte("session_date", allDates[allDates.length - 1])
+        .order("session_date").order("id").range(from, to),
+      { label: "rota assignment slots" },
+    );
+    for (const row of present) storedById.set(row.id, row);
+    const known = new Set(present.map((row) => row.clwrota_external_id));
+    const unknown = dedupedDrafts.map((row) => row.clwrota_external_id).filter((id) => !known.has(id));
+    for (let i = 0; i < unknown.length; i += SUPABASE_IN_CHUNK) {
+      const ids = unknown.slice(i, i + SUPABASE_IN_CHUNK);
+      const matches = await drainPages<StoredAssignment>(
+        (from, to) => supabaseAdmin.from("rota_assignments").select(columns)
+          .in("clwrota_external_id", ids).order("id").range(from, to),
+        { label: "rota external IDs", maxRows: SUPABASE_IN_CHUNK + 1 },
+      );
+      for (const row of matches) storedById.set(row.id, row);
+    }
+  }
+  const {
+    blocked, outside, staleIds: staleNaturalConflictIds, preExisting: preExistingExtIds,
+  } = planAssignmentWrites(dedupedDrafts, [...storedById.values()], requested, observedDates);
+  if (outside.size) errors.push({
+    label: "(assignment window)",
+    error: `${outside.size} assignment ID(s) cross unverified dates. Existing duties were preserved. Review both dates before reconciling.`,
+  });
+
+  // Only remove a legacy all-day row if both halves are actually eligible
+  // to be saved. Restrict deletion to this source and date window.
+  const eligibleIds = new Set(dedupedDrafts.filter((a) => !blocked.has(a.clwrota_external_id)).map((a) => a.clwrota_external_id));
+  let splitParentsRemoved = 0;
+  if (splitMeParentExtIds.size > 0) {
+    const parentIds = [...splitMeParentExtIds].filter((id) =>
+      eligibleIds.has(id + "|am") && eligibleIds.has(id + "|pm"));
+    for (let i = 0; i < parentIds.length; i += SUPABASE_IN_CHUNK) {
+      const ids = parentIds.slice(i, i + SUPABASE_IN_CHUNK);
+      const { error: purgeErr, count } = await supabaseAdmin
         .from("rota_assignments")
-        .select("id,clwrota_external_id,staff_id,session_date,session,locally_modified")
+        .delete({ count: "exact" })
+        .in("clwrota_external_id", ids)
         .eq("source", "clwrota")
-        .gte("session_date", minDate)
-        .lte("session_date", maxDate)
-        .order("session_date", { ascending: true })
-        .order("id", { ascending: true })
-        .range(from, from + PAGE_SIZE - 1);
-      if (existingErr) {
-        errors.push({ label: "(existing-assignment lookup)", error: existingErr.message });
-        break;
-      }
-      const page = existingRows ?? [];
-      for (const row of page) {
-        const existingKey = assignmentNaturalKey({
-          staff_id: row.staff_id,
-          session_date: row.session_date,
-          session: row.session,
+        .gte("session_date", requested.from)
+        .lte("session_date", requested.to)
+        .eq("duty_type", "medical_examiner")
+        .eq("locally_modified", false);
+      if (purgeErr) {
+        errors.push({
+          label: `(medical_examiner pre-split purge chunk ${i}-${i + ids.length})`,
+          error: purgeErr.message,
         });
-        if (row.locally_modified) {
-          if (row.clwrota_external_id) lockedExtIds.add(row.clwrota_external_id);
-          lockedNaturalKeys.add(existingKey);
-          continue;
-        }
-        const incoming = incomingByNaturalKey.get(existingKey);
-        if (
-          incoming &&
-          row.clwrota_external_id &&
-          row.clwrota_external_id !== incoming.clwrota_external_id
-        ) {
-          staleNaturalConflictIds.add(row.id);
-        }
-      }
-      if (page.length < PAGE_SIZE) break;
+      } else splitParentsRemoved += count ?? 0;
     }
   }
 
@@ -1810,19 +1791,9 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
     });
   }
 
-  let lockedSkipped = 0;
+  const lockedSkipped = blocked.size - outside.size;
   const uniqueAssignments = dedupedDrafts
-    .filter((a) => {
-      if (lockedExtIds.has(a.clwrota_external_id)) {
-        lockedSkipped++;
-        return false;
-      }
-      if (lockedNaturalKeys.has(assignmentNaturalKey(a))) {
-        lockedSkipped++;
-        return false;
-      }
-      return true;
-    })
+    .filter((a) => !blocked.has(a.clwrota_external_id))
     .map((a) => ({
       staff_id: a.staff_id,
       session_date: a.session_date,
@@ -1840,34 +1811,6 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
       pa_credit: a.pa_credit,
       attending_consultant_ids: a.attending_consultant_ids,
     }));
-
-  // Pre-query which of the external IDs we are about to upsert already
-  // exist. This lets us distinguish "truly new" assignment rows (insert)
-  // from rows that simply had `updated_at` bumped (update). The
-  // distinction matters for the rota-gaps tool: only inserts can fill
-  // missing dates — bumped updates leave the gap set unchanged, which is
-  // why a sync can report thousands of "upserted" rows while filling no
-  // gaps at all.
-  let preExistingExtIds = new Set<string>();
-  if (uniqueAssignments.length > 0) {
-    const extIds = uniqueAssignments.map((a) => a.clwrota_external_id);
-    const EXIST_CHUNK = SUPABASE_IN_CHUNK;
-    for (let i = 0; i < extIds.length; i += EXIST_CHUNK) {
-      const ids = extIds.slice(i, i + EXIST_CHUNK);
-      const { data: existing, error: existErr } = await supabaseAdmin
-        .from("rota_assignments")
-        .select("clwrota_external_id")
-        .in("clwrota_external_id", ids);
-      if (existErr) {
-        console.warn("[clwrota] preflight insert/update count failed:", existErr.message);
-        preExistingExtIds = new Set<string>();
-        break;
-      }
-      for (const r of existing ?? []) {
-        if (r.clwrota_external_id) preExistingExtIds.add(r.clwrota_external_id);
-      }
-    }
-  }
 
   let assignmentsUpserted = 0;
   const upsertedExtIds = new Set<string>();
@@ -1917,8 +1860,8 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
       });
     }
   }
-  const assignmentsInserted = uniqueAssignments.reduce(
-    (n, a) => n + (preExistingExtIds.has(a.clwrota_external_id) ? 0 : 1),
+  const assignmentsInserted = Array.from(upsertedExtIds).reduce(
+    (n, id) => n + (preExistingExtIds.has(id) ? 0 : 1),
     0,
   );
   const assignmentsUpdated = Math.max(0, assignmentsUpserted - assignmentsInserted);
@@ -1952,13 +1895,16 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
   }
   if (staleNonWorkingIds.length > 0) {
     const ids = staleNonWorkingIds;
-    const DELETE_CHUNK = 500;
+    const DELETE_CHUNK = SUPABASE_IN_CHUNK;
     for (let i = 0; i < ids.length; i += DELETE_CHUNK) {
       const chunk = ids.slice(i, i + DELETE_CHUNK);
       const { error: delErr, count } = await supabaseAdmin
         .from("rota_assignments")
         .delete({ count: "exact" })
         .in("clwrota_external_id", chunk)
+        .eq("source", "clwrota")
+        .gte("session_date", requested.from)
+        .lte("session_date", requested.to)
         .eq("locally_modified", false);
       if (delErr) {
         errors.push({
@@ -2314,7 +2260,7 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
     rows_skipped_validation: skipped.length,
     rows_failed: errors.length,
     errors_count: errors.length,
-    rows_deleted: nonWorkingCleaned,
+    rows_deleted: nonWorkingCleaned + removedFromSource + staleConflictsReplaced + splitParentsRemoved,
     non_working_cleaned: nonWorkingCleaned,
     notes: rotaNotes,
   });
@@ -2348,6 +2294,7 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
   const insertedByStaff = new Map<string, Set<string>>();
   const existingByStaff = new Map<string, Set<string>>();
   for (const a of uniqueAssignments) {
+    if (!upsertedExtIds.has(a.clwrota_external_id)) continue;
     let s = datesByStaffCov.get(a.staff_id);
     if (!s) {
       s = new Set();
