@@ -1,16 +1,49 @@
+import { useServerFn } from "@tanstack/react-start";
+import { getGeneratorBankHolidays } from "@/lib/rota-generator-functions";
+import { QueryErrorNotice } from "@/components/query-state-notice";
 import { useState } from "react";
 const input = "mt-1 block w-full rounded-md border bg-background p-2 text-sm";
 export default function CheckSettings({ imported, options, setOptions }) {
+  const fetchHolidays = useServerFn(getGeneratorBankHolidays);
+  const [fetchState, setFetchState] = useState("idle");
+  const loadHolidays = async () => {
+    const { windowStart: start, windowEnd: end } = options;
+    setFetchState("loading");
+    try {
+      const r = await fetchHolidays();
+      if (!r.years.includes(start.slice(0, 4)) || !r.years.includes(end.slice(0, 4))) throw Error();
+      const bankHolidays = r.holidays
+        .map((p) => p.date)
+        .filter((d) => d >= start && d <= end)
+        .join(", ");
+      setOptions((p) =>
+        p.windowStart === start && p.windowEnd === end
+          ? { ...p, bankHolidays, holidaysConfirmed: false }
+          : p,
+      );
+      setFetchState("loaded");
+    } catch {
+      setFetchState("failed");
+    }
+  };
   const [page, setPage] = useState(0),
     profiles = options.profiles ?? {},
     set = (name, value) =>
       setOptions((p) => ({
         ...p,
         [name]: value,
-        ...(name === "windowStart" || name === "windowEnd"
-          ? { completeWindow: false, fullCycle: false, repeats: false, referenceConfirmed: false }
-          : {}),
         ...(name === "leaveAdjustmentDays" ? { referenceConfirmed: false } : {}),
+        ...(name === "windowStart" || name === "windowEnd"
+          ? {
+              completeWindow: false,
+              fullCycle: false,
+              repeats: false,
+              referenceConfirmed: false,
+              holidaysConfirmed: false,
+              bankHolidays: "",
+            }
+          : {}),
+        ...(name === "bankHolidays" ? { holidaysConfirmed: false } : {}),
         ...((name === "fullCycle" || name === "completeWindow") && !value
           ? { repeats: false }
           : {}),
@@ -20,7 +53,7 @@ export default function CheckSettings({ imported, options, setOptions }) {
         ...p,
         profiles: { ...p.profiles, [id]: { ...p.profiles?.[id], [name]: value } },
       })),
-    cohort = (person) => profiles[person.id]?.rotaCohort ?? person.rotaCohort ?? "";
+    cohort = (person) => person.rotaCohort || profiles[person.id]?.rotaCohort || "";
   const assign = (group) =>
     setOptions((p) => ({
       ...p,
@@ -82,7 +115,7 @@ export default function CheckSettings({ imported, options, setOptions }) {
   );
   return (
     <section className="space-y-5 rounded-xl border bg-card p-5">
-      <h2 className="text-lg font-semibold">3. Set the period and rota groups</h2>
+      <h2 className="text-lg font-semibold">Set the period and rota groups</h2>
       <p className="text-sm">
         {imported.shifts.length} duties and {imported.people.length} doctors read.{" "}
         {imported.issues.length} import issue{imported.issues.length === 1 ? "" : "s"};{" "}
@@ -133,6 +166,73 @@ export default function CheckSettings({ imported, options, setOptions }) {
           </label>
         ))}
       </div>
+      <section className="rounded-lg border p-4 text-sm space-y-3">
+        <label className="flex items-start gap-3 font-medium">
+          <input
+            className="mt-1"
+            type="checkbox"
+            checked={!!options.checkCover}
+            onChange={(e) => set("checkCover", e.target.checked)}
+          />
+          Check departmental out-of-hours cover for both rotas
+        </label>
+        {options.checkCover && (
+          <>
+            <p>
+              Include both groups and the night before the first checked day. The minimum is one SHO
+              and one registrar from 17:00 to 08:00 on weekdays and throughout weekends and bank
+              holidays. Study and non-resident on-call duties do not count.
+            </p>
+            <label className="flex items-start gap-3">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={!!options.allClinicalCover}
+                onChange={(e) => set("allClinicalCover", e.target.checked)}
+              />
+              Every resident clinical duty without a service cover flag provides cover. For
+              exceptions, add a Service cover column with yes or no per duty.
+            </label>
+            <button
+              type="button"
+              className="rounded border px-3 py-2"
+              disabled={!options.windowStart || !options.windowEnd || fetchState === "loading"}
+              onClick={loadHolidays}
+            >
+              {fetchState === "loading" ? "Loading dates…" : "Load GOV.UK bank holidays"}
+            </button>
+            {fetchState === "failed" && (
+              <QueryErrorNotice
+                error="Enter and confirm dates manually if the period is outside the GOV.UK feed."
+                what="bank holidays"
+                onRetry={loadHolidays}
+              />
+            )}
+            <label className="block">
+              Bank holidays in this period, separated by commas
+              <input
+                placeholder="DD/MM/YYYY, DD/MM/YYYY"
+                maxLength={600}
+                disabled={fetchState === "loading"}
+                className={input}
+                value={options.bankHolidays ?? ""}
+                onChange={(e) => set("bankHolidays", e.target.value)}
+              />
+            </label>
+            <label className="flex items-start gap-3">
+              <input
+                type="checkbox"
+                className="mt-1"
+                disabled={fetchState === "loading"}
+                checked={!!options.holidaysConfirmed}
+                onChange={(e) => set("holidaysConfirmed", e.target.checked)}
+              />
+              I have checked England and Wales bank holidays for these dates, including any
+              substitute days. A blank list means none.
+            </label>
+          </>
+        )}
+      </section>
       <p className="text-xs text-muted-foreground">
         For a dated non-repeating rota, include at least 14 days before and 3 days after the checked
         period so boundary rest and consecutive work can be assessed.
@@ -141,7 +241,7 @@ export default function CheckSettings({ imported, options, setOptions }) {
         <h3 className="font-semibold">SHO and registrar rotas</h3>
         <p className="text-sm text-muted-foreground">
           Swaps and reassignments stay within the same confirmed rota group. Unassigned doctors are
-          excluded from the proposal search. Training grade does not establish rota eligibility.
+          excluded from the proposal search. To change an imported group, correct the workbook.
         </p>
         <div className="flex flex-wrap gap-2">
           <button
@@ -191,6 +291,12 @@ export default function CheckSettings({ imported, options, setOptions }) {
                       aria-label={"Rota group for " + p.name}
                       className="rounded border bg-background p-2"
                       value={cohort(p)}
+                      disabled={!!p.rotaCohort}
+                      title={
+                        p.rotaCohort
+                          ? "Assigned in the workbook. Correct the source sheet to change this group."
+                          : undefined
+                      }
                       onChange={(e) => setProfile(p.id, "rotaCohort", e.target.value)}
                     >
                       <option value="">Unassigned</option>

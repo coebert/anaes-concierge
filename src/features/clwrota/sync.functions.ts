@@ -52,6 +52,7 @@ import {
   type SourceLabelClient,
 } from "./source-labels";
 import { WeekStatusCollector, persistWeekStatus, type WeekStatusClient } from "./week-status";
+import { successfulAssignmentCounts } from "./sync-counts";
 import { drainPages } from "@/lib/paged-fetch-core";
 import {
   buildSyncWindowRecord,
@@ -665,7 +666,8 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
     .select("id", { count: "exact", head: true })
     .eq("source", "clwrota");
   if (preCountErr) throw new Error(preCountErr.message);
-  const preSyncCount = preCount ?? 0;
+  if (preCount === null) throw Error("Missing historical assignment count.");
+  const preSyncCount = preCount;
 
   const { data: settings, error: loadErr } = await supabaseAdmin
     .from("clwrota_sync_state")
@@ -1760,41 +1762,43 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
       .map((a) => a.clwrota_external_id),
   );
   let splitParentsRemoved = 0;
-  if (splitMeParentExtIds.size > 0) {
+  if (errors.length === 0 && splitMeParentExtIds.size > 0) {
     const parentIds = [...splitMeParentExtIds].filter(
       (id) => eligibleIds.has(id + "|am") && eligibleIds.has(id + "|pm"),
     );
     for (let i = 0; i < parentIds.length; i += SUPABASE_IN_CHUNK) {
       const ids = parentIds.slice(i, i + SUPABASE_IN_CHUNK);
-      const { error: purgeErr, count } = await supabaseAdmin
+      const { error: purgeErr, data: removed } = await supabaseAdmin
         .from("rota_assignments")
-        .delete({ count: "exact" })
+        .delete()
         .in("clwrota_external_id", ids)
         .eq("source", "clwrota")
         .gte("session_date", requested.from)
         .lte("session_date", requested.to)
         .eq("duty_type", "medical_examiner")
-        .eq("locally_modified", false);
+        .eq("locally_modified", false)
+        .select("id");
       if (purgeErr) {
         errors.push({
           label: `(medical_examiner pre-split purge chunk ${i}-${i + ids.length})`,
           error: purgeErr.message,
         });
-      } else splitParentsRemoved += count ?? 0;
+      } else splitParentsRemoved += removed?.length ?? 0;
     }
   }
 
   let staleConflictsReplaced = 0;
-  if (staleNaturalConflictIds.size > 0) {
+  if (errors.length === 0 && staleNaturalConflictIds.size > 0) {
     const ids = Array.from(staleNaturalConflictIds);
     for (let i = 0; i < ids.length; i += SUPABASE_IN_CHUNK) {
       const chunk = ids.slice(i, i + SUPABASE_IN_CHUNK);
-      const { error: deleteConflictErr, count } = await supabaseAdmin
+      const { error: deleteConflictErr, data: removed } = await supabaseAdmin
         .from("rota_assignments")
-        .delete({ count: "exact" })
+        .delete()
         .in("id", chunk)
         .eq("source", "clwrota")
-        .eq("locally_modified", false);
+        .eq("locally_modified", false)
+        .select("id");
       if (deleteConflictErr) {
         errors.push({
           label: `(stale double-booking cleanup chunk ${i}-${i + chunk.length})`,
@@ -1802,7 +1806,7 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
         });
         continue;
       }
-      staleConflictsReplaced += count ?? 0;
+      staleConflictsReplaced += removed?.length ?? 0;
     }
   }
   if (staleConflictsReplaced > 0) {
@@ -1881,11 +1885,10 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
       });
     }
   }
-  const assignmentsInserted = Array.from(upsertedExtIds).reduce(
-    (n, id) => n + (preExistingExtIds.has(id) ? 0 : 1),
-    0,
+  const { assignmentsInserted, assignmentsUpdated } = successfulAssignmentCounts(
+    upsertedExtIds,
+    preExistingExtIds,
   );
-  const assignmentsUpdated = Math.max(0, assignmentsUpserted - assignmentsInserted);
   if (lockedSkipped > 0) {
     skipped.push({
       label: `locally-modified assignments preserved`,
@@ -1914,19 +1917,20 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
       reason: `${keptForWorkingRow} working row(s) kept: the same person/date/session also has a non-working row`,
     });
   }
-  if (staleNonWorkingIds.length > 0) {
+  if (errors.length === 0 && staleNonWorkingIds.length > 0) {
     const ids = staleNonWorkingIds;
     const DELETE_CHUNK = SUPABASE_IN_CHUNK;
     for (let i = 0; i < ids.length; i += DELETE_CHUNK) {
       const chunk = ids.slice(i, i + DELETE_CHUNK);
-      const { error: delErr, count } = await supabaseAdmin
+      const { error: delErr, data: removed } = await supabaseAdmin
         .from("rota_assignments")
-        .delete({ count: "exact" })
+        .delete()
         .in("clwrota_external_id", chunk)
         .eq("source", "clwrota")
         .gte("session_date", requested.from)
         .lte("session_date", requested.to)
-        .eq("locally_modified", false);
+        .eq("locally_modified", false)
+        .select("id");
       if (delErr) {
         errors.push({
           label: `(non-working cleanup chunk ${i}-${i + chunk.length})`,
@@ -1934,7 +1938,7 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
         });
         continue;
       }
-      nonWorkingCleaned += count ?? 0;
+      nonWorkingCleaned += removed?.length ?? 0;
     }
     if (nonWorkingCleaned > 0) {
       skipped.push({
@@ -1999,12 +2003,13 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
     }
     for (let i = 0; i < plan.remove.length; i += SUPABASE_IN_CHUNK) {
       const chunk = plan.remove.slice(i, i + SUPABASE_IN_CHUNK);
-      const { error: rmErr, count } = await supabaseAdmin
+      const { error: rmErr, data: removed } = await supabaseAdmin
         .from("rota_assignments")
-        .delete({ count: "exact" })
+        .delete()
         .in("id", chunk)
         .eq("source", "clwrota")
-        .eq("locally_modified", false);
+        .eq("locally_modified", false)
+        .select("id");
       if (rmErr) {
         errors.push({
           label: `(removed-assignment cleanup chunk ${i}-${i + chunk.length})`,
@@ -2012,7 +2017,7 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
         });
         continue;
       }
-      removedFromSource += count ?? 0;
+      removedFromSource += removed?.length ?? 0;
     }
     if (removedFromSource > 0) {
       skipped.push({
@@ -2187,12 +2192,15 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
     .from("rota_assignments")
     .select("id", { count: "exact", head: true })
     .eq("source", "clwrota");
-  if (postCountErr) {
-    errors.push({ label: "(historical safeguard)", error: postCountErr.message });
+  if (postCountErr || postCount === null) {
+    errors.push({
+      label: "(historical safeguard)",
+      error: postCountErr?.message ?? "Could not verify assignment count.",
+    });
   } else {
     const verdict = evaluateHistoricalSafeguard({
       preSyncCount,
-      postSyncCount: postCount ?? 0,
+      postSyncCount: postCount,
       nonWorkingCleaned,
       removedFromSource,
     });

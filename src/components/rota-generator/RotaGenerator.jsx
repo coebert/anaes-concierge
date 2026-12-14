@@ -31,8 +31,8 @@ export default function RotaGenerator() {
     [notice, setNotice] = useState(""),
     [loading, setLoading] = useState(false),
     [retry, setRetry] = useState(null),
-    [unavailable, setUnavailable]=useState(null),
-    dateProblem=periodProblem(input.startDate,input.endDate),
+    [unavailable, setUnavailable] = useState(null),
+    dateProblem = periodProblem(input.startDate, input.endDate),
     [sourcePeriod, setSourcePeriod] = useState(null),
     feedback = useRef(null),
     report = useRef(null),
@@ -68,7 +68,13 @@ export default function RotaGenerator() {
       }
     },
     change = (next) => {
-      if(next===DEFAULTS||next.staff!==input.staff&&next.absences!==input.absences&&next.fixed!==input.fixed)setUnavailable(null);
+      if (
+        next === DEFAULTS ||
+        (next.staff !== input.staff &&
+          next.absences !== input.absences &&
+          next.fixed !== input.fixed)
+      )
+        setUnavailable(null);
       setInput(next);
       setResult(null);
       setNotice("");
@@ -102,7 +108,12 @@ export default function RotaGenerator() {
       change(r.input);
       setSourcePeriod(null);
       setNotice(
-        (r.input.missingSheets?.length?"Missing worksheets — "+r.input.missingSheets.join(", ")+". Review these inputs manually. ":"")+"Imported generator workbook. Review its current availability and confirm the planning evidence.",
+        (r.input.missingSheets?.length
+          ? "Missing worksheets — " +
+            r.input.missingSheets.join(", ") +
+            ". Review these inputs manually. "
+          : "") +
+          "Imported generator workbook. Review its current availability and confirm the planning evidence.",
       );
     });
   const loadSource = () =>
@@ -131,10 +142,13 @@ export default function RotaGenerator() {
           budgetsConfirmed: false,
           referenceConfirmed: false,
         });
-        setUnavailable(null);setSourcePeriod(period);
+        setUnavailable(null);
+        setSourcePeriod(period);
         setNotice(r.warning);
       } catch (e) {
-        setResult(null);setUnavailable("staff");setRetry("staff");
+        setResult(null);
+        setUnavailable("staff");
+        setRetry("staff");
         throw e;
       } finally {
         setLoading(false);
@@ -152,14 +166,17 @@ export default function RotaGenerator() {
       setNotice("");
       try {
         const rows = holidayRows(period, await holidays());
-        setUnavailable(null);change({ ...input, holidays: rows, holidaysConfirmed: false });
+        setUnavailable(null);
+        change({ ...input, holidays: rows, holidaysConfirmed: false });
         setNotice(
           "Loaded " +
             rows.length +
             " England/Wales bank holidays from GOV.UK. Review and confirm the dates below.",
         );
       } catch (e) {
-        setResult(null);setUnavailable("holidays");setRetry("holidays");
+        setResult(null);
+        setUnavailable("holidays");
+        setRetry("holidays");
         throw e;
       } finally {
         setLoading(false);
@@ -222,7 +239,11 @@ export default function RotaGenerator() {
           >
             Clear all
           </button>
-          {(auth.isTrainee()||canCoordinate)&&<Link className={button} to="/rota-requests">Trainee rota requests</Link>}
+          {(auth.isTrainee() || canCoordinate) && (
+            <Link className={button} to="/rota-requests">
+              Trainee rota requests
+            </Link>
+          )}
           <Link className={button} to="/rota-checker">
             Check an existing Excel rota
           </Link>
@@ -277,14 +298,56 @@ export default function RotaGenerator() {
       )}
       <fieldset disabled={disabled} className="min-w-0 w-full space-y-5 disabled:opacity-70">
         <GeneratorSettings input={input} onChange={change} />
-        {dateProblem&&<p className="text-sm font-medium" role="status">{dateProblem}</p>}
-        {unavailable&&<div className="rounded-lg border p-3 text-sm space-y-2"><p>Generation is paused because {unavailable==="staff"?"staff and requests":"bank holidays"} could not be loaded. Retry the load or explicitly review the inputs manually.</p><button type="button" className={button} onClick={()=>{setUnavailable(null);change({...input,availabilityConfirmed:false,holidaysConfirmed:false,referenceConfirmed:false,budgetsConfirmed:false,boundaryConfirmed:false});setNotice("Review the tables and confirm the planning evidence before relying on the draft.")}}>Use manual inputs and reset confirmations</button></div>}
+        {dateProblem && (
+          <p className="text-sm font-medium" role="status">
+            {dateProblem}
+          </p>
+        )}
+        {unavailable && (
+          <div className="rounded-lg border p-3 text-sm space-y-2">
+            <p>
+              Generation is paused because{" "}
+              {unavailable === "staff" ? "staff and requests" : "bank holidays"} could not be
+              loaded. Retry the load or explicitly review the inputs manually.
+            </p>
+            <button
+              type="button"
+              className={button}
+              onClick={() => {
+                setUnavailable(null);
+                change({
+                  ...input,
+                  availabilityConfirmed: false,
+                  holidaysConfirmed: false,
+                  referenceConfirmed: false,
+                  budgetsConfirmed: false,
+                  boundaryConfirmed: false,
+                });
+                setNotice(
+                  "Review the tables and confirm the planning evidence before relying on the draft.",
+                );
+              }}
+            >
+              Use manual inputs and reset confirmations
+            </button>
+          </div>
+        )}
         <div className="flex flex-wrap gap-3">
-          <button type="button" className={button} disabled={!!dateProblem||unavailable==="staff"} onClick={loadHolidays}>
+          <button
+            type="button"
+            className={button}
+            disabled={!!dateProblem || unavailable === "staff"}
+            onClick={loadHolidays}
+          >
             Load GOV.UK bank holidays
           </button>
           {canCoordinate && (
-            <button type="button" className={button} disabled={!!dateProblem||unavailable==="holidays"} onClick={loadSource}>
+            <button
+              type="button"
+              className={button}
+              disabled={!!dateProblem || unavailable === "holidays"}
+              onClick={loadSource}
+            >
               Load app staff, leave and requests
             </button>
           )}
@@ -301,7 +364,7 @@ export default function RotaGenerator() {
         <button
           type="button"
           className="rounded-lg bg-primary px-5 py-3 font-medium text-primary-foreground disabled:opacity-40"
-          disabled={!input.staff.length||!!dateProblem||!!unavailable}
+          disabled={!input.staff.length || !!dateProblem || !!unavailable}
           onClick={() =>
             perform(async () => {
               setResult(null);

@@ -1,10 +1,12 @@
 import { planningPeriod as validatePeriod } from "./planning-period.js";
-export function planningPeriod(from,to){
-try{return validatePeriod({startDate:from,endDate:to})}catch(error){
- if(error.message.includes("182"))throw Error("Choose up to 26 weeks (182 days).");
- if(error.message.includes("end date")||error.message.includes("both planning"))throw error;
- throw Error("Choose valid dates between 2000 and 2100.");
-}
+export function planningPeriod(from, to) {
+  try {
+    return validatePeriod({ startDate: from, endDate: to });
+  } catch (error) {
+    if (error.message.includes("182")) throw Error("Choose up to 26 weeks (182 days).");
+    if (error.message.includes("end date") || error.message.includes("both planning")) throw error;
+    throw Error("Choose valid dates between 2000 and 2100.");
+  }
 }
 export function periodProblem(from, to) {
   try {
