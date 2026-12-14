@@ -37,12 +37,12 @@ export function planAssignmentWrites(
     if (row.clwrota_external_id) byExternalId.set(row.clwrota_external_id, row);
     if (row.locally_modified !== false || row.source !== "clwrota" || !row.clwrota_external_id) {
       protectedSlots.add(slot);
-      if (row.clwrota_external_id) blocked.add(row.clwrota_external_id);
     }
   }
   for (const next of incoming) {
     const id = next.clwrota_external_id;
     const prior = byExternalId.get(id);
+    if (prior && protectedSlots.has(assignmentNaturalKey(prior))) blocked.add(id);
     if (!inScope(next.session_date) || (prior && !inScope(prior.session_date))) {
       outside.add(id);
       blocked.add(id);
