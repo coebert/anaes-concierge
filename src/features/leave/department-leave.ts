@@ -51,7 +51,23 @@ export function summariseDay(rows: LeaveRow[], profiles: Map<string, ProfileRow>
       compareBySurname(a.profile?.full_name, b.profile?.full_name) ||
       a.row.id.localeCompare(b.row.id),
   );
-  return { items, groups, ambiguous };
+  function gradeBreakdown(ids: Set<string>) {
+    const counts = { consultant: 0, trainee: 0, sas: 0, other: 0 };
+    for (const id of ids) {
+      const grade = profiles.get(id)?.grade;
+      counts[grade === "consultant" || grade === "trainee" || grade === "sas" ? grade : "other"]++;
+    }
+    return counts;
+  }
+  return {
+    items,
+    groups,
+    ambiguous,
+    grades: {
+      approved: gradeBreakdown(groups.approved.day),
+      pending: gradeBreakdown(groups.pending.day),
+    },
+  };
 }
 
 export function upcomingRequests(

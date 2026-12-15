@@ -122,7 +122,8 @@ it("keeps evening and night assignments separate, including SHO, ICU and obstetr
 it("scopes work to the selected clinician and attendees, reads page two and keeps recorded PA separate", async () => {
   mockDb();
   const data = await loadStaffMonth(ID, start, end);
-  expect(filters).toEqual([`staff_id.eq.${ID},attending_consultant_ids.cs.{${ID}}`]);
+  const scope = `staff_id.eq.${ID},attending_consultant_ids.cs.{${ID}}`;
+  expect(filters).toEqual([scope, scope]);
   expect(orders.slice(0, 2)).toEqual(["rota_assignments.session_date", "rota_assignments.id"]);
   expect(pages).toEqual([0, 1000]);
   const sessions = listSpecialtySessions(data.rows, data.rules).filter((r) => r.staff_id === ID);

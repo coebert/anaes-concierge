@@ -11,6 +11,7 @@ export default function DepartmentCounts({
       <div className="grid gap-2 sm:grid-cols-2">
         {(["approved", "pending"] as const).map((key) => {
           const { day, am, pm } = summary.groups[key];
+          const grade = summary.grades[key];
           return (
             <div
               key={key}
@@ -32,6 +33,10 @@ export default function DepartmentCounts({
                 <span>
                   PM <strong>{pm.size}</strong>
                 </span>
+              </div>
+              <div className="w-full text-xs text-muted-foreground">
+                Consultants {grade.consultant} · SAS {grade.sas} · Trainees {grade.trainee} · Other{" "}
+                {grade.other}
               </div>
             </div>
           );

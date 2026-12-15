@@ -41,7 +41,9 @@ const data = [
 afterEach(cleanup);
 describe("Department leave", () => {
   it("counts people once per status and half, keeping the original requests", () => {
-    const { items, groups } = summariseDay(data, profiles, today);
+    const { items, groups, grades } = summariseDay(data, profiles, today);
+    expect(grades.approved).toEqual({ consultant: 0, trainee: 1, sas: 0, other: 0 });
+    expect(grades.pending.consultant).toBe(1);
     expect(items).toHaveLength(4);
     expect(groups.approved.day.size).toBe(1);
     expect(groups.approved.am.size).toBe(1);
