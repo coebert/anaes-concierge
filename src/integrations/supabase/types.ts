@@ -2592,50 +2592,19 @@ export type Database = {
       }
       rota_group_days: {
         Row: {
+          staff_id: string
+          duty_date: string
+          duty_group: "sho_oncall" | "registrar_oncall"
           confirmed_at: string
           confirmed_by: string
-          duty_date: string
-          duty_group: string
-          staff_id: string
         }
-        ComputedFields: never
         Insert: {
-          confirmed_at?: string
-          confirmed_by?: string
-          duty_date: string
-          duty_group: string
           staff_id: string
+          duty_date: string
+          duty_group: "sho_oncall" | "registrar_oncall"
         }
-        Update: {
-          confirmed_at?: string
-          confirmed_by?: string
-          duty_date?: string
-          duty_group?: string
-          staff_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "rota_group_days_staff_id_fkey"
-            columns: ["staff_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "rota_group_days_staff_id_fkey"
-            columns: ["staff_id"]
-            isOneToOne: false
-            referencedRelation: "profiles_admin_v"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "rota_group_days_staff_id_fkey"
-            columns: ["staff_id"]
-            isOneToOne: false
-            referencedRelation: "profiles_v"
-            referencedColumns: ["id"]
-          },
-        ]
+        Update: never
+        Relationships: []
       }
       rota_planning_requests: {
         Row: {
@@ -4183,6 +4152,17 @@ export type Database = {
       }
     }
     Functions: {
+      approve_checked_leave: {
+        Args: { p_id: string; p_version: string; p_duties: Json; p_notes: string | null; p_cost: number | null }
+        Returns: {
+          id: string
+          status: Database["public"]["Enums"]["leave_status"]
+          decided_at: string | null
+          decided_by: string | null
+          decision_notes: string | null
+          reserve_listed_at: string | null
+        }[]
+      }
       _enc_key: { Args: Record<PropertyKey, never>; Returns: string }
       _hmac_key: { Args: Record<PropertyKey, never>; Returns: string }
       _is_active_member_profile: {
@@ -4216,23 +4196,6 @@ export type Database = {
       admin_decrypt_jsonb: { Args: { p_cipher: string }; Returns: Json }
       admin_decrypt_text: { Args: { p_cipher: string }; Returns: string }
       admin_run_readonly_sql: { Args: { p_query: string }; Returns: Json }
-      approve_checked_leave: {
-        Args: {
-          p_cost: number
-          p_duties: Json
-          p_id: string
-          p_notes: string
-          p_version: string
-        }
-        Returns: {
-          decided_at: string
-          decided_by: string
-          decision_notes: string
-          id: string
-          reserve_listed_at: string
-          status: Database["public"]["Enums"]["leave_status"]
-        }[]
-      }
       consume_passkey_challenge: {
         Args: { p_purpose: string; p_user_id: string }
         Returns: {
