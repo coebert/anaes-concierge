@@ -10,7 +10,13 @@ Rob selected this arrangement on 14 December 2026 so the app can be maintained i
 | Staff, leave, rota, protected fields and history | Existing Supabase database | Keep one operational database and the existing permissions, encryption, paging, leases and triggers. |
 | Sign-in, passkeys, calendar and notifications | Existing services and public origins | Preserve the current identity and public links; do not create parallel schedules or notifications. |
 | Excel checker and junior rota draft generation | Browser workers in the existing application | Input workbooks stay local. SHO/registrar groups remain explicit and separate. Drafts do not publish assignments. |
-| Native Base44 rewrite `6b1d6b73a17cdcc45ae63121` | Independent migration preview | Retain its private snapshot and prior work, with all clinical cutover flags disabled. It is not the operational database. |
+| Native Base44 rewrite `6b1d6b73a17cdcc45ae63121` | Offline recovery archive | Preserve its private snapshot and leave all cutover flags disabled. This copy has no production role. |
+
+## Single staff service from 15 December 2026
+
+Use the published app for all staff activity. Keep the Base44 editor linked to the same GitHub main branch. Once a change is merged, compare the GitHub and Lovable revisions and the active commit in the Base44 main preview. Refresh the import if needed. Publish the tested Lovable revision and check the live service. Never start a second import schedule or move staged data over live edits.
+
+Staff request access at `/signup`. Administrators review the same records at `/admin/access-requests`. Use **Check account** to distinguish a saved decision from activation. This checks the linked sign-in record without modifying it or sending email. An approved, unconfirmed invitee should use their original invitation. Keep the decision history when troubleshooting delivery.
 
 ## Scope and dependencies
 

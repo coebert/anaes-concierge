@@ -129,6 +129,9 @@ test("Excel dates, fractional times, shift flags and group labels match the cont
   assert.equal(input.startDate, "2026-12-14");
   assert.equal(input.dayStart, "08:00");
   assert.equal(input.nightEnd, "08:30");
+  assert.deepEqual([...input.missingSheets].sort(), ["Bank holidays", "Requests"]);
+  assert.equal(input.availabilityConfirmed, false);
+  assert.equal(input.holidaysConfirmed, false);
   assert.equal(input.staff[0].from, input.startDate);
   assert.equal(input.staff[0].cohort, "registrar");
   assert.equal(input.staff[0].id, "42");
