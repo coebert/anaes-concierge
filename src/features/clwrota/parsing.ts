@@ -732,6 +732,7 @@ export type ResolvedDutyType =
   | "general_consultant_oncall"
   | "registrar_oncall"
   | "sho_oncall"
+  | "nhh_oncall"
   | "spa"
   | "admin"
   | "teaching"

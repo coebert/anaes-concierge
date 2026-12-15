@@ -60,7 +60,7 @@ function relativeFrom(iso: string | null | undefined): string {
 
 function statusBadge(status: string | null | undefined) {
   const s = (status ?? "").toLowerCase();
-  if (s === "succeeded" || s === "success" || s.includes("rota_success") || s === "ok") {
+  if (s === "succeeded" || s === "success" || s === "rota_success" || s === "ok") {
     return (
       <Badge variant="secondary" className="gap-1">
         <CheckCircle2 className="h-3 w-3" /> {status ?? "ok"}
@@ -77,7 +77,8 @@ function statusBadge(status: string | null | undefined) {
   if (s.includes("warning") || s === "partial" || s.includes("partial")) {
     return (
       <Badge variant="outline" className="gap-1">
-        <AlertTriangle className="h-3 w-3" /> {status ?? "warning"}
+        <AlertTriangle className="h-3 w-3" />{" "}
+        {s === "rota_success_with_warnings" ? "Completed with warnings" : (status ?? "warning")}
       </Badge>
     );
   }
@@ -210,18 +211,26 @@ export function ClwRotaStatusPage() {
             </div>
           </dl>
           {state?.last_error ? (
-            <div className="mt-4 rounded border border-destructive/40 bg-destructive/5 p-3 text-sm">
-              <div className="font-medium text-destructive">Last error / warning</div>
-              <pre className="mt-1 whitespace-pre-wrap break-words text-xs text-destructive/90">
-                {state.last_error}
-              </pre>
+            <div
+              className={
+                state.last_status?.includes("warning")
+                  ? "mt-4 rounded border border-amber-500/60 bg-amber-500/10 p-3 text-sm"
+                  : "mt-4 rounded border border-destructive/40 bg-destructive/5 p-3 text-sm"
+              }
+            >
+              <div className="font-medium">
+                {state.last_status?.includes("warning")
+                  ? "Review the latest import"
+                  : "Last import problem"}
+              </div>
+              <pre className="mt-1 whitespace-pre-wrap break-words text-xs">{state.last_error}</pre>
             </div>
           ) : null}
         </CardContent>
       </Card>
 
       {/* Recent metrics, per step -------------------------------------- */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 gap-4">
         {(["staff", "rota", "leave"] as const).map((kind) => {
           const rows = (metricsByKind.get(kind) ?? []).slice(0, 10);
           return (
@@ -229,7 +238,8 @@ export function ClwRotaStatusPage() {
               <CardHeader className="pb-3">
                 <CardTitle className="capitalize text-base">{kind} sync — recent runs</CardTitle>
                 <CardDescription>
-                  Latest entries from <code className="text-xs">clwrota_sync_metrics</code>.
+                  Skipped entries can include days off, duplicate duties or records that need
+                  matching. A warning means the import completed with something to review.
                 </CardDescription>
               </CardHeader>
               <CardContent className="p-0">
@@ -240,33 +250,43 @@ export function ClwRotaStatusPage() {
                     <TableHeader>
                       <TableRow>
                         <TableHead>When</TableHead>
-                        <TableHead>OK</TableHead>
+                        <TableHead>Result</TableHead>
                         <TableHead className="text-right">Pulled</TableHead>
-                        <TableHead className="text-right">Upserted</TableHead>
-                        <TableHead className="text-right">Failed</TableHead>
+                        <TableHead className="text-right">Written</TableHead>
+                        <TableHead className="text-right">Skipped</TableHead>
+                        <TableHead className="text-right">Errors</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {rows.map((r) => (
                         <TableRow key={r.id}>
-                          <TableCell className="whitespace-nowrap text-xs">
-                            <div>{fmtDate(r.run_at)}</div>
+                          <TableCell className="text-xs">
+                            <div className="whitespace-nowrap">{fmtDate(r.run_at)}</div>
                             <div className="text-muted-foreground">{relativeFrom(r.run_at)}</div>
+                            {r.notes?.trim() && (
+                              <details className="mt-1 max-w-sm whitespace-normal">
+                                <summary className="cursor-pointer font-medium">
+                                  Import details
+                                </summary>
+                                <p className="mt-1 break-words">{r.notes}</p>
+                              </details>
+                            )}
                           </TableCell>
                           <TableCell>
-                            {r.ok ? (
-                              <CheckCircle2 className="h-4 w-4 text-success" aria-label="ok" />
-                            ) : (
-                              <XCircle className="h-4 w-4 text-destructive" aria-label="failed" />
-                            )}
+                            {!r.ok
+                              ? statusBadge("Failed checks")
+                              : r.sync_kind === "rota" && r.notes?.trim()
+                                ? statusBadge("Warning")
+                                : statusBadge("OK")}
                           </TableCell>
                           <TableCell className="text-right tabular-nums">{r.rows_pulled}</TableCell>
                           <TableCell className="text-right tabular-nums">
                             {r.rows_upserted}
                           </TableCell>
                           <TableCell className="text-right tabular-nums">
-                            {r.rows_failed + r.rows_skipped_validation}
+                            {r.rows_skipped_validation}
                           </TableCell>
+                          <TableCell className="text-right tabular-nums">{r.rows_failed}</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>

@@ -16,6 +16,7 @@ import {
   type AssignmentSourceDetails,
   type SourceDetailsClient,
 } from "./source-details";
+import { countPlacementErrors, placedOnCallDuty, resolveImportedDuty } from "./source-duty";
 import { evaluateHistoricalSafeguard } from "@/lib/clwrota-historical-safeguard";
 import {
   fetchReportRaw,
@@ -1333,8 +1334,12 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
     // priority for normal job-plan work, but for tutorial labels we need to
     // promote the row into teaching before SPA/admin can win, otherwise the
     // audit and global-calendar Tutorials row never see it.
-    const isTutorial = looksLikeTutorialLabel(tutorialLabels);
-    const dutyType: ResolvedDutyType = isTutorial ? "teaching" : classifiedDutyType;
+    const tutorialDetected = looksLikeTutorialLabel(tutorialLabels);
+    const sourceDetails = extractAssignmentSourceDetails(row);
+    // Named CLWRota positions take priority over a generic grade match or
+    // incidental mentions of other work in the list notes.
+    const dutyType = resolveImportedDuty(sourceDetails, classifiedDutyType, tutorialDetected);
+    const isTutorial = tutorialDetected && dutyType === "teaching";
 
     // PA value recorded by CLWRota for this row (null → the ICU audit
     // falls back to deriving PAs from the department rota rules), plus
@@ -1468,7 +1473,6 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
             : effectiveConsultantName
               ? `Surgeon: ${effectiveConsultantName}`
               : null;
-    const sourceDetails = extractAssignmentSourceDetails(row);
 
     for (const half of coveredHalves) {
       // When we synthesise a second half from an all-day ME row the
@@ -1701,6 +1705,20 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
     });
   }
   const dedupedDrafts = dedupedAssignments.assignments;
+  const displacedOnCall = dedupedAssignments.dropped.filter(
+    ({ dropped, kept, kind, reason }) =>
+      kind === "separate_duty" &&
+      (reason === "duplicate_staff_session" ||
+        (dropped.external_id_is_fallback && kept.external_id_is_fallback)) &&
+      placedOnCallDuty(dropped.source_details) &&
+      dropped.duty_type !== kept.duty_type,
+  ).length;
+  if (displacedOnCall) {
+    warnings.push({
+      label: "Overlapping CLWRota positions",
+      reason: `${displacedOnCall} on-call position(s) share a staff slot with another duty. Reconcile against the source before relying on cover.`,
+    });
+  }
 
   // Read both unique keys before doing any assignment cleanup. A date-only
   // lookup cannot see an external ID reused from a different import window.
@@ -2039,6 +2057,62 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
     }
   }
 
+  // Verify the stored on-call positions after all writes and cleanup. A
+  // successful upsert alone cannot detect a valid but incorrect duty code.
+  // Respect local edits and check only the records that this import wrote.
+  const toVerify = dedupedDrafts.filter(
+    (a) => upsertedExtIds.has(a.clwrota_external_id) && placedOnCallDuty(a.source_details),
+  );
+  const protectedOnCall = dedupedDrafts.filter(
+    (a) => blocked.has(a.clwrota_external_id) && placedOnCallDuty(a.source_details),
+  ).length;
+  if (protectedOnCall)
+    warnings.push({
+      label: "On-call positions left unchanged",
+      reason: `${protectedOnCall} protected or out-of-window assignment(s) need comparison with CLWRota.`,
+    });
+  if (toVerify.length) {
+    try {
+      const saved = await drainPages<{
+        clwrota_external_id: string | null;
+        staff_id: string;
+        session_date: string;
+        session: string;
+        duty_type: string;
+      }>(
+        (from, to) =>
+          supabaseAdmin
+            .from("rota_assignments")
+            .select("clwrota_external_id,staff_id,session_date,session,duty_type")
+            .eq("source", "clwrota")
+            .gte("session_date", requested.from)
+            .lte("session_date", requested.to)
+            .in("duty_type", [
+              "sho_oncall",
+              "registrar_oncall",
+              "general_consultant_oncall",
+              "icu_consultant_oncall",
+              "nhh_oncall",
+            ])
+            .order("session_date")
+            .order("id")
+            .range(from, to),
+        { label: "CLWRota on-call verification" },
+      );
+      const mismatches = countPlacementErrors(toVerify, saved);
+      if (mismatches)
+        errors.push({
+          label: "On-call verification",
+          error: `${mismatches} of ${toVerify.length} named positions did not match the saved rota. Check the affected window against CLWRota.`,
+        });
+    } catch {
+      errors.push({
+        label: "On-call verification",
+        error: "Could not verify saved positions. Retry this date window.",
+      });
+    }
+  }
+
   // --- Suspicious solo-rate validation ---------------------------------
   // A trainee marked "solo" on a theatre session that also has a consultant
   // assigned is almost certainly not actually solo — the clwrota feed
@@ -2052,22 +2126,12 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
       ),
     );
     const SUSPECT_CHUNK = 200;
-    const suspectByStaff = new Map<string, { name: string; sessions: Set<string> }>();
+    const suspectByStaff = new Map<string, Set<string>>();
     const suspectIds: string[] = [];
     const suspectSupervisorByAssignment = new Map<string, string | null>();
 
     for (let i = 0; i < upsertedSessionIds.length; i += SUSPECT_CHUNK) {
       const chunk = upsertedSessionIds.slice(i, i + SUSPECT_CHUNK);
-      const { data: rowsForCheck, error: checkErr } = await supabaseAdmin
-        .from("rota_assignments")
-        .select(
-          "id,staff_id,role_on_list,theatre_session_id,session_date,locally_modified,profiles!rota_assignments_staff_id_fkey(grade,full_name,email)",
-        )
-        .in("theatre_session_id", chunk);
-      if (checkErr) {
-        errors.push({ label: "(solo-rate validation)", error: checkErr.message });
-        break;
-      }
       type Row = {
         id: string;
         staff_id: string;
@@ -2075,10 +2139,22 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
         theatre_session_id: string | null;
         session_date: string | null;
         locally_modified: boolean | null;
-        profiles: { grade: string | null; full_name: string | null; email: string | null };
+        profiles: { grade: string | null } | null;
       };
+      const rowsForCheck = await drainPages<Row>(
+        (from, to) =>
+          supabaseAdmin
+            .from("rota_assignments")
+            .select(
+              "id,staff_id,role_on_list,theatre_session_id,session_date,locally_modified,profiles!rota_assignments_staff_id_fkey(grade)",
+            )
+            .in("theatre_session_id", chunk)
+            .order("id")
+            .range(from, to),
+        { label: "Shared theatre list validation" },
+      );
       const bySession = new Map<string, Row[]>();
-      for (const r of (rowsForCheck ?? []) as unknown as Row[]) {
+      for (const r of rowsForCheck) {
         if (!r.theatre_session_id) continue;
         (
           bySession.get(r.theatre_session_id) ??
@@ -2094,11 +2170,8 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
         for (const r of sessionRows) {
           if (r.profiles?.grade === "trainee" && r.role_on_list === "solo") {
             const key = r.staff_id;
-            const entry = suspectByStaff.get(key) ?? {
-              name: r.profiles.full_name || r.profiles.email || r.staff_id,
-              sessions: new Set<string>(),
-            };
-            entry.sessions.add(r.theatre_session_id!);
+            const entry = suspectByStaff.get(key) ?? new Set<string>();
+            entry.add(r.theatre_session_id!);
             suspectByStaff.set(key, entry);
             // Only auto-reclassify rows that haven't been manually overridden.
             if (!r.locally_modified) {
@@ -2110,14 +2183,7 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
       }
     }
     if (suspectByStaff.size > 0) {
-      const totalSuspect = Array.from(suspectByStaff.values()).reduce(
-        (n, e) => n + e.sessions.size,
-        0,
-      );
-      const summaryList = `${Array.from(suspectByStaff.values())
-        .slice(0, 8)
-        .map((e) => `${e.name} (${e.sessions.size})`)
-        .join(", ")}${suspectByStaff.size > 8 ? ", …" : ""}`;
+      const totalSuspect = Array.from(suspectByStaff.values()).reduce((n, e) => n + e.size, 0);
 
       if (autoReclassify && suspectIds.length > 0) {
         const syncRunId = crypto.randomUUID();
@@ -2168,12 +2234,12 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
         }
         warnings.push({
           label: "Auto-reclassified trainee solo lists (consultant/SAS also on session)",
-          reason: `${reclassified} of ${totalSuspect} list(s) across ${suspectByStaff.size} trainee(s) set to supervised (sync run ${syncRunId}): ${summaryList}`,
+          reason: `${reclassified} of ${totalSuspect} list(s) across ${suspectByStaff.size} trainee(s) set to supervised (sync run ${syncRunId}).`,
         });
       } else {
         warnings.push({
-          label: "Suspicious solo lists (consultant/SAS also on session)",
-          reason: `${totalSuspect} list(s) across ${suspectByStaff.size} trainee(s): ${summaryList}`,
+          label: "Review trainee supervision on shared lists",
+          reason: `${totalSuspect} trainee assignment(s) marked solo share a list with a consultant or SAS doctor (${requested.from} to ${requested.to}). Grade-only records can default to solo. Check supervision in Admin settings before reclassifying. No roles changed by this check.`,
         });
       }
     }

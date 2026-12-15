@@ -42,6 +42,8 @@ type DutyType =
   | "general_consultant_oncall"
   | "registrar_oncall"
   | "sho_oncall"
+  | "nhh_oncall"
+  | "medical_examiner"
   | "spa"
   | "admin"
   | "teaching"
@@ -52,6 +54,7 @@ interface DutyConfig {
   label: string;
   slots: Slot[];
   description?: string;
+  readOnly?: boolean;
 }
 
 const ALL_SLOTS: Slot[] = ["am", "pm", "eve", "night"];
@@ -65,6 +68,8 @@ const DUTY_CONFIG: DutyConfig[] = [
   { type: "general_consultant_oncall", label: "General consultant on-call", slots: ALL_SLOTS },
   { type: "registrar_oncall", label: "Registrar on-call", slots: ALL_SLOTS },
   { type: "sho_oncall", label: "SHO on-call", slots: ALL_SLOTS },
+  { type: "nhh_oncall", label: "New Hall on-call", slots: ALL_SLOTS, readOnly: true },
+  { type: "medical_examiner", label: "Medical examiner", slots: ALL_SLOTS, readOnly: true },
   {
     type: "spa",
     label: "SPA (Supporting Professional Activities)",
@@ -339,6 +344,7 @@ function DutyEditor() {
     }) => {
       const date = args.session_date;
       const config = DUTY_CONFIG.find((d) => d.type === args.duty_type);
+      if (config?.readOnly) throw Error("This duty is read only.");
       if (!config || !eligibleStaff(config, date).some((p) => p.id === args.staff_id))
         throw Error("Recheck the rota group and eligibility for this doctor.");
       const leaveOverlap = isOnLeave(args.staff_id, date, args.session);
@@ -548,6 +554,15 @@ function DutyEditor() {
                 duty.label
               )}
             </CardTitle>
+            {duty.readOnly && (
+              <CardDescription>Read only. Check changes against CLWRota.</CardDescription>
+            )}
+            {onCallGroup(duty.type) && (
+              <CardDescription>
+                Imported positions follow CLWRota. “Check group” means the local editing group is
+                unconfirmed or differs from the position.
+              </CardDescription>
+            )}
           </CardHeader>
           <CardContent
             className="overflow-x-auto px-3"
@@ -607,61 +622,65 @@ function DutyEditor() {
                                     </Badge>
                                   )}
                                 </span>
-                                <button
-                                  className="flex size-11 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-destructive"
-                                  disabled={editingBlocked}
-                                  onClick={() => {
-                                    if (
-                                      window.confirm(
-                                        "Remove this " +
-                                          duty.label +
-                                          " duty for " +
-                                          staffName(r.staff_id) +
-                                          " on " +
-                                          formatDateGB(dateIso) +
-                                          " (" +
-                                          SLOT_LABEL[slot] +
-                                          ")?",
+                                {!duty.readOnly && (
+                                  <button
+                                    className="flex size-11 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-destructive"
+                                    disabled={editingBlocked}
+                                    onClick={() => {
+                                      if (
+                                        window.confirm(
+                                          "Remove this " +
+                                            duty.label +
+                                            " duty for " +
+                                            staffName(r.staff_id) +
+                                            " on " +
+                                            formatDateGB(dateIso) +
+                                            " (" +
+                                            SLOT_LABEL[slot] +
+                                            ")?",
+                                        )
                                       )
-                                    )
-                                      removeMut.mutate(r);
-                                  }}
-                                  aria-label={
-                                    "Remove " +
-                                    duty.label +
-                                    " for " +
-                                    staffName(r.staff_id) +
-                                    " on " +
-                                    formatDateGB(dateIso) +
-                                    " " +
-                                    SLOT_LABEL[slot]
-                                  }
-                                >
-                                  <Trash2 className="h-3 w-3" />
-                                </button>
+                                        removeMut.mutate(r);
+                                    }}
+                                    aria-label={
+                                      "Remove " +
+                                      duty.label +
+                                      " for " +
+                                      staffName(r.staff_id) +
+                                      " on " +
+                                      formatDateGB(dateIso) +
+                                      " " +
+                                      SLOT_LABEL[slot]
+                                    }
+                                  >
+                                    <Trash2 className="h-3 w-3" />
+                                  </button>
+                                )}
                               </div>
                             ))}
-                            <AssignDoctor
-                              key={dateIso}
-                              label={`Assign ${duty.label} on ${formatDateGB(dateIso)} ${SLOT_LABEL[slot]}`}
-                              blocked={
-                                editingBlocked || (onCallGroup(duty.type) && groupUnavailable)
-                              }
-                              junior={onCallGroup(duty.type)}
-                              candidates={() =>
-                                eligibleStaff(duty, dateIso)
-                                  .filter((s) => !items.some((it) => it.staff_id === s.id))
-                                  .map((s) => ({ ...s, onLeave: isOnLeave(s.id, dateIso, slot) }))
-                              }
-                              onChoose={(staff_id) =>
-                                addMut.mutate({
-                                  staff_id,
-                                  session_date: dateIso,
-                                  session: slot,
-                                  duty_type: duty.type,
-                                })
-                              }
-                            />
+                            {!duty.readOnly && (
+                              <AssignDoctor
+                                key={dateIso}
+                                label={`Assign ${duty.label} on ${formatDateGB(dateIso)} ${SLOT_LABEL[slot]}`}
+                                blocked={
+                                  editingBlocked || (onCallGroup(duty.type) && groupUnavailable)
+                                }
+                                junior={onCallGroup(duty.type)}
+                                candidates={() =>
+                                  eligibleStaff(duty, dateIso)
+                                    .filter((s) => !items.some((it) => it.staff_id === s.id))
+                                    .map((s) => ({ ...s, onLeave: isOnLeave(s.id, dateIso, slot) }))
+                                }
+                                onChoose={(staff_id) =>
+                                  addMut.mutate({
+                                    staff_id,
+                                    session_date: dateIso,
+                                    session: slot,
+                                    duty_type: duty.type,
+                                  })
+                                }
+                              />
+                            )}
                           </div>
                         </td>
                       );
