@@ -187,7 +187,7 @@ export function RotaWeekGrid({
                               })()}
                             </div>
                           ) : (
-                            <div className="text-muted-foreground/60 text-[10px]" aria-hidden>
+                            <div className="text-muted-foreground text-xs font-medium" aria-hidden>
                               + add
                             </div>
                           )}

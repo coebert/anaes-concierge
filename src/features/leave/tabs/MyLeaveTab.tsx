@@ -1,3 +1,4 @@
+import { leaveDates } from "@/features/leave/leave-dates";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -10,7 +11,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Trash2 } from "lucide-react";
-import { formatDateGB } from "@/lib/utils";
 import { statusVariant, type LeaveRow } from "./shared";
 import { PageLoading } from "@/components/loading";
 
@@ -73,7 +73,7 @@ export function MyLeaveTab({
         ) : myRows.length === 0 ? (
           <p className="text-sm text-muted-foreground">No requests yet.</p>
         ) : (
-          <Table>
+          <Table className="max-md:block max-md:[&_tbody]:block max-md:[&_thead]:sr-only max-md:[&_td]:min-w-0 max-md:[&_td]:whitespace-normal">
             <TableHeader>
               <TableRow>
                 <TableHead>Dates</TableHead>
@@ -85,15 +85,12 @@ export function MyLeaveTab({
             </TableHeader>
             <TableBody>
               {myRows.map((r) => (
-                <TableRow key={r.id}>
-                  <TableCell className="font-mono text-xs">
-                    {formatDateGB(r.start_date)}
-                    {r.half_day_start
-                      ? ` (${r.half_day_start === "am" ? "PM only" : "AM only"})`
-                      : ""}
-                    {" → "}
-                    {formatDateGB(r.end_date)}
-                    {r.half_day_end ? ` (${r.half_day_end} only)` : ""}
+                <TableRow
+                  key={r.id}
+                  className="max-md:grid max-md:grid-cols-[1fr_auto] max-md:items-center max-md:py-2"
+                >
+                  <TableCell className="text-sm font-medium tabular-nums max-md:col-span-2">
+                    {leaveDates(r)}
                   </TableCell>
                   <TableCell className="capitalize">{r.type}</TableCell>
                   <TableCell>
@@ -101,20 +98,27 @@ export function MyLeaveTab({
                       {r.status}
                     </Badge>
                   </TableCell>
-                  <TableCell className="text-xs text-muted-foreground max-w-sm">
+                  <TableCell className="text-xs text-muted-foreground max-w-sm whitespace-normal [overflow-wrap:anywhere] max-md:col-span-2 max-md:empty:hidden">
                     {r.conflict_notes && <div className="text-warning">⚠ {r.conflict_notes}</div>}
                     {r.decision_notes && <div>{r.decision_notes}</div>}
                     {r.reason && <div className="italic">{r.reason}</div>}
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="max-md:col-span-2 max-md:empty:hidden">
                     {r.status === "pending" && (
                       <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => onCancel(r.id)}
-                        title="Cancel"
+                        variant="outline"
+                        className="min-h-11"
+                        onClick={() => {
+                          if (
+                            window.confirm(
+                              `Cancel your ${r.type} leave request for ${leaveDates(r)}?`,
+                            )
+                          )
+                            onCancel(r.id);
+                        }}
+                        aria-label={`Cancel ${r.type} leave request for ${leaveDates(r)}`}
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <Trash2 className="h-4 w-4" /> Cancel request
                       </Button>
                     )}
                   </TableCell>

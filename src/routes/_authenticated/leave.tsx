@@ -1,19 +1,20 @@
+import { refreshLeaveViews } from "@/features/leave/refresh-views";
 import { PageHeader } from "@/components/page-header";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Plus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
-import { useQueryClient } from "@tanstack/react-query";
-import { invalidateWellbeing } from "@/features/wellbeing/invalidate";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { QueryErrorNotice } from "@/components/query-state-notice";
 import { optimisticCancelLeave } from "@/features/leave/optimistic-cancel-leave";
 import { LeaveRequestDialog } from "@/components/leave-request-dialog";
 import { toast } from "sonner";
-import { fetchAllRowsPaged, idKey } from "@/features/audit/paginate";
-import { leaveYearWindow } from "@/features/leave/leave-count";
+import { pagedSelect } from "@/lib/paged-select";
+import { leaveYearStartFor, leaveYearWindow } from "@/features/leave/leave-count";
 
 import { type AllowanceLike as AllowanceRow } from "@/features/leave/leave-allowances";
 import { ACTIVE_STATUSES, type LeaveRow, type ProfileRow } from "@/features/leave/tabs/shared";
@@ -31,156 +32,131 @@ export const Route = createFileRoute("/_authenticated/leave")({
   component: LeavePage,
 });
 
+const EMPTY_ROWS: LeaveRow[] = [];
+const EMPTY_PROFILES: ProfileRow[] = [];
 function LeavePage() {
   const { user, isCoordinatorOrAdmin, isTrainee } = useAuth();
   const qc = useQueryClient();
-  const [rows, setRows] = useState<LeaveRow[]>([]);
-  const [profiles, setProfiles] = useState<ProfileRow[]>([]);
-  const [allowances, setAllowances] = useState<AllowanceRow[]>([]);
-  const [yearLeave, setYearLeave] = useState<LeaveRow[]>([]);
-  const [myLeave, setMyLeave] = useState<LeaveRow[]>([]);
-  const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState("mine");
+  const defaultYearStartISO = leaveYearStartFor(format(new Date(), "yyyy-MM-dd"), "2026-04-01");
+  const [selectedYearStartISO, setSelectedYearStartISO] = useState(defaultYearStartISO);
+  const uid = user?.id;
+  const scope = ["leave-page", uid] as const;
+  const personalKey = [...scope, "mine"];
+  const teamKey = [...scope, "department"];
+  const team = ["calendar", "upcoming", "sick"].includes(tab);
+  const opts = { retry: false, gcTime: 0, staleTime: 0 } as const;
 
-  const defaultYearStartISO = useMemo(() => {
-    const t = new Date();
-    const year = t.getUTCMonth() >= 3 ? t.getUTCFullYear() : t.getUTCFullYear() - 1;
-    return `${year}-04-01`;
-  }, []);
-
-  const [selectedYearStartISO, setSelectedYearStartISO] = useState<string>(defaultYearStartISO);
-
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [yearError, setYearError] = useState<string | null>(null);
-  const [yearLoading, setYearLoading] = useState(false);
-  const yearReq = useRef(0);
-
-  const fmtIso = (d: Date) => format(d, "yyyy-MM-dd");
-
-  // Page with a stable (start_date, id) order — the API caps each response
-  // at 1000 rows, so a single wide .range() silently truncated totals.
-  const load = async () => {
-    if (!user) return;
-    setLoading(true);
-    setLoadError(null);
-    const today = new Date();
-    const windowStart = new Date(today);
-    windowStart.setDate(windowStart.getDate() - 400);
-    const windowEnd = new Date(today);
-    windowEnd.setFullYear(windowEnd.getFullYear() + 2);
-    try {
-      const [leave, profRes, allowances, mine] = await Promise.all([
-        fetchAllRowsPaged<LeaveRow>(
-          (from, to) =>
-            supabase
-              .from("leave_requests")
-              .select("*")
-              .gte("end_date", fmtIso(windowStart))
-              .lte("start_date", fmtIso(windowEnd))
-              .order("start_date", { ascending: true })
-              .order("id", { ascending: true })
-              .range(from, to) as never,
-          { label: "Department leave", rowKey: idKey as never },
+  // Keep private notes out of shared views and scope every cache to the viewer.
+  // Opening My leave needs a single paged request, independent of the staff list.
+  const personal = useQuery({
+    ...opts,
+    queryKey: personalKey,
+    enabled: !!uid && tab === "mine",
+    queryFn: () =>
+      pagedSelect<LeaveRow & { updated_at: string }>(
+        "leave_requests",
+        "id,staff_id,type,status,start_date,end_date,half_day_start,half_day_end,reason,conflict_notes,decision_notes,decided_at,created_at,updated_at",
+        { filter: (q) => q.eq("staff_id", uid), order: ["-start_date", "id"] },
+      ),
+  });
+  const department = useQuery({
+    ...opts,
+    queryKey: teamKey,
+    enabled: !!uid && team,
+    queryFn: async () => {
+      // Calendar navigation is unrestricted, so an arbitrary cutoff can show a
+      // false empty day. Only active requests are used in the department tabs.
+      const data = await pagedSelect<
+        Omit<LeaveRow, "reason" | "decision_notes" | "conflict_notes">
+      >(
+        "leave_requests",
+        "id,staff_id,type,status,start_date,end_date,half_day_start,half_day_end,created_at,decided_at",
+        { filter: (q) => q.in("status", ["approved", "pending"]), order: ["start_date", "id"] },
+      );
+      return data.map((row) => ({
+        ...row,
+        reason: null,
+        decision_notes: null,
+        conflict_notes: null,
+      }));
+    },
+  });
+  const staff = useQuery({
+    ...opts,
+    queryKey: [...scope, "profiles"],
+    enabled: !!uid && tab !== "mine",
+    queryFn: () =>
+      pagedSelect<ProfileRow>("profiles", "id,full_name,grade", {
+        filter: (q) => q.eq("active", true),
+        order: ["id"],
+      }),
+  });
+  const year = useQuery({
+    ...opts,
+    queryKey: [...scope, "year", selectedYearStartISO],
+    enabled: !!uid && tab === "allowances",
+    queryFn: async () => {
+      const w = leaveYearWindow(selectedYearStartISO);
+      const [allowances, yearLeave] = await Promise.all([
+        pagedSelect<AllowanceRow>(
+          "leave_allowances",
+          "id,staff_id,leave_year_start,annual_days,study_days,professional_days",
+          {
+            filter: (q) => q.eq("leave_year_start", selectedYearStartISO),
+            order: ["staff_id", "id"],
+          },
         ),
-        supabase.from("profiles").select("id, full_name, grade").eq("active", true),
-        fetchAllRowsPaged<AllowanceRow>(
-          (from, to) =>
-            supabase
-              .from("leave_allowances")
-              .select("id, staff_id, leave_year_start, annual_days, study_days, professional_days")
-              .order("staff_id")
-              .order("leave_year_start")
-              .order("id")
-              .range(from, to) as never,
-          { label: "Leave allowances" },
-        ),
-        fetchAllRowsPaged<LeaveRow>(
-          (from, to) =>
-            supabase
-              .from("leave_requests")
-              .select("*")
-              .eq("staff_id", user.id)
-              .order("start_date", { ascending: false })
-              .order("id", { ascending: true })
-              .range(from, to) as never,
-          { label: "My leave", rowKey: idKey as never },
+        pagedSelect<LeaveRow>(
+          "leave_requests",
+          "id,staff_id,type,status,start_date,end_date,half_day_start,half_day_end",
+          {
+            filter: (q) =>
+              q
+                .in("status", ["approved", "pending"])
+                .lt("start_date", w.endExclusive)
+                .gte("end_date", w.start),
+            order: ["start_date", "id"],
+          },
         ),
       ]);
-      if (profRes.error) throw new Error(profRes.error.message);
-      setRows(leave);
-      setProfiles((profRes.data ?? []) as ProfileRow[]);
-      setAllowances(allowances);
-      setMyLeave(mine);
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : "Could not load leave.";
-      setLoadError(msg);
-      toast.error(msg);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const loadYear = async (yearStartISO: string) => {
-    if (!user) return;
-    const req = ++yearReq.current;
-    // Clear the previous year's totals so they are never shown under the new year label.
-    setYearLeave([]);
-    setYearError(null);
-    setYearLoading(true);
-    const w = leaveYearWindow(yearStartISO);
-    try {
-      const data = await fetchAllRowsPaged<LeaveRow>(
-        (from, to) =>
-          supabase
-            .from("leave_requests")
-            .select(
-              "id, staff_id, type, status, start_date, end_date, half_day_start, half_day_end",
-            )
-            .in("status", ["approved", "pending"])
-            .lt("start_date", w.endExclusive)
-            .gte("end_date", w.start)
-            .order("start_date", { ascending: true })
-            .order("id", { ascending: true })
-            .range(from, to) as never,
-        { label: "Leave year totals", rowKey: idKey as never },
-      );
-      if (req !== yearReq.current) return; // stale response for a previous year
-      setYearLeave(data);
-    } catch (e) {
-      if (req !== yearReq.current) return;
-      const msg = e instanceof Error ? e.message : "Could not load leave totals.";
-      setYearError(msg);
-      toast.error(msg);
-    } finally {
-      if (req === yearReq.current) setYearLoading(false);
-    }
-  };
-
+      return { allowances, yearLeave };
+    },
+  });
+  const current = tab === "mine" ? [personal] : team ? [department, staff] : [year, staff];
+  const unavailable = current.some((q) => q.isError);
+  const loading = current.some((q) => q.isPending);
+  const rows: LeaveRow[] = department.data ?? EMPTY_ROWS;
+  const profiles = staff.data ?? EMPTY_PROFILES;
+  const myLeave = personal.data ?? EMPTY_ROWS;
   const reloadAll = () => {
-    void load();
-    void loadYear(selectedYearStartISO);
+    refreshLeaveViews(qc);
   };
-
-  useEffect(() => {
-    void load();
-  }, [user?.id]);
-
-  useEffect(() => {
-    void loadYear(selectedYearStartISO);
-  }, [user?.id, selectedYearStartISO]);
+  const patch = (key: (string | undefined)[], update: (rows: LeaveRow[]) => LeaveRow[]) =>
+    qc.setQueryData<LeaveRow[]>(key, (old) => old && update(old));
 
   const cancel = async (id: string) => {
+    const row = personal.data?.find((r) => r.id === id);
+    if (!row?.updated_at || row.status !== "pending") {
+      toast.error("This request has changed. Review it before cancelling.");
+      reloadAll();
+      return;
+    }
+    await qc.cancelQueries({ queryKey: personalKey });
     const result = await optimisticCancelLeave({
       id,
+      updatedAt: row.updated_at,
       // Supabase's generated typings are deeply generic; the helper only
       // needs the minimal `.from().update().eq()` surface it declares.
       supabase: supabase as unknown as Parameters<typeof optimisticCancelLeave>[0]["supabase"],
       qc,
-      patchRows: (u) => setRows((prev) => u(prev)),
-      patchMyLeave: (u) => setMyLeave((prev) => u(prev)),
+      patchRows: (u) => patch(teamKey, u),
+      patchMyLeave: (u) => patch(personalKey, u),
     });
     if (!result.ok) {
       toast.error(result.error.message);
+      reloadAll();
       return;
     }
     toast.success("Request cancelled");
@@ -231,99 +207,97 @@ function LeavePage() {
     <div className="space-y-6">
       <PageHeader
         title="Leave"
-        description="Department-wide leave calendar. Search any date to see who is off and the grade breakdown."
+        description="Review your requests or check leave across the department."
         actions={
           <div className="flex flex-wrap gap-2">
             {(isTrainee() || isCoordinatorOrAdmin()) && (
-              <Button asChild variant="outline">
+              <Button asChild variant="outline" className="min-h-11">
                 <Link to="/rota-requests">Trainee rota requests</Link>
               </Button>
             )}
-            <Button onClick={() => setOpen(true)}>
+            <Button className="min-h-11" onClick={() => setOpen(true)}>
               <Plus className="mr-2 h-4 w-4" /> New leave request
             </Button>
           </div>
         }
       />
 
-      {loadError && (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
-        >
-          <span>
-            Leave could not be fully loaded, so totals below may be incomplete: {loadError}
-          </span>
-          <Button size="sm" variant="outline" onClick={reloadAll}>
-            Retry
-          </Button>
-        </div>
-      )}
-      <Tabs defaultValue="calendar" className="space-y-4">
-        <TabsList>
+      <Tabs
+        value={tab}
+        onValueChange={setTab}
+        className="min-w-0 space-y-4 max-sm:[&_[data-state=active].rounded-xl]:px-0 max-sm:[&_.rounded-xl>div]:px-3"
+      >
+        <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 [&_button]:min-h-11 [&_button]:whitespace-normal">
+          <TabsTrigger value="mine" className="gap-2">
+            <MyLeaveTabLabel isCoordinatorOrAdmin={isCoordinatorOrAdmin()} />
+          </TabsTrigger>
           <TabsTrigger value="calendar">Department calendar</TabsTrigger>
           <TabsTrigger value="upcoming">All upcoming</TabsTrigger>
           <TabsTrigger value="sick">Sick leave</TabsTrigger>
           <TabsTrigger value="allowances">Allowances</TabsTrigger>
-          <TabsTrigger value="mine" className="gap-2">
-            <MyLeaveTabLabel isCoordinatorOrAdmin={isCoordinatorOrAdmin()} />
-          </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="calendar">
-          <DayCalendarTab loading={loading} activeRows={activeRows} profileById={profileById} />
-        </TabsContent>
+        {unavailable ? (
+          <TabsContent value={tab}>
+            <QueryErrorNotice
+              what={
+                tab === "mine"
+                  ? "your leave requests"
+                  : tab === "allowances"
+                    ? "leave allowances"
+                    : "department leave"
+              }
+              error="Please retry before relying on this view."
+              onRetry={() => {
+                for (const q of current) if (q.isError) void q.refetch();
+              }}
+            />
+          </TabsContent>
+        ) : (
+          <>
+            <TabsContent value="calendar">
+              <DayCalendarTab loading={loading} activeRows={activeRows} profileById={profileById} />
+            </TabsContent>
 
-        <TabsContent value="upcoming">
-          <UpcomingLeaveTab loading={loading} allUpcoming={allUpcoming} profileById={profileById} />
-        </TabsContent>
+            <TabsContent value="upcoming">
+              <UpcomingLeaveTab
+                loading={loading}
+                allUpcoming={allUpcoming}
+                profileById={profileById}
+              />
+            </TabsContent>
 
-        <TabsContent value="sick">
-          <SickLeaveTab
-            loading={loading}
-            sickRows={sickRows}
-            recentlyAddedSick={recentlyAddedSick}
-            profileById={profileById}
-          />
-        </TabsContent>
+            <TabsContent value="sick">
+              <SickLeaveTab
+                loading={loading}
+                sickRows={sickRows}
+                recentlyAddedSick={recentlyAddedSick}
+                profileById={profileById}
+              />
+            </TabsContent>
 
-        <TabsContent value="allowances">
-          {yearError && (
-            <div
-              role="alert"
-              className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
-            >
-              <span>
-                Totals for this leave year could not be loaded and are not shown: {yearError}
-              </span>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => void loadYear(selectedYearStartISO)}
-              >
-                Retry
-              </Button>
-            </div>
-          )}
-          <AllowancesTab
-            loading={loading || yearLoading || !!yearError}
-            profiles={profiles}
-            yearLeave={yearLeave}
-            allowances={allowances}
-            defaultYearStartISO={defaultYearStartISO}
-            selectedYearStartISO={selectedYearStartISO}
-            setSelectedYearStartISO={setSelectedYearStartISO}
-          />
-        </TabsContent>
+            <TabsContent value="allowances">
+              <AllowancesTab
+                loading={loading}
+                profiles={profiles}
+                yearLeave={year.data?.yearLeave ?? EMPTY_ROWS}
+                allowances={year.data?.allowances ?? []}
+                defaultYearStartISO={defaultYearStartISO}
+                selectedYearStartISO={selectedYearStartISO}
+                setSelectedYearStartISO={setSelectedYearStartISO}
+              />
+            </TabsContent>
 
-        <TabsContent value="mine">
-          <MyLeaveTab
-            loading={loading}
-            myRows={myRows}
-            isCoordinatorOrAdmin={isCoordinatorOrAdmin()}
-            onCancel={cancel}
-          />
-        </TabsContent>
+            <TabsContent value="mine">
+              <MyLeaveTab
+                loading={loading}
+                myRows={myRows}
+                isCoordinatorOrAdmin={isCoordinatorOrAdmin()}
+                onCancel={cancel}
+              />
+            </TabsContent>
+          </>
+        )}
       </Tabs>
 
       <LeaveRequestDialog open={open} onOpenChange={setOpen} onSubmitted={reloadAll} />

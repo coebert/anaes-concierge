@@ -43,8 +43,8 @@ function MyRotaPage() {
           <Link to="/me/practice-summary">Practice summary for appraisal</Link>
         </Button>
       </div>
-      <CalendarSubscribeCard />
-      <StaffWeekView staffId={user.id} />
+      <StaffWeekView key={user.id} staffId={user.id} />
+      <CalendarSubscribeCard key={"calendar-" + user.id} />
     </div>
   );
 }
@@ -71,37 +71,30 @@ function CalendarSubscribeCard() {
   // Lovable auth bridge and fail. The published site serves /api/public/* without auth.
   const PUBLISHED_ORIGIN = "https://anaes-concierge.lovable.app";
   const httpUrl = token ? `${PUBLISHED_ORIGIN}/api/public/calendar/${token}` : "";
-  const webcalUrl = httpUrl.replace(/^https?:/, "webcal:");
 
-  async function load() {
+  async function openFeed(action: "copy" | "subscribe") {
+    if (busy) return;
     setBusy(true);
     try {
-      const res = await getToken();
-      setToken(res.token);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not generate calendar feed");
+      const active = token ?? (await getToken()).token;
+      if (!active) throw new Error("Calendar link is unavailable.");
+      setToken(active);
+      const url = PUBLISHED_ORIGIN + "/api/public/calendar/" + active;
+      if (action === "subscribe") {
+        window.location.href = url.replace(/^https?:/, "webcal:");
+      } else {
+        try {
+          await navigator.clipboard.writeText(url);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1500);
+        } catch {
+          toast.error("Could not copy automatically. Select and copy the private link below.");
+        }
+      }
+    } catch {
+      toast.error("Could not prepare your calendar link. Please try again.");
     } finally {
       setBusy(false);
-    }
-  }
-
-  async function subscribe() {
-    if (!token) {
-      await load();
-    }
-    // Open webcal: link — Apple Calendar (and most desktop calendar apps) will intercept
-    if (typeof window !== "undefined") {
-      const url = token ? webcalUrl : null;
-      if (url) window.location.href = url;
-    }
-  }
-
-  async function copyLink() {
-    if (!token) await load();
-    if (httpUrl) {
-      await navigator.clipboard.writeText(httpUrl);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
     }
   }
 
@@ -192,18 +185,19 @@ function CalendarSubscribeCard() {
         </CardTitle>
         <CardDescription>
           Adds your rota (sessions, on-call, leave) to Apple Calendar as a live subscription. Apple
-          refreshes the feed automatically — changes flow through without re-importing.
+          refreshes the feed periodically. Session times are indicative. Check exact hours in
+          CLWRota.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex flex-wrap gap-2">
-          <Button onClick={subscribe} disabled={busy}>
+          <Button onClick={() => void openFeed("subscribe")} disabled={busy}>
             <Calendar className="mr-2 h-4 w-4" />
             {token ? "Open in Apple Calendar" : "Generate & subscribe"}
           </Button>
-          <Button variant="secondary" onClick={copyLink} disabled={busy}>
+          <Button variant="secondary" onClick={() => void openFeed("copy")} disabled={busy}>
             {copied ? <Check className="mr-2 h-4 w-4" /> : <Copy className="mr-2 h-4 w-4" />}
-            Copy link
+            {copied ? "Copied" : "Copy link"}
           </Button>
           {token && (
             <Button variant="ghost" onClick={regenerate} disabled={busy}>
@@ -217,14 +211,15 @@ function CalendarSubscribeCard() {
         {token && (
           <div className="space-y-1">
             <Input
+              aria-label="Private calendar link"
               readOnly
               value={httpUrl}
               className="font-mono text-xs"
               onFocus={(e) => e.currentTarget.select()}
             />
             <p className="text-xs text-muted-foreground">
-              On iPhone/iPad: tap the link above. On a Mac: File → New Calendar Subscription, paste
-              the link. Keep this URL private — anyone with it can read your rota.
+              Keep this link private. Anyone with it can read your rota. On iPhone or iPad, use Open
+              in Apple Calendar.
             </p>
           </div>
         )}

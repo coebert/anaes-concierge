@@ -1,3 +1,4 @@
+import { leaveDates } from "@/features/leave/leave-dates";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -69,9 +70,7 @@ export function SickLeaveTab({
                 const isNew = recentlyAddedSick.some((x) => x.id === r.id);
                 return (
                   <TableRow key={r.id}>
-                    <TableCell className="font-mono text-xs">
-                      {formatDateGB(r.start_date)} → {formatDateGB(r.end_date)}
-                    </TableCell>
+                    <TableCell className="font-mono text-xs">{leaveDates(r)}</TableCell>
                     <TableCell>{p?.full_name ?? "Unknown"}</TableCell>
                     <TableCell>{gradeLabel(p?.grade)}</TableCell>
                     <TableCell>

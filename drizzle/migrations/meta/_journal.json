@@ -92,6 +92,13 @@
       "when": 1797268796025,
       "tag": "0012_rota_planning_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797279000000,
+      "tag": "0013_duty_groups_and_checked_leave",
+      "breakpoints": true
     }
   ]
 }

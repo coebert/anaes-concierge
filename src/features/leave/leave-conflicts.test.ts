@@ -11,7 +11,7 @@ vi.mock("@/integrations/supabase/client", () => {
   return { supabase: { from: (t: string) => builder(t) } };
 });
 
-import { computeLeaveConflicts, leaveHalvesOn } from "./leave-utils";
+import { computeLeaveConflicts, leaveHalvesOn, loadConflictBatch } from "./leave-utils";
 
 describe("leaveHalvesOn", () => {
   it("PM start covers only the afternoon of the start date", () => {
@@ -66,5 +66,45 @@ describe("computeLeaveConflicts", () => {
     expect(c2).toEqual([
       { date: "2026-04-06", session: "am", type: "other_leave", staffName: "Dr C" },
     ]);
+  });
+});
+
+describe("paged cover batch", () => {
+  it("keeps staff apart and finds a previous night for morning leave", async () => {
+    results.rota_assignments = {
+      data: [
+        {
+          staff_id: "a",
+          id: "night",
+          session_date: "2026-12-13",
+          session: "night",
+          duty_type: "sho_oncall",
+        },
+        { staff_id: "b", id: "spa", session_date: "2026-12-14", session: "am", duty_type: "spa" },
+        {
+          staff_id: "b",
+          id: "pm",
+          session_date: "2026-12-14",
+          session: "pm",
+          duty_type: "theatre",
+        },
+      ],
+      error: null,
+    };
+    results.leave_requests = { data: [], error: null };
+    const common = {
+      start_date: "2026-12-14",
+      end_date: "2026-12-14",
+      half_day_start: null,
+      half_day_end: "am",
+    };
+    const out = await loadConflictBatch([
+      { id: "one", staff_id: "a", ...common },
+      { id: "two", staff_id: "b", ...common },
+    ]);
+    expect(out.get("one")).toMatchObject([
+      { assignmentId: "night", carryIn: true, duty: "SHO on call" },
+    ]);
+    expect(out.get("two")).toMatchObject([{ assignmentId: "spa", carryIn: false, duty: "SPA" }]);
   });
 });

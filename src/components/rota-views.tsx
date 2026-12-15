@@ -1,3 +1,6 @@
+import { entriesForDate, dutyName, slotNames } from "@/features/duties/display";
+import { leaveHalvesOn } from "@/features/leave/leave-halves";
+import { RotaWeekEvidence } from "@/components/rota-week-evidence";
 import { drainPages } from "@/lib/paged-fetch-core";
 import { queryProblem } from "@/components/query-problem";
 import { memo, useMemo, useState } from "react";
@@ -1475,15 +1478,17 @@ export function StaffWeekView({ staffId }: { staffId: string }) {
   const { data: profile } = profileQuery;
 
   const assignsQuery = useQuery({
-    queryKey: ["staff-assigns", staffId, startIso, endIso],
+    queryKey: ["staff-assigns", staffId, startIso, endIso, "all-slots"],
     queryFn: async () => {
       const data = await drainPages(
         (from, to) =>
           supabase
             .from("rota_assignments")
-            .select("id,session,session_date,theatre_session_id,role_on_list,supervisor_id")
+            .select(
+              "id,session,session_date,duty_type,theatre_session_id,role_on_list,supervisor_id",
+            )
             .eq("staff_id", staffId)
-            .gte("session_date", startIso)
+            .gte("session_date", iso(addDays(days[0], -1)))
             .lte("session_date", endIso)
             .order("id")
             .range(from, to),
@@ -1494,7 +1499,11 @@ export function StaffWeekView({ staffId }: { staffId: string }) {
   });
   const { data: assigns } = assignsQuery;
 
-  const sessionIds = (assigns ?? []).map((a) => a.theatre_session_id).filter(Boolean) as string[];
+  const sessionIds = [
+    ...new Set(
+      (assigns ?? []).flatMap((a) => (a.theatre_session_id ? [a.theatre_session_id] : [])),
+    ),
+  ];
   const tsQuery = useQuery({
     queryKey: ["staff-theatre-sessions", sessionIds],
     enabled: sessionIds.length > 0,
@@ -1569,6 +1578,27 @@ export function StaffWeekView({ staffId }: { staffId: string }) {
     "this rota",
   );
   if (problem) return problem;
+  const sessionsById = new Map(ts?.map((t) => [t.id, t]));
+  const theatresById = new Map(theatres?.map((t) => [t.id, t.name]));
+  const specsById = new Map(specs?.map((t) => [t.id, t.name]));
+  const today = iso(new Date());
+  const week = days.map((day) => ({
+    day,
+    date: iso(day),
+    entries: entriesForDate(assigns ?? [], iso(day)),
+  }));
+  const next = week.find(
+    ({ date, entries }) => date >= today && entries.some((e) => !e.continuation),
+  );
+  const headline = next?.entries.find((e) => !e.continuation)?.assignment;
+  const handovers = week.find((d) => d.date === today)?.entries.filter((e) => e.continuation) ?? [];
+  function title(a: NonNullable<typeof assigns>[number]) {
+    const session = a.theatre_session_id ? sessionsById.get(a.theatre_session_id) : undefined;
+    const location = session ? theatresById.get(session.theatre_id) : undefined;
+    return location && a.duty_type === "theatre"
+      ? location
+      : [dutyName(a.duty_type), location].filter(Boolean).join(" · ");
+  }
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -1577,9 +1607,8 @@ export function StaffWeekView({ staffId }: { staffId: string }) {
             className={cn("text-xl font-semibold", profile?.grade === "consultant" && "font-bold")}
           >
             {profile?.full_name ?? "Staff member"}
-            {profile?.grade === "trainee" ? ` (${profile?.training_level || "Level unknown"})` : ""}
           </h2>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm capitalize text-muted-foreground">
             {profile?.grade ?? "—"}
             {profile?.grade === "trainee" ? ` · ${profile?.training_level || "Level unknown"}` : ""}
           </p>
@@ -1587,119 +1616,109 @@ export function StaffWeekView({ staffId }: { staffId: string }) {
         <WeekPicker weekStart={weekStart} onChange={setWeekStart} />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
-        {days.map((d) => {
-          const dayIso = iso(d);
-          const dayAssigns = assigns?.filter((a) => a.session_date === dayIso) ?? [];
-          const dayLeave =
-            leave?.filter((l) => l.start_date <= dayIso && l.end_date >= dayIso) ?? [];
-          const isToday = dayIso === iso(new Date());
+      {handovers.length > 0 && (
+        <p className="rounded-lg border bg-muted/40 p-3 text-sm">
+          <strong>Overnight into today</strong> ·{" "}
+          {handovers.map((h) => title(h.assignment)).join(", ")}
+        </p>
+      )}
+      {headline && next && (
+        <div className="rounded-xl bg-primary p-4 text-primary-foreground">
+          <p className="text-xs font-semibold uppercase tracking-wide">
+            {next.date === today ? "First listed today" : "Next listed this week"} · {fmt(next.day)}
+          </p>
+          <p className="mt-1 text-lg font-semibold">
+            {slotNames[headline.session]} · {title(headline)}
+          </p>
+          {headline.session === "night" && (
+            <p className="text-sm">Continues into {fmt(addDays(next.day, 1))}</p>
+          )}
+        </div>
+      )}
+      <RotaWeekEvidence start={startIso} end={endIso} />
+      <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {week.map(({ day: d, date: dayIso, entries }) => {
+          const dayLeave = (leave ?? []).filter(
+            (l) =>
+              (l.status === "approved" || l.status === "pending") &&
+              leaveHalvesOn(l, dayIso).size > 0,
+          );
+          const isToday = dayIso === today;
           const isExpanded = expandedDays.has(dayIso);
           return (
-            <Card key={dayIso} className={cn(isToday && "ring-2 ring-primary")}>
-              <CardContent className="space-y-3 p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0 text-sm font-medium">{fmt(d)}</div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    {isToday && (
-                      <Badge variant="default" className="text-[9px]">
-                        Today
-                      </Badge>
-                    )}
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 w-7 p-0"
-                      onClick={() => toggleDay(dayIso)}
-                      title={isExpanded ? "Collapse" : "Expand"}
-                    >
-                      {isExpanded ? (
-                        <ChevronUp className="h-4 w-4" />
-                      ) : (
-                        <ChevronDown className="h-4 w-4" />
-                      )}
-                    </Button>
-                  </div>
-                </div>
-                {dayLeave.map((l) => (
-                  <div key={l.id} className="rounded bg-amber-500/10 p-2 text-xs">
-                    <Badge variant="outline" className="mr-1">
-                      {l.type}
-                    </Badge>
-                    <span className="text-muted-foreground">{l.status}</span>
-                  </div>
-                ))}
-                {isExpanded ? (
-                  <div className="grid grid-cols-1 gap-2">
-                    {(["am", "pm"] as SessionHalf[]).map((sh) => {
-                      const a = dayAssigns.find((x) => x.session === sh);
-                      const session = a && ts?.find((s) => s.id === a.theatre_session_id);
-                      const theatre = session && theatres?.find((t) => t.id === session.theatre_id);
-                      const spec = session && specs?.find((s) => s.id === session.specialty_id);
-                      const tone = specialtyTone(spec?.name ?? null);
-                      return (
-                        <div
-                          key={sh}
-                          className={cn(
-                            "rounded border p-3 text-xs transition-colors",
-                            a && tone.cell,
-                          )}
-                        >
-                          <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                            {sh}
-                          </div>
-                          {a ? (
-                            <div className="space-y-1">
-                              <div className="min-w-0 truncate font-medium">
-                                {theatre?.name ?? "—"}
-                              </div>
-                              {session?.is_non_sag && (
-                                <Badge
-                                  variant="outline"
-                                  className="text-[9px] border-amber-500/60 bg-warning-muted text-warning"
-                                  title="NHH list covered as part of NHS job plan (non-SAG)"
-                                >
-                                  Non-SAG
-                                </Badge>
-                              )}
-                              {spec && (
-                                <div className={cn("min-w-0 truncate font-medium", tone.label)}>
-                                  {spec.name}
-                                </div>
-                              )}
-                              {session?.surgical_consultant && (
-                                <div className="min-w-0 truncate text-muted-foreground">
-                                  {session.surgical_consultant}
-                                </div>
-                              )}
-                              <Badge variant="outline" className="text-[9px]">
-                                {a.role_on_list}
-                              </Badge>
-                            </div>
-                          ) : (
-                            <div className="text-muted-foreground/60">—</div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div className="space-y-1.5">
-                    {(["am", "pm"] as SessionHalf[]).map((sh) => {
-                      const a = dayAssigns.find((x) => x.session === sh);
-                      const session = a && ts?.find((s) => s.id === a.theatre_session_id);
-                      const theatre = session && theatres?.find((t) => t.id === session.theatre_id);
-                      return (
-                        <div key={sh} className="flex items-center gap-2 text-xs">
-                          <SessionChip half={sh} className="scale-90 origin-left" />
-                          <span className="min-w-0 truncate">
-                            {theatre?.name ?? <span className="text-muted-foreground/60">—</span>}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
+            <Card key={dayIso} className={cn("min-w-0", isToday && "ring-2 ring-primary")}>
+              <CardContent className="space-y-2 p-3">
+                <button
+                  type="button"
+                  disabled={!entries.length}
+                  onClick={() => toggleDay(dayIso)}
+                  aria-expanded={entries.length ? isExpanded : undefined}
+                  aria-label={
+                    entries.length ? (isExpanded ? "Collapse " : "Expand ") + fmt(d) : fmt(d)
+                  }
+                  className="flex min-h-11 w-full items-center justify-between gap-1 rounded text-left text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <span>{fmt(d)}</span>
+                  {isToday && <Badge>Today</Badge>}
+                  {entries.length > 0 &&
+                    (isExpanded ? (
+                      <ChevronUp className="size-4" />
+                    ) : (
+                      <ChevronDown className="size-4" />
+                    ))}
+                </button>
+                {dayLeave.map((l) => {
+                  const halves = leaveHalvesOn(l, dayIso);
+                  return (
+                    <div key={l.id} className="rounded bg-warning-muted p-2 text-sm">
+                      <strong>
+                        {halves.size === 2 ? "Full day" : halves.has("am") ? "AM only" : "PM only"}
+                      </strong>{" "}
+                      · {l.type} leave ({l.status})
+                    </div>
+                  );
+                })}
+                {!entries.length && (
+                  <p className="pb-2 text-sm text-muted-foreground">No duty recorded</p>
                 )}
+                {entries.map(({ assignment: a, continuation }) => {
+                  const session = a.theatre_session_id
+                    ? sessionsById.get(a.theatre_session_id)
+                    : undefined;
+                  const spec = session?.specialty_id ? specsById.get(session.specialty_id) : null;
+                  return (
+                    <div
+                      key={a.id}
+                      className={cn(
+                        "rounded-lg border p-2 text-sm break-words",
+                        specialtyTone(spec ?? null).cell,
+                      )}
+                    >
+                      <div className="text-xs font-semibold">
+                        {continuation ? "Night from " + fmt(addDays(d, -1)) : slotNames[a.session]}
+                      </div>
+                      <div className="font-medium">
+                        {title(a)}
+                        {spec ? " · " + spec : ""}
+                      </div>
+                      {a.session === "night" && !continuation && (
+                        <p className="text-xs">Continues into {fmt(addDays(d, 1))}</p>
+                      )}
+                      {session?.is_non_sag && <Badge variant="outline">Non-SAG</Badge>}
+                      {isExpanded && (
+                        <div className="mt-1 border-t pt-1 text-xs">
+                          {session?.surgical_consultant && (
+                            <div>Surgeon · {session.surgical_consultant}</div>
+                          )}
+                          {a.role_on_list && (
+                            <div>Role · {a.role_on_list.replaceAll("_", " ")}</div>
+                          )}
+                          <div>Confirm exact hours in CLWRota.</div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </CardContent>
             </Card>
           );

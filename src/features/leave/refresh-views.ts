@@ -1,0 +1,19 @@
+import type { QueryClient } from "@tanstack/react-query";
+
+// Keep availability and the personal week in step after submissions, cancellations and decisions.
+export function refreshLeaveViews(qc: QueryClient) {
+  for (const prefix of [
+    "leave-page",
+    "leave-queue",
+    "leave-impact",
+    "staff-leave",
+    "duties-leave",
+    "leave-week",
+    "leave-pressure",
+    "consultant-dashboard",
+    "trainee-dashboard",
+    "audit-dashboard",
+  ]) {
+    void qc.invalidateQueries({ queryKey: [prefix] });
+  }
+}
