@@ -4,7 +4,7 @@ create role authenticated;
 create role service_role;
 create schema auth;
 create function auth.uid() returns uuid language sql stable as $$select current_setting('test.actor')::uuid$$;
-create function auth.role() returns text language sql stable as $$select current_setting('role')$$;
+create function auth.role() returns text language sql stable as $$select coalesce(nullif(current_setting('test.jwt_role', true), ''), current_setting('role'))$$;
 create function public.is_app_member(uuid) returns boolean language sql stable as $$select $1 is not null$$;
 create function public.current_user_is_coordinator_or_admin() returns boolean language sql stable as $$select auth.uid()='aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa'::uuid$$;
 create type public.leave_status as enum ('pending','approved','rejected','cancelled');

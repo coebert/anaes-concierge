@@ -1,4 +1,10 @@
 set role authenticated;
+do $$begin
+ if has_function_privilege('authenticated','public._request_is_service_role()','EXECUTE')
+ OR has_function_privilege('authenticated','public._request_is_authenticated_user()','EXECUTE') THEN
+   raise exception 'fixture granted a service-only helper';
+ end if;
+end $$;
 insert into rota_group_days(staff_id,duty_date,duty_group) values
  ('11111111-1111-4111-8111-111111111111','2026-12-14','sho_oncall'),
  ('22222222-2222-4222-8222-222222222222','2026-12-14','registrar_oncall');
@@ -84,6 +90,16 @@ do $$begin
 end $$;
 insert into rota_assignments(staff_id,session_date,session,duty_type) values
  ('22222222-2222-4222-8222-222222222222','2026-12-15','pm','registrar_oncall');
+-- Spoofing the service JWT claim while switched to authenticated must not bypass the guard.
+set test.jwt_role='service_role';
+do $$begin
+ begin
+  insert into rota_assignments(staff_id,session_date,session,duty_type,source) values
+   ('11111111-1111-4111-8111-111111111111','2026-12-16','night','sho_oncall','clwrota');
+  raise exception 'forged service claim accepted' using errcode='23514';
+ exception when insufficient_privilege then null; end;
+end $$;
+reset test.jwt_role;
 set test.actor='11111111-1111-4111-8111-111111111111';
 do $$begin
  if exists(select from rota_group_days) then raise exception 'other staff can see confirmations';end if;

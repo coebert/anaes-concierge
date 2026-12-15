@@ -57,8 +57,14 @@ BEGIN
   IF NEW.duty_type NOT IN ('sho_oncall','registrar_oncall') THEN RETURN NEW; END IF;
   IF TG_OP='UPDATE' AND ROW(OLD.staff_id,OLD.session_date,OLD.session,OLD.duty_type)
     IS NOT DISTINCT FROM ROW(NEW.staff_id,NEW.session_date,NEW.session,NEW.duty_type) THEN RETURN NEW; END IF;
-  IF public._request_is_service_role() AND NEW.source='clwrota' THEN RETURN NEW; END IF;
-  IF NOT (public._request_is_authenticated_user()
+  -- The existing identity helpers are service-only. In these invoker functions,
+  -- check the same signed claims and switched role without widening their ACLs.
+  IF coalesce(auth.role(), '') = 'service_role'
+      AND coalesce(current_setting('role', true), '') = 'service_role'
+      AND NEW.source='clwrota' THEN RETURN NEW; END IF;
+  IF NOT (auth.uid() IS NOT NULL
+      AND coalesce(auth.role(), '') = 'authenticated'
+      AND coalesce(current_setting('role', true), '') = 'authenticated'
       AND coalesce(public.is_app_member(auth.uid()),false)
       AND coalesce(public.current_user_is_coordinator_or_admin(),false)) THEN
     RAISE EXCEPTION 'Coordinator access required.' USING ERRCODE='42501';
@@ -102,7 +108,9 @@ CREATE FUNCTION public.approve_checked_leave(p_id uuid,p_version timestamptz,p_d
 ) LANGUAGE plpgsql SECURITY INVOKER SET search_path=public AS $$
 DECLARE r public.leave_requests%ROWTYPE;
 BEGIN
-  IF NOT (public._request_is_authenticated_user() AND coalesce(public.is_app_member(auth.uid()),false)
+  IF NOT (auth.uid() IS NOT NULL
+      AND coalesce(auth.role(), '') = 'authenticated'
+      AND coalesce(current_setting('role', true), '') = 'authenticated' AND coalesce(public.is_app_member(auth.uid()),false)
        AND coalesce(public.current_user_is_coordinator_or_admin(),false)) THEN
     RAISE EXCEPTION 'Coordinator access required.' USING ERRCODE='42501';
   END IF;
