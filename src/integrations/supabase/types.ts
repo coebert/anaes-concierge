@@ -2590,6 +2590,53 @@ export type Database = {
         }
         Relationships: []
       }
+      rota_group_days: {
+        Row: {
+          confirmed_at: string
+          confirmed_by: string
+          duty_date: string
+          duty_group: string
+          staff_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          confirmed_at?: string
+          confirmed_by?: string
+          duty_date: string
+          duty_group: string
+          staff_id: string
+        }
+        Update: {
+          confirmed_at?: string
+          confirmed_by?: string
+          duty_date?: string
+          duty_group?: string
+          staff_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rota_group_days_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rota_group_days_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_admin_v"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rota_group_days_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_v"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       rota_planning_requests: {
         Row: {
           created_at: string
@@ -4169,6 +4216,23 @@ export type Database = {
       admin_decrypt_jsonb: { Args: { p_cipher: string }; Returns: Json }
       admin_decrypt_text: { Args: { p_cipher: string }; Returns: string }
       admin_run_readonly_sql: { Args: { p_query: string }; Returns: Json }
+      approve_checked_leave: {
+        Args: {
+          p_cost: number
+          p_duties: Json
+          p_id: string
+          p_notes: string
+          p_version: string
+        }
+        Returns: {
+          decided_at: string
+          decided_by: string
+          decision_notes: string
+          id: string
+          reserve_listed_at: string
+          status: Database["public"]["Enums"]["leave_status"]
+        }[]
+      }
       consume_passkey_challenge: {
         Args: { p_purpose: string; p_user_id: string }
         Returns: {
