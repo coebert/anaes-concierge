@@ -8,10 +8,15 @@ export function calendarDate(raw: unknown) {
   return isValidIsoDate(raw) && raw >= "1001-01-01" && raw <= "9998-12-31" ? raw : undefined;
 }
 
-export function calendarSearch(raw: Record<string, unknown>): { date?: string; view?: ViewMode } {
+export function calendarSearch(raw: Record<string, unknown>): {
+  date?: string;
+  view?: ViewMode;
+  late?: boolean;
+} {
   const view = raw.view;
   return {
     date: calendarDate(raw.date),
+    late: raw.late === true ? true : undefined,
     view: view === "week" || view === "month" || view === "day" ? view : undefined,
   };
 }

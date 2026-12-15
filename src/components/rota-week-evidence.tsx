@@ -97,9 +97,7 @@ export function RotaWeekEvidence({ start, end }: { start: string; end: string })
           <div className="mt-1 divide-y">{details}</div>
         </details>
       )}
-      {verify && (
-        <p className="mt-1">Check CLWRota before relying on an empty date or a change of duty.</p>
-      )}
+      {verify && <p className="mt-1">Confirm changes and empty dates in CLWRota.</p>}
     </div>
   );
 }

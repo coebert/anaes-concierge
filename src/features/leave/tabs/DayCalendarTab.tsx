@@ -68,7 +68,7 @@ export function DayCalendarTab({
                 aria-pressed={period === p}
                 onClick={() => setPeriod(p)}
               >
-                {p === "day" ? "All day" : p.toUpperCase()}
+                {p === "day" ? "All sessions" : p.toUpperCase()}
               </Button>
             ))}
           </div>

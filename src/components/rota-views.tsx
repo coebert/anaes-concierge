@@ -1,3 +1,4 @@
+import CalendarJump from "@/features/calendar/CalendarJump";
 import { outOfHoursRows } from "@/features/calendar/out-of-hours";
 import { rotaDay, type ViewMode } from "@/features/calendar/navigation";
 import { entriesForDate, dutyName, slotNames } from "@/features/duties/display";
@@ -209,7 +210,7 @@ export function PeriodNav({
     return `Week of ${fmt(ws)}`;
   })();
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex w-full min-w-0 items-center gap-1 sm:w-auto sm:gap-2">
       <Button
         aria-label={"Previous " + mode}
         className="min-h-11 min-w-11"
@@ -219,12 +220,7 @@ export function PeriodNav({
       >
         <ChevronLeft className="h-4 w-4" />
       </Button>
-      <div
-        aria-live="polite"
-        className="flex-1 min-w-[140px] rounded-md border px-3 py-1 text-xs font-medium tabular-nums text-center sm:flex-none sm:min-w-[180px]"
-      >
-        {label}
-      </div>
+      <CalendarJump day={anchor} label={label} onChange={onChange} />
       <Button
         aria-label={"Next " + mode}
         className="min-h-11 min-w-11"
@@ -249,13 +245,16 @@ export function PeriodNav({
 export function WeekPicker({
   weekStart,
   onChange,
+  focusDate,
   days,
 }: {
   weekStart: Date;
   onChange: (d: Date) => void;
   days?: 5 | 7;
+  focusDate?: string;
 }) {
   void days;
+  const base = focusDate ? rotaDay(focusDate) : weekStart;
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Button
@@ -263,7 +262,7 @@ export function WeekPicker({
         className="min-h-11 min-w-11"
         variant="outline"
         size="sm"
-        onClick={() => onChange(addDays(weekStart, -7))}
+        onClick={() => onChange(addDays(base, -7))}
       >
         <ChevronLeft className="h-4 w-4" />
       </Button>
@@ -273,7 +272,7 @@ export function WeekPicker({
         value={iso(weekStart)}
         onChange={(e) => {
           const d = parseDateLocal(e.target.value);
-          if (d) onChange(startOfWeek(d));
+          if (d) onChange(focusDate ? d : startOfWeek(d));
         }}
         className="min-h-11 w-40"
       />
@@ -282,7 +281,7 @@ export function WeekPicker({
         className="min-h-11 min-w-11"
         variant="outline"
         size="sm"
-        onClick={() => onChange(addDays(weekStart, 7))}
+        onClick={() => onChange(addDays(base, 7))}
       >
         <ChevronRight className="h-4 w-4" />
       </Button>
@@ -290,7 +289,7 @@ export function WeekPicker({
         size="sm"
         variant="secondary"
         className="min-h-11"
-        onClick={() => onChange(startOfWeek(rotaDay()))}
+        onClick={() => onChange(focusDate ? rotaDay() : startOfWeek(rotaDay()))}
       >
         This week
       </Button>
@@ -410,6 +409,7 @@ const TheatreCellContent = memo(function TheatreCellContent({
             search={(prev) => ({
               date: prev.date ?? model.date,
               view: prev.view,
+              late: prev.late,
               focus: model.date,
             })}
             params={{ staffId: a.staffId }}
@@ -546,6 +546,7 @@ const StaffListCellContent = memo(function StaffListCellContent({
               search={(prev) => ({
                 date: prev.date ?? model.date,
                 view: prev.view,
+                late: prev.late,
                 focus: model.date,
               })}
               params={{ staffId: a.staffId }}
@@ -589,7 +590,12 @@ const NhhCellContent = memo(function NhhCellContent({ model }: { model: NhhCellM
         <Link
           key={s.id}
           to="/calendar/staff/$staffId"
-          search={(prev) => ({ date: prev.date ?? model.date, view: prev.view, focus: model.date })}
+          search={(prev) => ({
+            date: prev.date ?? model.date,
+            view: prev.view,
+            late: prev.late,
+            focus: model.date,
+          })}
           params={{ staffId: s.id }}
           className="block text-xs leading-snug py-1 [overflow-wrap:anywhere] font-bold hover:underline"
         >
@@ -616,6 +622,7 @@ const LateCellContent = memo(function LateCellContent({ model }: { model: NightC
             search={(prev) => ({
               date: prev.date ?? model.date,
               view: prev.view,
+              late: prev.late,
               focus: model.date,
             })}
             params={{ staffId: s.id }}
@@ -642,10 +649,14 @@ export function GlobalWeekGrid({
   weekStart,
   days: daysProp,
   searchQuery = "",
+  lateOnly,
+  onLateChange,
 }: {
   weekStart: Date;
   days?: Date[];
   searchQuery?: string;
+  lateOnly: boolean;
+  onLateChange: (value: boolean) => void;
 }) {
   const days = useMemo(
     () => daysProp ?? Array.from({ length: 5 }, (_, i) => addDays(weekStart, i)),
@@ -1214,7 +1225,6 @@ export function GlobalWeekGrid({
     () => outOfHoursRows(lateQuery.data ?? [], staffMap, days.map(iso)),
     [lateQuery.data, staffMap, days],
   );
-  const [lateOnly, setLateOnly] = useState(false);
 
   const grid = useRef<HTMLDivElement>(null);
   const matches = useMemo(() => {
@@ -1258,10 +1268,10 @@ export function GlobalWeekGrid({
           <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
             <Button
               type="button"
-              className="min-h-11"
+              className="min-h-11 max-w-full whitespace-normal px-3 text-xs"
               variant={lateOnly ? "default" : "outline"}
               aria-pressed={lateOnly}
-              onClick={() => setLateOnly((v) => !v)}
+              onClick={() => onLateChange(!lateOnly)}
             >
               Evenings, nights &amp; NHH only
             </Button>
@@ -1302,7 +1312,7 @@ export function GlobalWeekGrid({
             tabIndex={0}
             className="isolate max-h-[68dvh] overflow-auto scroll-pl-28 scroll-pt-20 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           >
-            <table className="min-w-full border-separate border-spacing-0 text-xs [&_tbody_th]:sticky [&_tbody_th]:left-0 [&_tbody_th]:z-10 [&_tbody_th]:w-28 [&_tbody_th]:min-w-24 [&_tbody_th]:max-w-28 [&_tbody_th]:bg-card [&_tbody_th]:text-left [&_td[data-match]]:ring-2 [&_td[data-match]]:ring-inset [&_td[data-match]]:ring-primary [&_td[data-current][data-match]]:bg-accent [&_td[data-current][data-match]]:ring-4">
+            <table className="min-w-full border-separate border-spacing-0 text-xs [&_tbody_th]:sticky [&_tbody_th]:left-0 [&_tbody_th]:z-10 [&_tbody_th]:w-28 [&_tbody_th]:min-w-24 [&_tbody_th]:max-w-28 [&_tbody_th]:bg-card [&_tbody_td]:scroll-mt-20 [&_tbody_th]:text-left [&_td[data-match]]:ring-2 [&_td[data-match]]:ring-inset [&_td[data-match]]:ring-primary [&_td[data-current][data-match]]:bg-muted [&_td[data-current][data-match]]:ring-4">
               <caption className="sr-only">
                 Department rota. Evening and night duties are shown on their start date.
               </caption>
@@ -1317,7 +1327,7 @@ export function GlobalWeekGrid({
                   {days.map((d) => {
                     const dayIso = iso(d);
                     const dayCount = tutorialHighlights.perDay.get(dayIso) ?? 0;
-                    const hit = highlightTutorials && dayCount > 0;
+                    const hit = !lateOnly && highlightTutorials && dayCount > 0;
                     return (
                       <th
                         key={dayIso}
@@ -1390,7 +1400,7 @@ export function GlobalWeekGrid({
                       <tr key={t.id} className="align-top">
                         <th
                           scope="row"
-                          className="border-r p-2 font-medium [overflow-wrap:anywhere]"
+                          className="border-r border-b p-2 font-medium [overflow-wrap:anywhere]"
                         >
                           {t.name}
                           <div className="text-[10px] text-muted-foreground">
@@ -1695,7 +1705,24 @@ export function StaffWeekView({
             {profile?.grade === "trainee" ? ` · ${profile?.training_level || "Level unknown"}` : ""}
           </p>
         </div>
-        <WeekPicker weekStart={weekStart} onChange={setWeekStart} />
+        <div className="flex flex-wrap items-center gap-2">
+          <WeekPicker weekStart={weekStart} focusDate={focusDate} onChange={setWeekStart} />
+          {!focusDate && (
+            <Button asChild variant="outline" className="min-h-11">
+              <Link
+                to="/calendar/staff/$staffId"
+                params={{ staffId }}
+                search={{
+                  date: startIso,
+                  view: "week",
+                  focus: today >= startIso && today <= endIso ? today : startIso,
+                }}
+              >
+                Monthly view
+              </Link>
+            </Button>
+          )}
+        </div>
       </div>
 
       {handovers.length > 0 && (
@@ -1707,7 +1734,7 @@ export function StaffWeekView({
       {headline && next && (
         <div className="rounded-xl bg-primary p-4 text-primary-foreground">
           <p className="text-xs font-semibold uppercase tracking-wide">
-            {next.date === today ? "First listed today" : "Next listed this week"} · {fmt(next.day)}
+            {next.date === today ? "First listed today" : "Next in this view"} · {fmt(next.day)}
           </p>
           <p className="mt-1 text-lg font-semibold">
             {slotNames[headline.session]} · {title(headline)}

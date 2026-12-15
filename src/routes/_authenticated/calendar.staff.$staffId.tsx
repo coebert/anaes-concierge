@@ -3,6 +3,7 @@ import { QueryErrorNotice } from "@/components/query-state-notice";
 import { loadStaffMonth, validStaffId } from "@/features/calendar/staff-month";
 import { calendarDate } from "@/features/calendar/navigation";
 import CalendarSession from "@/features/calendar/CalendarSession";
+import { isoWeekStart } from "@/features/clwrota/week-status-core";
 import { addDaysIso } from "@/features/leave/leave-count";
 import { londonDateISO, toISODateLocal } from "@/lib/utils";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -30,7 +31,6 @@ import { CurrentPatternCard } from "@/components/current-pattern-card";
 import { cn, formatMonthYearGB, formatShortDayMonthGB } from "@/lib/utils";
 import {
   listSpecialtySessions,
-  type SpecialtyRow,
   type SpecialtySession,
 } from "@/features/analytics/specialty-workload";
 
@@ -49,8 +49,7 @@ export const Route = createFileRoute("/_authenticated/calendar/staff/$staffId")(
       { property: "og:title", content: "Staff rota calendar" },
       {
         property: "og:description",
-        content:
-          "See every rota session, on-call and weekend date for a consultant, with recorded CLWRota PA values separated from estimates.",
+        content: "Review recorded duties, leave and PA estimates for a member of staff.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -92,7 +91,7 @@ function StaffCalendarPage() {
   const params = Route.useParams();
   const staffId = params.staffId.toLowerCase();
   const navigate = Route.useNavigate();
-  const { date, view: globalView, focus } = Route.useSearch();
+  const { date, view: globalView, late, focus } = Route.useSearch();
   const focusDate = focus ?? date ?? londonDateISO();
   const month = focusDate.slice(0, 7);
   const start = monthStart(month);
@@ -101,7 +100,7 @@ function StaffCalendarPage() {
     if (calendarDate(next))
       void navigate({
         params,
-        search: { date, view: globalView, focus: next },
+        search: { date, view: globalView, late, focus: next },
         replace: true,
         resetScroll: false,
       });
@@ -176,7 +175,7 @@ function StaffCalendarPage() {
   return (
     <div className="space-y-4">
       <Button asChild variant="ghost" size="sm">
-        <Link to="/calendar" search={{ date, view: globalView }}>
+        <Link to="/calendar" search={{ date, view: globalView, late }}>
           <ArrowLeft className="mr-1 h-4 w-4" />
           Back to global calendar
         </Link>
@@ -194,11 +193,11 @@ function StaffCalendarPage() {
                     {(!error && view?.selected?.full_name) || "Staff member"} — rota calendar
                   </h1>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    Sessions, on-calls and weekend dates for {friendlyMonth(month)}, with
-                    CLWRota-recorded PAs separated from rule estimates.
+                    Rota for {friendlyMonth(month)}. Select a date to see that week’s duties and
+                    leave.
                   </p>
                 </div>
-                <div className="flex flex-wrap items-end gap-2">
+                <div className="flex flex-wrap items-end gap-1.5 max-sm:[&>button]:flex-1 max-sm:[&>div]:w-full">
                   <div className="space-y-1">
                     <Label htmlFor="staff-calendar-month">Month</Label>
                     <Input
@@ -251,7 +250,7 @@ function StaffCalendarPage() {
                     <StatCard
                       label="Duty dates"
                       value={view.totals.days}
-                      hint={`${view.totals.sessions} daytime sessions`}
+                      hint={`${view.totals.sessions} daytime session${view.totals.sessions === 1 ? "" : "s"}`}
                       icon={CalendarDays}
                     />
                     <StatCard
@@ -278,11 +277,9 @@ function StaffCalendarPage() {
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="text-base font-semibold">
-                      {friendlyMonth(month)} · {view.totals.days} duty dates
-                    </h2>
+                    <h2 className="text-base font-semibold">{friendlyMonth(month)}</h2>
                     <Button asChild variant="outline" className="min-h-11">
-                      <a href="#week-detail">Week of {friendlyDay(focusDate)}</a>
+                      <a href="#week-detail">Week from {friendlyDay(isoWeekStart(focusDate))}</a>
                     </Button>
                   </div>
                   {view.totals.days === 0 && (
@@ -377,7 +374,10 @@ function StaffCalendarPage() {
             tabIndex={-1}
             className="scroll-mt-24 space-y-3 rounded-lg focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <h2 className="font-semibold">Weekly duties and leave · {friendlyDay(focusDate)}</h2>
+            <h2 className="font-semibold">
+              Weekly duties and leave · {friendlyDay(isoWeekStart(focusDate))} –{" "}
+              {friendlyDay(addDaysIso(isoWeekStart(focusDate), 6))}
+            </h2>
             <StaffWeekView
               staffId={staffId}
               focusDate={focusDate}

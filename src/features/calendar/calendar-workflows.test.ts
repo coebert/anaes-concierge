@@ -78,8 +78,9 @@ function mockDb(
   });
 }
 it("carries a real selected date and view, ignoring malformed input and free text", () => {
-  expect(calendarSearch({ date: end, view: "month", name: "ignored" })).toEqual({
+  expect(calendarSearch({ date: end, view: "month", late: true, name: "ignored" })).toEqual({
     date: end,
+    late: true,
     view: "month",
   });
   expect(calendarDate("2027-02-29")).toBeUndefined();

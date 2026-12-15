@@ -20,7 +20,9 @@ export default function DepartmentRequests({ items }: { items: DisplayLeave[] })
           </div>
           <div className="col-span-2 min-w-0 self-center break-words md:col-span-1 md:col-start-2 md:row-start-1">
             {session && <span className="mr-2 font-medium">{session}</span>}
-            <span className="text-xs text-muted-foreground tabular-nums">{leaveDates(row)}</span>
+            {(!session || row.start_date !== row.end_date) && (
+              <span className="text-xs text-muted-foreground tabular-nums">{leaveDates(row)}</span>
+            )}
           </div>
           <Badge
             variant={statusVariant(row.status)}

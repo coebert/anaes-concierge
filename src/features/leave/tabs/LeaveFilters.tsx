@@ -32,7 +32,7 @@ export default function LeaveFilters({
           className="min-h-11 pl-9"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Find a staff member"
+          placeholder="Staff name"
         />
       </label>
       <select

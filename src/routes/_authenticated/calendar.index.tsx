@@ -6,7 +6,7 @@ import { useDeferredValue, useMemo, useState } from "react";
 
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Search, X, CalendarDays } from "lucide-react";
+import { Search, X } from "lucide-react";
 
 import {
   iso,
@@ -44,14 +44,14 @@ export const Route = createFileRoute("/_authenticated/calendar/")({
 
 function CalendarPage() {
   const navigate = useNavigate();
-  const { date, view } = Route.useSearch();
+  const { date, view, late } = Route.useSearch();
   const anchor = useMemo(() => rotaDay(date), [date]);
   const mode = view ?? "week";
-  function show(next: Date, period: ViewMode = mode) {
+  function show(next: Date, period: ViewMode = mode, evenings = late) {
     if (!calendarDate(iso(next))) return;
     void navigate({
       to: "/calendar",
-      search: { date: iso(next), view: period },
+      search: { date: iso(next), view: period, late: evenings || undefined },
       replace: true,
       resetScroll: false,
     });
@@ -59,7 +59,7 @@ function CalendarPage() {
   const [search, setSearch] = useState("");
   // Defer the value handed to the heavy grid so typing stays snappy even in
   // month view — React renders the input update at high priority and the
-  // grid re-dims at low priority, coalescing bursts of keystrokes.
+  // grid highlights matches at low priority, coalescing bursts of keystrokes.
   const deferredSearch = useDeferredValue(search);
 
   const days = useMemo(() => buildDays(anchor, mode, true), [anchor, mode]);
@@ -76,7 +76,7 @@ function CalendarPage() {
                 navigate({
                   to: "/calendar/staff/$staffId",
                   params: { staffId },
-                  search: { date: iso(anchor), view: mode },
+                  search: { date: iso(anchor), view: mode, late },
                 })
               }
             />
@@ -86,19 +86,6 @@ function CalendarPage() {
       />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <PeriodNav anchor={anchor} mode={mode} onChange={(d) => show(d)} />
-        <label className="flex items-center gap-2 text-sm font-medium">
-          <CalendarDays className="size-4 text-muted-foreground" aria-hidden /> Jump to
-          <Input
-            type="date"
-            aria-label="Jump to date"
-            className="min-h-11 w-auto min-w-0"
-            value={iso(anchor)}
-            onChange={(e) => {
-              const day = calendarDate(e.target.value);
-              if (day) show(rotaDay(day));
-            }}
-          />
-        </label>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="relative min-w-0 max-w-lg flex-1 basis-60">
@@ -107,7 +94,7 @@ function CalendarPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             aria-label="Search the rota"
-            placeholder="Name, theatre, specialty or duty…"
+            placeholder="Search names or duties…"
             className="min-h-11 pl-8 pr-11"
           />
           {search && (
@@ -136,7 +123,13 @@ function CalendarPage() {
           </div>
         </details>
       </div>
-      <GlobalWeekGrid weekStart={days[0]} days={days} searchQuery={deferredSearch} />
+      <GlobalWeekGrid
+        weekStart={days[0]}
+        days={days}
+        searchQuery={deferredSearch}
+        lateOnly={!!late}
+        onLateChange={(showLate) => show(anchor, mode, showLate)}
+      />
     </div>
   );
 }
