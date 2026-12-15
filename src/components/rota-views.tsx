@@ -171,7 +171,8 @@ export function ViewModeToggle({
       {(["day", "week", "month"] as ViewMode[]).map((m) => (
         <button
           key={m}
-          type="button" aria-pressed={mode===m}
+          type="button"
+          aria-pressed={mode === m}
           onClick={() => onChange(m)}
           className={cn(
             "min-h-11 px-4 py-1.5 text-sm font-medium capitalize first:rounded-l-md last:rounded-r-md",
@@ -233,7 +234,12 @@ export function PeriodNav({
       >
         <ChevronRight className="h-4 w-4" />
       </Button>
-      <Button className="min-h-11" size="sm" variant="secondary" onClick={() => onChange(rotaDay())}>
+      <Button
+        className="min-h-11"
+        size="sm"
+        variant="secondary"
+        onClick={() => onChange(rotaDay())}
+      >
         Today
       </Button>
     </div>
@@ -280,7 +286,12 @@ export function WeekPicker({
       >
         <ChevronRight className="h-4 w-4" />
       </Button>
-      <Button size="sm" variant="secondary" className="min-h-11" onClick={() => onChange(startOfWeek(rotaDay()))}>
+      <Button
+        size="sm"
+        variant="secondary"
+        className="min-h-11"
+        onClick={() => onChange(startOfWeek(rotaDay()))}
+      >
         This week
       </Button>
     </div>
@@ -307,7 +318,7 @@ type TheatreAssignModel = {
 };
 
 type TheatreCellModel = {
-  date:string;
+  date: string;
   key: string;
   isPm: boolean;
   hasSession: boolean;
@@ -346,7 +357,7 @@ type StaffListAssignModel = {
 };
 
 type StaffListCellModel = {
-  date:string;
+  date: string;
   key: string;
   isPm: boolean;
   assigns: StaffListAssignModel[];
@@ -354,7 +365,7 @@ type StaffListCellModel = {
 };
 
 type NhhCellModel = {
-  date:string;
+  date: string;
   key: string;
   staff: Array<{ id: string; fullName: string }>;
   parts: string[];
@@ -384,7 +395,9 @@ const TheatreCellContent = memo(function TheatreCellContent({
       )}
       {spec && <div className={cn("font-bold [overflow-wrap:anywhere]", tone.label)}>{spec}</div>}
       {surgicalConsultant && (
-        <div className="text-[11px] text-muted-foreground [overflow-wrap:anywhere]">{surgicalConsultant}</div>
+        <div className="text-[11px] text-muted-foreground [overflow-wrap:anywhere]">
+          {surgicalConsultant}
+        </div>
       )}
       {assigns.map((a) => {
         const isConsultant = a.grade === "consultant";
@@ -394,7 +407,11 @@ const TheatreCellContent = memo(function TheatreCellContent({
           <Link
             key={a.id}
             to="/calendar/staff/$staffId"
-            search={prev=>({date:prev.date??model.date,view:prev.view,focus:model.date})}
+            search={(prev) => ({
+              date: prev.date ?? model.date,
+              view: prev.view,
+              focus: model.date,
+            })}
             params={{ staffId: a.staffId }}
             className={cn(
               "block text-xs leading-snug py-1 [overflow-wrap:anywhere] hover:underline focus-visible:underline",
@@ -526,7 +543,11 @@ const StaffListCellContent = memo(function StaffListCellContent({
           <div key={a.id} className="flex items-center gap-1 min-w-0">
             <Link
               to="/calendar/staff/$staffId"
-            search={prev=>({date:prev.date??model.date,view:prev.view,focus:model.date})}
+              search={(prev) => ({
+                date: prev.date ?? model.date,
+                view: prev.view,
+                focus: model.date,
+              })}
               params={{ staffId: a.staffId }}
               className={cn(
                 "block text-xs leading-snug py-1 [overflow-wrap:anywhere] hover:underline focus-visible:underline flex-1 min-w-0",
@@ -568,7 +589,7 @@ const NhhCellContent = memo(function NhhCellContent({ model }: { model: NhhCellM
         <Link
           key={s.id}
           to="/calendar/staff/$staffId"
-            search={prev=>({date:prev.date??model.date,view:prev.view,focus:model.date})}
+          search={(prev) => ({ date: prev.date ?? model.date, view: prev.view, focus: model.date })}
           params={{ staffId: s.id }}
           className="block text-xs leading-snug py-1 [overflow-wrap:anywhere] font-bold hover:underline"
         >
@@ -592,7 +613,11 @@ const LateCellContent = memo(function LateCellContent({ model }: { model: NightC
           <Link
             key={s.id + ":" + s.duty}
             to="/calendar/staff/$staffId"
-            search={prev=>({date:prev.date??model.date,view:prev.view,focus:model.date})}
+            search={(prev) => ({
+              date: prev.date ?? model.date,
+              view: prev.view,
+              focus: model.date,
+            })}
             params={{ staffId: s.id }}
             className={cn(
               "block text-xs leading-snug py-1 [overflow-wrap:anywhere] hover:underline focus-visible:underline",
@@ -829,13 +854,22 @@ export function GlobalWeekGrid({
 
   // Keep both out-of-hours slots, including obstetrics, trainee and theatre duties.
   // NHH has its own row which includes all slots.
-  const lateQuery=useQuery({
-    queryKey:["night-oncall",startIso,endIso,"evening-night"],
-    queryFn:()=>drainPages((from,to)=>supabase.from("rota_assignments")
-      .select("id,staff_id,session,session_date,duty_type")
-      .in("session",["eve","night"]).neq("duty_type","nhh_oncall")
-      .gte("session_date",startIso).lte("session_date",endIso).order("id").range(from,to),
-      {label:"rota.late-duties",maxRows:50000}),
+  const lateQuery = useQuery({
+    queryKey: ["night-oncall", startIso, endIso, "evening-night"],
+    queryFn: () =>
+      drainPages(
+        (from, to) =>
+          supabase
+            .from("rota_assignments")
+            .select("id,staff_id,session,session_date,duty_type")
+            .in("session", ["eve", "night"])
+            .neq("duty_type", "nhh_oncall")
+            .gte("session_date", startIso)
+            .lte("session_date", endIso)
+            .order("id")
+            .range(from, to),
+        { label: "rota.late-duties", maxRows: 50000 },
+      ),
   });
 
   const listActive = useServerFn(listActiveStaffSafe);
@@ -879,25 +913,25 @@ export function GlobalWeekGrid({
     type Theatre = NonNullable<typeof theatres>[number];
     if (!theatres) return [] as Array<{ theatre: Theatre; cells: TheatreCellModel[] }>;
     // Index once per data change rather than rescanning the month's rows in each cell.
-    const bySlot=new Map<string,NonNullable<typeof sessions>[number]>();
-    for(const s of sessions??[]){
-      const key=s.theatre_id+"|"+s.session_date+"|"+s.session;
-      if(!bySlot.has(key))bySlot.set(key,s);
+    const bySlot = new Map<string, NonNullable<typeof sessions>[number]>();
+    for (const s of sessions ?? []) {
+      const key = s.theatre_id + "|" + s.session_date + "|" + s.session;
+      if (!bySlot.has(key)) bySlot.set(key, s);
     }
-    const bySession = new Map<string,NonNullable<typeof assignments>>();
-    for (const a of assignments??[]) {
-      if (!a.theatre_session_id)continue;
-      const group=bySession.get(a.theatre_session_id)??[];
+    const bySession = new Map<string, NonNullable<typeof assignments>>();
+    for (const a of assignments ?? []) {
+      if (!a.theatre_session_id) continue;
+      const group = bySession.get(a.theatre_session_id) ?? [];
       group.push(a);
-      bySession.set(a.theatre_session_id,group);
+      bySession.set(a.theatre_session_id, group);
     }
     return theatres.map((t) => {
       const cells: TheatreCellModel[] = [];
       for (const d of days) {
         const dayIso = iso(d);
         for (const sh of ["am", "pm"] as SessionHalf[]) {
-          const ts=bySlot.get(t.id+"|"+dayIso+"|"+sh);
-          const rawAssigns=ts ? bySession.get(ts.id)??[] : [];
+          const ts = bySlot.get(t.id + "|" + dayIso + "|" + sh);
+          const rawAssigns = ts ? (bySession.get(ts.id) ?? []) : [];
           const sortedAssigns = [...rawAssigns].sort(
             (a, b) =>
               gradeRank(staffMap.get(a.staff_id)?.grade) -
@@ -933,7 +967,7 @@ export function GlobalWeekGrid({
           if (ts?.surgical_consultant) parts.push(ts.surgical_consultant);
           for (const a of assignModels) parts.push(a.fullName);
           cells.push({
-            date:dayIso,
+            date: dayIso,
             key: t.id + dayIso + sh,
             isPm: sh === "pm",
             hasSession: !!ts,
@@ -1018,11 +1052,14 @@ export function GlobalWeekGrid({
             };
           });
           cells.push({
-            date:dayIso,
+            date: dayIso,
             key: row.key + dayIso + sh,
             isPm: sh === "pm",
             assigns,
-            parts: [row.label, ...assigns.map(a=>[a.tag,a.fullName].filter(Boolean).join(" "))],
+            parts: [
+              row.label,
+              ...assigns.map((a) => [a.tag, a.fullName].filter(Boolean).join(" ")),
+            ],
           });
         }
       }
@@ -1133,11 +1170,14 @@ export function GlobalWeekGrid({
             };
           });
           cells.push({
-            date:dayIso,
+            date: dayIso,
             key: row.key + dayIso + sh,
             isPm: sh === "pm",
             assigns,
-            parts: [row.label, ...assigns.map(a=>[a.tag,a.fullName].filter(Boolean).join(" "))],
+            parts: [
+              row.label,
+              ...assigns.map((a) => [a.tag, a.fullName].filter(Boolean).join(" ")),
+            ],
           });
         }
       }
@@ -1161,33 +1201,40 @@ export function GlobalWeekGrid({
         });
       }
       cells.push({
-            date:dayIso,
+        date: dayIso,
         key: "nhh-" + dayIso,
         staff: uniqueStaff,
-        parts: ["NHH New Hall on call", ...uniqueStaff.map(s=>s.fullName)],
+        parts: ["NHH New Hall on call", ...uniqueStaff.map((s) => s.fullName)],
       });
     }
     return cells;
   }, [days, nhhOncall, staffMap]);
 
-  const lateRows=useMemo(()=>outOfHoursRows(lateQuery.data??[],staffMap,days.map(iso)),[lateQuery.data,staffMap,days]);
-  const [lateOnly,setLateOnly]=useState(false);
+  const lateRows = useMemo(
+    () => outOfHoursRows(lateQuery.data ?? [], staffMap, days.map(iso)),
+    [lateQuery.data, staffMap, days],
+  );
+  const [lateOnly, setLateOnly] = useState(false);
 
-  const grid=useRef<HTMLDivElement>(null);
-  const matches=useMemo(()=>{
-    const hits=new Set<string>();
-    if(!searchTokens.length)return hits;
-    if(!lateOnly){
-      for(const row of theatreRows) for(const c of row.cells)
-        if(c.hasSession && cellMatchesSearch(searchTokens,c.parts))hits.add(c.key);
-      for(const row of [...spaAdminRows,...extraRows])for(const c of row.cells)
-        if(c.assigns.length && cellMatchesSearch(searchTokens,c.parts))hits.add(c.key);
+  const grid = useRef<HTMLDivElement>(null);
+  const matches = useMemo(() => {
+    const hits = new Set<string>();
+    if (!searchTokens.length) return hits;
+    if (!lateOnly) {
+      for (const row of theatreRows)
+        for (const c of row.cells)
+          if (c.hasSession && cellMatchesSearch(searchTokens, c.parts)) hits.add(c.key);
+      for (const row of [...spaAdminRows, ...extraRows])
+        for (const c of row.cells)
+          if (c.assigns.length && cellMatchesSearch(searchTokens, c.parts)) hits.add(c.key);
     }
-    for(const c of nhhRow)if(c.staff.length && cellMatchesSearch(searchTokens,c.parts))hits.add(c.key);
-    for (const row of lateRows)for(const c of row.cells)
-      if(c.parts.some(part=>cellMatchesSearch(searchTokens,[part])))hits.add(c.key);
+    for (const c of nhhRow)
+      if (c.staff.length && cellMatchesSearch(searchTokens, c.parts)) hits.add(c.key);
+    for (const row of lateRows)
+      for (const c of row.cells)
+        if (c.parts.some((part) => cellMatchesSearch(searchTokens, [part]))) hits.add(c.key);
     return hits;
-  },[searchTokens,lateOnly,theatreRows,spaAdminRows,extraRows,nhhRow,lateRows]);
+  }, [searchTokens, lateOnly, theatreRows, spaAdminRows, extraRows, nhhRow, lateRows]);
   const problem = queryProblem(
     [
       theatresQuery,
@@ -1205,211 +1252,287 @@ export function GlobalWeekGrid({
   if (problem) return problem;
   return (
     <div className="min-w-0 space-y-3">
-    <RotaWeekEvidence start={startIso} end={endIso}/>
-    <Card className="min-w-0 overflow-hidden">
-      <CardContent className="p-0">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
-          <Button type="button" className="min-h-11" variant={lateOnly?"default":"outline"} aria-pressed={lateOnly} onClick={()=>setLateOnly(v=>!v)}>Evenings, nights &amp; NHH only</Button>
-          {!lateOnly && <><div className="text-xs text-muted-foreground">
-            {tutorialHighlights.total > 0
-              ? `${tutorialHighlights.total} tutorial session${tutorialHighlights.total === 1 ? "" : "s"} in view`
-              : "No tutorial sessions in this view"}
-          </div>
-          <Button
-            type="button"
-            size="sm"
-            variant={highlightTutorials ? "default" : "outline"}
-            onClick={() => setHighlightTutorials((v) => !v)}
-            className="min-h-11 gap-1.5"
-            aria-pressed={highlightTutorials}
-            data-testid="toggle-tutorial-highlight"
-          >
-            <GraduationCap className="h-3.5 w-3.5" />
-            {highlightTutorials ? "Tutorial overlay on" : "Tutorial overlay off"}
-          </Button></>}
-          {searchTokens.length>0 && <CalendarMatches key={searchQuery+startIso+endIso+lateOnly+Array.from(matches).join()} count={matches.size} grid={grid}/>}
-        </div>
-        <div ref={grid} key={startIso+"-"+endIso} role="region" aria-label="Scrollable rota" tabIndex={0}
-        className="isolate max-h-[68dvh] overflow-auto scroll-pl-28 scroll-pt-20 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
-        <table className="min-w-full border-separate border-spacing-0 text-xs [&_tbody_th]:sticky [&_tbody_th]:left-0 [&_tbody_th]:z-10 [&_tbody_th]:w-28 [&_tbody_th]:min-w-24 [&_tbody_th]:max-w-28 [&_tbody_th]:bg-card [&_tbody_th]:text-left [&_td[data-match]]:ring-2 [&_td[data-match]]:ring-inset [&_td[data-match]]:ring-primary [&_td[data-current][data-match]]:bg-accent [&_td[data-current][data-match]]:ring-4">
-          <caption className="sr-only">Department rota. Evening and night duties are shown on their start date.</caption>
-          <thead className="sticky top-0 z-20 bg-card">
-            <tr>
-              <th scope="col" className="sticky left-0 z-10 border-b border-r bg-card p-2 text-left font-medium w-28">Location or duty</th>
-              {days.map((d) => {
-                const dayIso = iso(d);
-                const dayCount = tutorialHighlights.perDay.get(dayIso) ?? 0;
-                const hit = highlightTutorials && dayCount > 0;
-                return (
-                  <th
-                    key={dayIso}
-                    colSpan={2} scope="colgroup"
-                    className={cn(
-                      "border-b border-r p-2 text-center font-medium",
-                      hit && "bg-amber-500/10 text-amber-900 dark:text-amber-100",
-                    )}
-                    data-testid={hit ? `tutorial-day-${dayIso}` : undefined}
-                  >
-                    <span className="inline-flex items-center gap-1.5">
-                      {fmt(d)}
-                      {hit && (
-                        <Badge
-                          variant="outline"
-                          className="h-4 gap-1 border-amber-500/50 bg-amber-500/15 px-1 text-[10px] text-amber-900 dark:text-amber-100"
-                          title={`${dayCount} tutorial session${dayCount === 1 ? "" : "s"} on this day`}
-                        >
-                          <GraduationCap className="h-2.5 w-2.5" />
-                          {dayCount}
-                        </Badge>
-                      )}
-                    </span>
-                  </th>
-                );
-              })}
-            </tr>
-            {!lateOnly && <tr className="text-muted-foreground">
-              <th className="sticky left-0 z-10 border-b border-r bg-card p-1"><span className="sr-only">Session</span></th>
-              {days.flatMap((d) => {
-                const dayIso = iso(d);
-                const amHit =
-                  highlightTutorials && (tutorialHighlights.perHalf.get(`${dayIso}|am`) ?? 0) > 0;
-                const pmHit =
-                  highlightTutorials && (tutorialHighlights.perHalf.get(`${dayIso}|pm`) ?? 0) > 0;
-                return [
-                  <th
-                    key={dayIso + "am"}
-                    className={cn(
-                      "border-b p-1 font-normal",
-                      amHit && "bg-amber-500/10 ring-1 ring-inset ring-amber-500/40",
-                    )}
-                  >
-                    <SessionChip half="am" />
-                  </th>,
-                  <th
-                    key={dayIso + "pm"}
-                    className={cn(
-                      "border-b border-r p-1 font-normal",
-                      pmHit && "bg-amber-500/10 ring-1 ring-inset ring-amber-500/40",
-                    )}
-                  >
-                    <SessionChip half="pm" />
-                  </th>,
-                ];
-              })}
-            </tr>}
-          </thead>
-          <tbody>
-           {!lateOnly && <>
-            {theatreRows.map(({ theatre: t, cells }) => (
-              <tr key={t.id} className="align-top">
-                <th scope="row" className="border-r p-2 font-medium [overflow-wrap:anywhere]">
-                  {t.name}
-                  <div className="text-[10px] text-muted-foreground">
-                    {t.kind === "main"
-                      ? "Main"
-                      : t.kind === "day_surgery"
-                        ? "Day surgery"
-                        : "Private (NHH)"}
-                  </div>
-                </th>
-                {cells.map((c) => (
-                  <td
-                    key={c.key} data-match={matches.has(c.key)||undefined}
-                    className={cn(
-                      "min-w-32 max-w-52 border-b p-1.5 align-top transition-colors",
-                      c.isPm ? "border-r" : "border-r border-r-border/30",
-                      c.hasSession && c.tone.cell,
-
-                    )}
-                  >
-                    <TheatreCellContent model={c} />
-                  </td>
-                ))}
-              </tr>
-            ))}
-            {/* SPA and Admin sessions — non-clinical, broken down per AM/PM. */}
-            {spaAdminRows.map(({ row, cells }) => (
-              <tr key={row.key} className={cn("align-top", row.tint)}>
-                <th scope="row" className="border-r border-t p-2 font-medium [overflow-wrap:anywhere]">
-                  {row.label}
-                  <div className="text-[10px] text-muted-foreground">{row.sub}</div>
-                </th>
-                {cells.map((c) => (
-                  <td
-                    key={c.key} data-match={matches.has(c.key)||undefined}
-                    className={cn(
-                      "min-w-32 max-w-52 border-b border-t p-1.5 align-top",
-                      c.isPm ? "border-r" : "border-r border-r-border/30",
-
-                    )}
-                  >
-                    <StaffListCellContent model={c} />
-                  </td>
-                ))}
-              </tr>
-            ))}
-            {/* Consultant in charge / Obstetrics / ICU / On-call rows. */}
-            {extraRows.map(({ row, cells }) => (
-              <tr key={row.key} className={cn("align-top", row.tint)}>
-                <th scope="row" className="border-r border-t p-2 font-medium [overflow-wrap:anywhere]">
-                  {row.label}
-                  <div className="text-[10px] text-muted-foreground">{row.sub}</div>
-                </th>
-                {cells.map((c) => (
-                  <td
-                    key={c.key} data-match={matches.has(c.key)||undefined}
-                    className={cn(
-                      "min-w-32 max-w-52 border-b border-t p-1.5 align-top",
-                      c.isPm ? "border-r" : "border-r border-r-border/30",
-
-                    )}
-                  >
-                    <StaffListCellContent model={c} />
-                  </td>
-                ))}
-              </tr>
-            ))}
-            </>}
-            {/* NHH 1st On-call — out-of-hours cover for New Hall Hospital.
-                Spans the whole day so we render one cell per date (colSpan=2). */}
-            <tr className="align-top bg-purple-500/5">
-              <th scope="row" className="border-r border-t p-2 font-medium [overflow-wrap:anywhere]">
-                NHH 1st On-call
-                <div className="text-[10px] text-muted-foreground">Out of hours</div>
-              </th>
-              {nhhRow.map((c) => (
-                <td
-                  key={c.key} data-match={matches.has(c.key)||undefined}
-                  colSpan={2}
-                  className={cn(
-                    "min-w-32 max-w-52 border-b border-t border-r p-1.5 align-top",
-
-                  )}
+      <RotaWeekEvidence start={startIso} end={endIso} />
+      <Card className="min-w-0 overflow-hidden">
+        <CardContent className="p-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
+            <Button
+              type="button"
+              className="min-h-11"
+              variant={lateOnly ? "default" : "outline"}
+              aria-pressed={lateOnly}
+              onClick={() => setLateOnly((v) => !v)}
+            >
+              Evenings, nights &amp; NHH only
+            </Button>
+            {!lateOnly && (
+              <>
+                <div className="text-xs text-muted-foreground">
+                  {tutorialHighlights.total > 0
+                    ? `${tutorialHighlights.total} tutorial session${tutorialHighlights.total === 1 ? "" : "s"} in view`
+                    : "No tutorial sessions in this view"}
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={highlightTutorials ? "default" : "outline"}
+                  onClick={() => setHighlightTutorials((v) => !v)}
+                  className="min-h-11 gap-1.5"
+                  aria-pressed={highlightTutorials}
+                  data-testid="toggle-tutorial-highlight"
                 >
-                  <NhhCellContent model={c} />
-                </td>
-              ))}
-            </tr>
-            {lateRows.map(row=><tr key={row.slot} className="align-top bg-info-muted/40">
-              <th scope="row" className="border-r border-t p-2 font-medium">{row.label}
-                <div className="text-[11px] font-normal text-muted-foreground">{row.slot==="night"?"Start date":"Evening duties"}</div>
-              </th>
-              {row.cells.map(c=><td key={c.key} data-match={matches.has(c.key)||undefined} colSpan={2} className="min-w-52 max-w-72 border-b border-t border-r p-2 align-top"><LateCellContent model={c}/></td>)}
-            </tr>)}
-          </tbody>
-        </table></div>
-      </CardContent>
-    </Card>
+                  <GraduationCap className="h-3.5 w-3.5" />
+                  {highlightTutorials ? "Tutorial overlay on" : "Tutorial overlay off"}
+                </Button>
+              </>
+            )}
+            {searchTokens.length > 0 && (
+              <CalendarMatches
+                key={searchQuery + startIso + endIso + lateOnly + Array.from(matches).join()}
+                count={matches.size}
+                grid={grid}
+              />
+            )}
+          </div>
+          <div
+            ref={grid}
+            key={startIso + "-" + endIso}
+            role="region"
+            aria-label="Scrollable rota"
+            tabIndex={0}
+            className="isolate max-h-[68dvh] overflow-auto scroll-pl-28 scroll-pt-20 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          >
+            <table className="min-w-full border-separate border-spacing-0 text-xs [&_tbody_th]:sticky [&_tbody_th]:left-0 [&_tbody_th]:z-10 [&_tbody_th]:w-28 [&_tbody_th]:min-w-24 [&_tbody_th]:max-w-28 [&_tbody_th]:bg-card [&_tbody_th]:text-left [&_td[data-match]]:ring-2 [&_td[data-match]]:ring-inset [&_td[data-match]]:ring-primary [&_td[data-current][data-match]]:bg-accent [&_td[data-current][data-match]]:ring-4">
+              <caption className="sr-only">
+                Department rota. Evening and night duties are shown on their start date.
+              </caption>
+              <thead className="sticky top-0 z-20 bg-card">
+                <tr>
+                  <th
+                    scope="col"
+                    className="sticky left-0 z-10 border-b border-r bg-card p-2 text-left font-medium w-28"
+                  >
+                    Location or duty
+                  </th>
+                  {days.map((d) => {
+                    const dayIso = iso(d);
+                    const dayCount = tutorialHighlights.perDay.get(dayIso) ?? 0;
+                    const hit = highlightTutorials && dayCount > 0;
+                    return (
+                      <th
+                        key={dayIso}
+                        colSpan={2}
+                        scope="colgroup"
+                        className={cn(
+                          "border-b border-r p-2 text-center font-medium",
+                          hit && "bg-amber-500/10 text-amber-900 dark:text-amber-100",
+                        )}
+                        data-testid={hit ? `tutorial-day-${dayIso}` : undefined}
+                      >
+                        <span className="inline-flex items-center gap-1.5">
+                          {fmt(d)}
+                          {hit && (
+                            <Badge
+                              variant="outline"
+                              className="h-4 gap-1 border-amber-500/50 bg-amber-500/15 px-1 text-[10px] text-amber-900 dark:text-amber-100"
+                              title={`${dayCount} tutorial session${dayCount === 1 ? "" : "s"} on this day`}
+                            >
+                              <GraduationCap className="h-2.5 w-2.5" />
+                              {dayCount}
+                            </Badge>
+                          )}
+                        </span>
+                      </th>
+                    );
+                  })}
+                </tr>
+                {!lateOnly && (
+                  <tr className="text-muted-foreground">
+                    <th className="sticky left-0 z-10 border-b border-r bg-card p-1">
+                      <span className="sr-only">Session</span>
+                    </th>
+                    {days.flatMap((d) => {
+                      const dayIso = iso(d);
+                      const amHit =
+                        highlightTutorials &&
+                        (tutorialHighlights.perHalf.get(`${dayIso}|am`) ?? 0) > 0;
+                      const pmHit =
+                        highlightTutorials &&
+                        (tutorialHighlights.perHalf.get(`${dayIso}|pm`) ?? 0) > 0;
+                      return [
+                        <th
+                          key={dayIso + "am"}
+                          className={cn(
+                            "border-b p-1 font-normal",
+                            amHit && "bg-amber-500/10 ring-1 ring-inset ring-amber-500/40",
+                          )}
+                        >
+                          <SessionChip half="am" />
+                        </th>,
+                        <th
+                          key={dayIso + "pm"}
+                          className={cn(
+                            "border-b border-r p-1 font-normal",
+                            pmHit && "bg-amber-500/10 ring-1 ring-inset ring-amber-500/40",
+                          )}
+                        >
+                          <SessionChip half="pm" />
+                        </th>,
+                      ];
+                    })}
+                  </tr>
+                )}
+              </thead>
+              <tbody>
+                {!lateOnly && (
+                  <>
+                    {theatreRows.map(({ theatre: t, cells }) => (
+                      <tr key={t.id} className="align-top">
+                        <th
+                          scope="row"
+                          className="border-r p-2 font-medium [overflow-wrap:anywhere]"
+                        >
+                          {t.name}
+                          <div className="text-[10px] text-muted-foreground">
+                            {t.kind === "main"
+                              ? "Main"
+                              : t.kind === "day_surgery"
+                                ? "Day surgery"
+                                : "Private (NHH)"}
+                          </div>
+                        </th>
+                        {cells.map((c) => (
+                          <td
+                            key={c.key}
+                            data-match={matches.has(c.key) || undefined}
+                            className={cn(
+                              "min-w-32 max-w-52 border-b p-1.5 align-top transition-colors",
+                              c.isPm ? "border-r" : "border-r border-r-border/30",
+                              c.hasSession && c.tone.cell,
+                            )}
+                          >
+                            <TheatreCellContent model={c} />
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                    {/* SPA and Admin sessions — non-clinical, broken down per AM/PM. */}
+                    {spaAdminRows.map(({ row, cells }) => (
+                      <tr key={row.key} className={cn("align-top", row.tint)}>
+                        <th
+                          scope="row"
+                          className="border-r border-t p-2 font-medium [overflow-wrap:anywhere]"
+                        >
+                          {row.label}
+                          <div className="text-[10px] text-muted-foreground">{row.sub}</div>
+                        </th>
+                        {cells.map((c) => (
+                          <td
+                            key={c.key}
+                            data-match={matches.has(c.key) || undefined}
+                            className={cn(
+                              "min-w-32 max-w-52 border-b border-t p-1.5 align-top",
+                              c.isPm ? "border-r" : "border-r border-r-border/30",
+                            )}
+                          >
+                            <StaffListCellContent model={c} />
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                    {/* Consultant in charge / Obstetrics / ICU / On-call rows. */}
+                    {extraRows.map(({ row, cells }) => (
+                      <tr key={row.key} className={cn("align-top", row.tint)}>
+                        <th
+                          scope="row"
+                          className="border-r border-t p-2 font-medium [overflow-wrap:anywhere]"
+                        >
+                          {row.label}
+                          <div className="text-[10px] text-muted-foreground">{row.sub}</div>
+                        </th>
+                        {cells.map((c) => (
+                          <td
+                            key={c.key}
+                            data-match={matches.has(c.key) || undefined}
+                            className={cn(
+                              "min-w-32 max-w-52 border-b border-t p-1.5 align-top",
+                              c.isPm ? "border-r" : "border-r border-r-border/30",
+                            )}
+                          >
+                            <StaffListCellContent model={c} />
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </>
+                )}
+                {/* NHH 1st On-call — out-of-hours cover for New Hall Hospital.
+                Spans the whole day so we render one cell per date (colSpan=2). */}
+                <tr className="align-top bg-purple-500/5">
+                  <th
+                    scope="row"
+                    className="border-r border-t p-2 font-medium [overflow-wrap:anywhere]"
+                  >
+                    NHH 1st On-call
+                    <div className="text-[10px] text-muted-foreground">Out of hours</div>
+                  </th>
+                  {nhhRow.map((c) => (
+                    <td
+                      key={c.key}
+                      data-match={matches.has(c.key) || undefined}
+                      colSpan={2}
+                      className={cn("min-w-32 max-w-52 border-b border-t border-r p-1.5 align-top")}
+                    >
+                      <NhhCellContent model={c} />
+                    </td>
+                  ))}
+                </tr>
+                {lateRows.map((row) => (
+                  <tr key={row.slot} className="align-top bg-info-muted/40">
+                    <th scope="row" className="border-r border-t p-2 font-medium">
+                      {row.label}
+                      <div className="text-[11px] font-normal text-muted-foreground">
+                        {row.slot === "night" ? "Start date" : "Evening duties"}
+                      </div>
+                    </th>
+                    {row.cells.map((c) => (
+                      <td
+                        key={c.key}
+                        data-match={matches.has(c.key) || undefined}
+                        colSpan={2}
+                        className="min-w-52 max-w-72 border-b border-t border-r p-2 align-top"
+                      >
+                        <LateCellContent model={c} />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }
 
 /* --------------------- Per-staff week view --------------------- */
 
-export function StaffWeekView({staffId,focusDate,onWeekChange}:{staffId:string;focusDate?:string;onWeekChange?:(day:Date)=>void}) {
-  const [localWeek,setLocalWeek]=useState(()=>startOfWeek(rotaDay()));
-  const weekStart=useMemo(()=>focusDate ? startOfWeek(rotaDay(focusDate)):localWeek,[focusDate,localWeek]);
-  const setWeekStart=onWeekChange??setLocalWeek;
+export function StaffWeekView({
+  staffId,
+  focusDate,
+  onWeekChange,
+}: {
+  staffId: string;
+  focusDate?: string;
+  onWeekChange?: (day: Date) => void;
+}) {
+  const [localWeek, setLocalWeek] = useState(() => startOfWeek(rotaDay()));
+  const weekStart = useMemo(
+    () => (focusDate ? startOfWeek(rotaDay(focusDate)) : localWeek),
+    [focusDate, localWeek],
+  );
+  const setWeekStart = onWeekChange ?? setLocalWeek;
   const [expandedDays, setExpandedDays] = useState<Set<string>>(new Set());
   const toggleDay = (dayIso: string) => {
     setExpandedDays((prev) => {
@@ -1605,7 +1728,14 @@ export function StaffWeekView({staffId,focusDate,onWeekChange}:{staffId:string;f
           const isToday = dayIso === today;
           const isExpanded = expandedDays.has(dayIso);
           return (
-            <Card key={dayIso} className={cn("min-w-0", isToday && "ring-2 ring-primary", focusDate===dayIso && "border-primary bg-primary/5")}>
+            <Card
+              key={dayIso}
+              className={cn(
+                "min-w-0",
+                isToday && "ring-2 ring-primary",
+                focusDate === dayIso && "border-primary bg-primary/5",
+              )}
+            >
               <CardContent className="space-y-2 p-3">
                 <button
                   type="button"
@@ -1618,7 +1748,11 @@ export function StaffWeekView({staffId,focusDate,onWeekChange}:{staffId:string;f
                   className="flex min-h-11 w-full items-center justify-between gap-1 rounded text-left text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span>{fmt(d)}</span>
-                  {isToday ? <Badge>Today</Badge>:focusDate===dayIso?<Badge variant="outline">Selected</Badge>:null}
+                  {isToday ? (
+                    <Badge>Today</Badge>
+                  ) : focusDate === dayIso ? (
+                    <Badge variant="outline">Selected</Badge>
+                  ) : null}
                   {entries.length > 0 &&
                     (isExpanded ? (
                       <ChevronUp className="size-4" />
@@ -1824,12 +1958,12 @@ export function DutyTypeLegend() {
     },
     { label: "ICU", sub: "Consultant and trainee cover", swatch: "bg-cyan-500/40" },
     {
-      label:"On-call",sub:"General consultant, registrar and SHO",swatch:"bg-warning-muted"},
-    {label:"Tutorials",sub:"Consultant and SAS teaching sessions",swatch:"bg-warning-muted"},
-    {label: "NHH 1st on-call",
-      sub: "New Hall Hospital cover",
-      swatch: "bg-purple-500/40",
+      label: "On-call",
+      sub: "General consultant, registrar and SHO",
+      swatch: "bg-warning-muted",
     },
+    { label: "Tutorials", sub: "Consultant and SAS teaching sessions", swatch: "bg-warning-muted" },
+    { label: "NHH 1st on-call", sub: "New Hall Hospital cover", swatch: "bg-purple-500/40" },
     {
       label: "Evenings and nights",
       sub: "All recorded duties by start date, with NHH in its own row",
@@ -1838,7 +1972,10 @@ export function DutyTypeLegend() {
   ];
   const excluded: Array<{ label: string; sub: string }> = [
     { label: "Leave", sub: "Approved/pending leave is shown on staff views, not counted as duty" },
-    { label: "Non-work markers", sub: "A blank cell means no matching entry was found. Check CLWRota before assuming someone is free." },
+    {
+      label: "Non-work markers",
+      sub: "A blank cell means no matching entry was found. Check CLWRota before assuming someone is free.",
+    },
   ];
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
