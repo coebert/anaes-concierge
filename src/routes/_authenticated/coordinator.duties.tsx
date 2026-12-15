@@ -572,7 +572,8 @@ function DutyEditor() {
           >
             {onCallGroup(duty.type) && (
               <p className="mb-2 text-xs text-muted-foreground">
-                Only confirmed doctors appear. Blank slots alone cannot establish a cover gap.
+                Only confirmed group members can be added manually. Check blank slots against
+                CLWRota.
               </p>
             )}
             <table className="w-full border-collapse text-xs">
