@@ -36,6 +36,7 @@ export interface AccessRequestRow {
 export interface AuthAccount {
   email: string | null;
   confirmed: boolean;
+  invited: boolean;
   bannedUntil: string | null;
   deleted: boolean;
 }
@@ -58,6 +59,7 @@ export interface DecideDeps {
   /** UPDATE … WHERE id = ? AND status = 'pending' RETURNING id. */
   claimPending(
     id: string,
+    expectedEmail: string,
     patch: {
       status: AccessDecision;
       decided_at: string;
@@ -85,7 +87,8 @@ export async function classifyApprovalTarget(deps: DecideDeps, email: string): P
     kind: "blocked",
     reason,
   });
-  const found = await deps.findProfileIdByEmail(email);
+  if (!norm(email)) return blocked("account_mismatch");
+  const found = await deps.findProfileIdByEmail(norm(email));
   if (found.error) return blocked("unavailable");
   if (!found.data) return { kind: "invite" }; // nobody on record: ordinary new user
 
@@ -97,8 +100,9 @@ export async function classifyApprovalTarget(deps: DecideDeps, email: string): P
   if (profile.error || !profile.data) return blocked("unavailable");
   if (!profile.data.active || profile.data.departed) return blocked("account_inactive");
 
-  if (auth.notFound) return { kind: "invite" }; // imported placeholder: invite links it
-  if (auth.error || !auth.account) return blocked("unavailable");
+  if (auth.error) return blocked("unavailable");
+  if (auth.notFound && !auth.account && profile.data.roleCount === 0) return { kind: "invite" };
+  if (!auth.account || auth.notFound) return blocked("unavailable");
 
   const a = auth.account;
   if (!a.email || norm(a.email) !== norm(email)) return blocked("account_mismatch");
@@ -109,7 +113,24 @@ export async function classifyApprovalTarget(deps: DecideDeps, email: string): P
     if (Number.isNaN(until) || until > deps.now().getTime()) return blocked("account_inactive");
   }
   if (profile.data.roleCount < 1) return blocked("account_inactive");
+  if (!a.confirmed && !a.invited) return blocked("unavailable");
   return { kind: "existing", state: a.confirmed ? "already_registered" : "already_invited" };
+}
+
+/** Read-only, keyed by a recorded request. Never accept an arbitrary address. */
+export type AccountCheck =
+  | "activated"
+  | "awaiting_activation"
+  | "no_link"
+  | "review"
+  | "unavailable";
+export async function checkRequestAccount(deps: DecideDeps, id: string): Promise<AccountCheck> {
+  const loaded = await deps.loadRequest(id);
+  if (loaded.error || !loaded.data || loaded.data.status === "declined") return "unavailable";
+  const target = await classifyApprovalTarget(deps, loaded.data.email);
+  if (target.kind === "blocked") return target.reason === "unavailable" ? "unavailable" : "review";
+  if (target.kind === "invite") return "no_link";
+  return target.state === "already_registered" ? "activated" : "awaiting_activation";
 }
 
 export async function decideAccessRequestCore(
@@ -128,7 +149,7 @@ export async function decideAccessRequestCore(
     if (target.kind === "blocked") return { ok: false, reason: target.reason };
   }
 
-  const won = await deps.claimPending(req.id, {
+  const won = await deps.claimPending(req.id, req.email, {
     status: input.decision,
     decided_at: deps.now().toISOString(),
     decided_by: input.adminId,
@@ -178,6 +199,12 @@ export interface AdminClientLike {
 type Res<T> = PromiseLike<{ data: T | null; error: unknown }>;
 interface Q<T> {
   select(cols: string): Q<T>;
+  select(
+    cols: string,
+    opts: { head: true; count: "exact" },
+  ): {
+    eq(col: string, val: string): PromiseLike<{ error: unknown; count: number | null }>;
+  };
   update(patch: Record<string, unknown>): Q<T>;
   eq(col: string, val: string): Q<T> & Res<T[]>;
   maybeSingle(): Res<T>;
@@ -200,7 +227,8 @@ export function supabaseDecideDeps(admin: AdminClientLike): DecideDeps {
       try {
         const { data, error } = await admin.auth.admin.getUserById(id);
         if (error) {
-          const notFound = error.status === 404 || error.code === "user_not_found";
+          const notFound =
+            error.code === "user_not_found" && (error.status === 404 || error.status === undefined);
           return { account: null, notFound, error: notFound ? null : error };
         }
         const u = data?.user;
@@ -209,7 +237,8 @@ export function supabaseDecideDeps(admin: AdminClientLike): DecideDeps {
         return {
           account: {
             email: str("email"),
-            confirmed: Boolean(str("email_confirmed_at") ?? str("confirmed_at")),
+            confirmed: Boolean(str("email_confirmed_at")),
+            invited: Boolean(str("invited_at")),
             bannedUntil: str("banned_until"),
             deleted: Boolean(str("deleted_at")),
           },
@@ -226,25 +255,28 @@ export function supabaseDecideDeps(admin: AdminClientLike): DecideDeps {
           .select("active, left_at")
           .eq("id", id)
           .maybeSingle(),
-        table<{ role: string }>("user_roles").select("role").eq("user_id", id),
+        table<{ role: string }>("user_roles")
+          .select("role", { head: true, count: "exact" })
+          .eq("user_id", id),
       ]);
-      if (prof.error || roles.error || !prof.data) {
+      if (prof.error || roles.error || !prof.data || roles.count == null) {
         return { data: null, error: prof.error ?? roles.error ?? new Error("no profile") };
       }
       return {
         data: {
           active: prof.data.active === true,
           departed: Boolean(prof.data.left_at),
-          roleCount: (roles.data ?? []).length,
+          roleCount: roles.count,
         },
         error: null,
       };
     },
-    claimPending: async (id, patch) =>
+    claimPending: async (id, expectedEmail, patch) =>
       table<{ id: string }>("access_requests")
         .update(patch)
         .eq("id", id)
         .eq("status", "pending")
+        .eq("email", expectedEmail)
         .select("id")
         .maybeSingle(),
     invite: async (email, fullName) => {

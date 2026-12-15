@@ -1,4 +1,4 @@
-import type { DecideResult } from "./decide-access-request.server";
+import type { AccountCheck, DecideResult } from "./decide-access-request.server";
 
 export type DecisionFeedback = {
   tone: "success" | "info" | "warning" | "error";
@@ -34,8 +34,8 @@ export function describeDecision(r: DecideResult): DecisionFeedback {
           tone: "warning",
           message:
             r.cause === "account_exists"
-              ? "Approved, but no invitation was sent: a sign-in account already exists for this email that isn't linked to a staff record. Check the staff list before doing anything else."
-              : "Approved, but the invitation email could not be sent, so they have not been invited. Check the email address; if it's right, remove this request from History and ask them to request access again.",
+              ? "Approved. An account already exists. Check the account and staff profile before inviting anyone."
+              : "Approval saved. We couldn't confirm the invitation. Use Check account in History and verify the email in Staff before arranging an invitation.",
           refresh: true,
         };
     }
@@ -53,21 +53,32 @@ export function describeDecision(r: DecideResult): DecisionFeedback {
       return {
         tone: "error",
         message:
-          "Not approved: this email belongs to a staff record that is inactive, has left, is blocked or has no role. Sort that out in the staff list first. Nothing was sent.",
+          "Review the staff profile before approval. It may be inactive, blocked or missing a role. No invitation was sent.",
         refresh: false,
       };
     case "account_mismatch":
       return {
         tone: "error",
         message:
-          "Not approved: the staff record for this email is linked to an account with a different email address. Nothing was changed or sent.",
+          "The email on the linked account differs from this request. Check the staff profile before approving. Nothing was sent.",
         refresh: false,
       };
     case "unavailable":
       return {
         tone: "error",
-        message: "Couldn't check or save this just now. Nothing was changed or sent — try again.",
-        refresh: false,
+        message:
+          "We couldn’t verify the account or confirm the decision. Refresh the list and check the staff record before trying again.",
+        refresh: true,
       };
   }
 }
+
+export const accountFeedback: Record<AccountCheck, string> = {
+  activated: "Active staff account. Email confirmed.",
+  awaiting_activation:
+    "Awaiting activation. Ask them to open their existing invitation. If it has expired, they can use Forgot? on the sign-in page.",
+  no_link:
+    "No linked sign-in account found. Check the email in Staff before arranging an invitation.",
+  review: "Check the profile, role and email in Staff before proceeding.",
+  unavailable: "Account status unavailable. Refresh the list and try again.",
+};

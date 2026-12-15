@@ -105,6 +105,16 @@ export default function RotaGenerator() {
       } finally {
         setLoading(false);
       }
+      // Preserve explicit review of incomplete templates without dropping support for older exports.
+      if (
+        r.input.missingSheets?.length &&
+        !window.confirm(
+          "The following worksheets are missing from this workbook. " +
+            r.input.missingSheets.join(", ") +
+            ". Continuing will leave those tables empty. Import and review these inputs manually?",
+        )
+      )
+        return;
       change(r.input);
       setSourcePeriod(null);
       setNotice(

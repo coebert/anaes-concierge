@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  checkRequestAccount,
   decideAccessRequestCore,
   supabaseDecideDeps,
   type AccessRequestRow,
@@ -28,7 +29,13 @@ type World = {
   /** Runs just before the conditional update, to simulate a competing admin. */
   beforeClaim?: (w: World) => void;
 };
-const okAccount: AuthAccount = { email: EMAIL, confirmed: true, bannedUntil: null, deleted: false };
+const okAccount: AuthAccount = {
+  email: EMAIL,
+  confirmed: true,
+  invited: true,
+  bannedUntil: null,
+  deleted: false,
+};
 const okProfile: ProfileState = { active: true, departed: false, roleCount: 1 };
 const pending = (): AccessRequestRow => ({
   id: ID,
@@ -64,10 +71,10 @@ function world(w: World) {
         ? { data: null, error: new Error("db") }
         : { data: w.profile, error: null },
     // Same semantics as: UPDATE … WHERE id = ? AND status = 'pending' RETURNING id
-    claimPending: async (id, patch) => {
+    claimPending: async (id, expectedEmail, patch) => {
       w.beforeClaim?.(w);
       if (w.claimError) return { data: null, error: new Error("db") };
-      if (!w.row || w.row.id !== id || w.row.status !== "pending")
+      if (!w.row || w.row.id !== id || w.row.email !== expectedEmail || w.row.status !== "pending")
         return { data: null, error: null };
       w.row.status = patch.status;
       claims.push(patch);
@@ -339,11 +346,12 @@ describe("service-role adapter", () => {
       decided_by: ADMIN,
       decision_notes: null,
     };
-    await supabaseDecideDeps(admin).claimPending(ID, patch);
+    await supabaseDecideDeps(admin).claimPending(ID, EMAIL, patch);
     expect(calls).toEqual([
       ["access_requests.update", patch],
       ["access_requests.eq", "id", ID],
       ["access_requests.eq", "status", "pending"],
+      ["access_requests.eq", "email", EMAIL],
       ["access_requests.select", "id"],
     ]);
   });
@@ -372,6 +380,11 @@ describe("service-role adapter", () => {
     expect(empty.error).toBeTruthy();
   });
 
+  it("never treats a generic gateway 404 as proof of a missing account", async () => {
+    const { admin } = client({ authError: { status: 404 } });
+    expect((await supabaseDecideDeps(admin).getAuthAccount(PROFILE)).notFound).toBe(false);
+  });
+
   it("reads an unconfirmed invited account as not confirmed", async () => {
     const r = await supabaseDecideDeps(
       client({
@@ -381,8 +394,54 @@ describe("service-role adapter", () => {
     expect(r.account).toEqual({
       email: EMAIL,
       confirmed: false,
+      invited: true,
       bannedUntil: null,
       deleted: false,
     });
+  });
+});
+
+describe("one request and one staff identity", () => {
+  it.each([
+    [true, true, "activated"],
+    [false, true, "awaiting_activation"],
+    [false, false, "unavailable"],
+  ] as const)(
+    "checks history without sending or deciding, confirmed=%s invited=%s",
+    async (confirmed, invited, expected) => {
+      const t = world({
+        row: { ...pending(), status: "approved" },
+        profileId: PROFILE,
+        account: { ...okAccount, confirmed, invited },
+        profile: okProfile,
+      });
+      expect(await checkRequestAccount(t.deps, ID)).toBe(expected);
+      expect(t.invite).not.toHaveBeenCalled();
+      expect(t.claims).toHaveLength(0);
+    },
+  );
+  it("leaves a changed address for review", async () => {
+    const t = world({
+      row: pending(),
+      beforeClaim(w) {
+        if (w.row) w.row.email = "changed@example.invalid";
+      },
+    });
+    expect(await t.run("approved")).toEqual({ ok: false, reason: "unavailable" });
+    expect(t.invite).not.toHaveBeenCalled();
+    expect(t.claims).toHaveLength(0);
+  });
+  it("does not issue a new invite when a role exists but the sign-in account cannot be verified", async () => {
+    const t = world({ row: pending(), profileId: PROFILE, profile: okProfile, account: "missing" });
+    expect(await t.run("approved")).toEqual({ ok: false, reason: "unavailable" });
+    expect(t.invite).not.toHaveBeenCalled();
+    expect(t.claims).toHaveLength(0);
+  });
+  it("distinguishes unlinked requests, with no advice to destroy history", async () => {
+    const t = world({ row: pending() });
+    expect(await checkRequestAccount(t.deps, ID)).toBe("no_link");
+    const warning = describeDecision({ ok: true, outcome: "invite_failed", cause: "send_failed" });
+    expect(warning.message).not.toMatch(/delete|remove|request again/i);
+    expect(t.invite).not.toHaveBeenCalled();
   });
 });

@@ -12,9 +12,9 @@ Open [Anaesthesia Rota Ally in Base44](https://app.base44.com/apps/6afe19fdd050e
 
 **Selected operating model (14 December 2026): Base44 editing, existing live backend.** Maintain this GitHub-connected source in Base44; merge tested changes and publish through the existing Lovable project. The working CLWRota key stays in the original runtime. Supabase data, authentication, scheduled imports, email, calendars and notifications remain on their existing services. Keep them active and funded.
 
-The Excel checker and junior rota generator are being added to this same app at `/rota-checker` and `/rota-generator`. They process workbooks locally and export drafts; the optional planning seed uses the original database with coordinator checks.
+The Excel checker and junior rota generator are available in this same app at `/rota-checker` and `/rota-generator`. They process workbooks locally and export drafts; the optional planning seed uses the original database with coordinator checks.
 
-See [the hybrid operating and release guide](docs/base44-hybrid-operation-2026-12-14.md). The [earlier independent-backend migration record](docs/base44-migration-2026-12-12.md) and its [metadata inventory](docs/base44-migration-inventory.json) remain historical evidence; the separate native Base44 rewrite stays an inactive preview.
+See [the hybrid operating and release guide](docs/base44-hybrid-operation-2026-12-14.md). The [earlier independent-backend migration record](docs/base44-migration-2026-12-12.md) and its [metadata inventory](docs/base44-migration-inventory.json) remain historical evidence; the native migration snapshot is retained only for recovery. Keep it offline. The live app handles staff requests at [Access requests](https://anaes-concierge.lovable.app/admin/access-requests).
 
 ## Development
 
