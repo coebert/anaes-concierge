@@ -23,6 +23,8 @@ import { toast } from "sonner";
 import { Check, X, Trash2 } from "lucide-react";
 import { PageLoading } from "@/components/loading";
 import { formatDateTimeGB } from "@/lib/utils";
+import { QueryErrorNotice } from "@/components/query-state-notice";
+import { describeDecision } from "@/features/access-requests/decision-feedback";
 
 export const Route = createFileRoute("/_authenticated/admin/access-requests")({
   head: () => ({ meta: [{ title: "Access requests — Salisbury Anaesthetics Rota" }] }),
@@ -36,35 +38,38 @@ function AdminAccessRequestsPage() {
   const qc = useQueryClient();
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["access-requests"],
     queryFn: () => list(),
   });
 
   const decideMut = useMutation({
-    mutationFn: (vars: { id: string; decision: "approved" | "declined" }) =>
-      decide({ data: { ...vars, send_invite: true } }),
-    onSuccess: (res, vars) => {
-      if (res?.error) {
-        toast.error(res.error);
-        return;
-      }
-      toast.success(
-        vars.decision === "approved"
-          ? res?.inviteError
-            ? `Approved, but invite email failed: ${res.inviteError}`
-            : "Approved and invitation sent"
-          : "Request declined",
-      );
+    mutationFn: (vars: { id: string; decision: "approved" | "declined" }) => decide({ data: vars }),
+    onSuccess: (res) => {
+      const fb = describeDecision(res);
+      toast[fb.tone](fb.message, { duration: fb.tone === "success" ? 4000 : 12000 });
+      if (fb.refresh) void qc.invalidateQueries({ queryKey: ["access-requests"] });
+    },
+    onError: () =>
+      toast.error(
+        "Couldn't reach the server, so it's unclear whether this was saved. Reload the list before trying again.",
+        {
+          duration: 12000,
+        },
+      ),
+    onSettled: () => {
+      setBusyId(null);
       void qc.invalidateQueries({ queryKey: ["access-requests"] });
     },
-    onError: () => toast.error("Could not update request"),
-    onSettled: () => setBusyId(null),
   });
 
   const removeMut = useMutation({
     mutationFn: (id: string) => remove({ data: { id } }),
-    onSuccess: () => {
+    onSuccess: (res) => {
+      if (res && "error" in res && res.error) {
+        toast.error(res.error);
+        return;
+      }
       toast.success("Request removed");
       void qc.invalidateQueries({ queryKey: ["access-requests"] });
     },
@@ -80,7 +85,7 @@ function AdminAccessRequestsPage() {
     <div className="space-y-6 p-6">
       <PageHeader
         title="Access requests"
-        description="Approve people who have requested access. Approving sends them an invitation email."
+        description="Approve people who have requested access. Approving sends an invitation email, unless the person already has an account or an invitation."
       />
 
       <Card>
@@ -90,6 +95,12 @@ function AdminAccessRequestsPage() {
         <CardContent>
           {isLoading ? (
             <PageLoading />
+          ) : error && !data ? (
+            <QueryErrorNotice
+              error={null}
+              what="the access requests"
+              onRetry={() => void refetch()}
+            />
           ) : pending.length === 0 ? (
             <p className="text-sm text-muted-foreground">No pending requests.</p>
           ) : (
@@ -117,7 +128,7 @@ function AdminAccessRequestsPage() {
                     <TableCell className="text-right space-x-2">
                       <Button
                         size="sm"
-                        disabled={busyId === r.id}
+                        disabled={busyId !== null}
                         onClick={() => {
                           setBusyId(r.id);
                           decideMut.mutate({ id: r.id, decision: "approved" });
@@ -128,7 +139,7 @@ function AdminAccessRequestsPage() {
                       <Button
                         size="sm"
                         variant="outline"
-                        disabled={busyId === r.id}
+                        disabled={busyId !== null}
                         onClick={() => {
                           setBusyId(r.id);
                           decideMut.mutate({ id: r.id, decision: "declined" });
@@ -150,7 +161,13 @@ function AdminAccessRequestsPage() {
           <CardTitle>History ({decided.length})</CardTitle>
         </CardHeader>
         <CardContent>
-          {decided.length === 0 ? (
+          {error && !data ? (
+            <QueryErrorNotice
+              error={null}
+              what="the request history"
+              onRetry={() => void refetch()}
+            />
+          ) : decided.length === 0 ? (
             <p className="text-sm text-muted-foreground">No prior decisions.</p>
           ) : (
             <Table>
@@ -180,7 +197,7 @@ function AdminAccessRequestsPage() {
                       <Button
                         size="icon"
                         variant="ghost"
-                        disabled={busyId === r.id}
+                        disabled={busyId !== null}
                         onClick={() => {
                           setBusyId(r.id);
                           removeMut.mutate(r.id);
