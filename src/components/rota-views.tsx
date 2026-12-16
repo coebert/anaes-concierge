@@ -1532,10 +1532,12 @@ export function StaffWeekView({
   staffId,
   focusDate,
   onWeekChange,
+  onRequestLeave,
 }: {
   staffId: string;
   focusDate?: string;
   onWeekChange?: (day: Date) => void;
+  onRequestLeave?: (day: string) => void;
 }) {
   const [localWeek, setLocalWeek] = useState(() => startOfWeek(rotaDay()));
   const weekStart = useMemo(
@@ -1744,7 +1746,7 @@ export function StaffWeekView({
           )}
         </div>
       )}
-      <RotaWeekEvidence start={startIso} end={endIso} />
+      <RotaWeekEvidence start={iso(addDays(weekStart, -1))} end={endIso} />
       <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {week.map(({ day: d, date: dayIso, entries }) => {
           const dayLeave = (leave ?? []).filter(
@@ -1839,6 +1841,28 @@ export function StaffWeekView({
                     </div>
                   );
                 })}
+                {onRequestLeave &&
+                  (dayLeave.length ? (
+                    <Button
+                      asChild
+                      variant="ghost"
+                      size="sm"
+                      className="min-h-10 w-full text-primary"
+                    >
+                      <Link to="/leave">View my leave</Link>
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="min-h-10 w-full text-primary"
+                      onClick={() => onRequestLeave(dayIso)}
+                      aria-label={"Request leave for " + fmt(d)}
+                    >
+                      Request leave
+                    </Button>
+                  ))}
               </CardContent>
             </Card>
           );

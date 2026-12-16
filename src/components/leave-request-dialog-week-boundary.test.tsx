@@ -308,6 +308,22 @@ describe("Review a leave request", () => {
       expect.objectContaining({ conflict_notes: expect.stringMatching(/not verified/) }),
     );
   });
+  it("checks the date prefilled from My rota and keeps weekend duty checks available", async () => {
+    const user = userEvent.setup();
+    render(<LeaveRequestDialog open initialDate="2026-01-10" onOpenChange={() => {}} />);
+    expect(screen.getByText(/Estimated 0 working days/)).toBeTruthy();
+    await user.click(button("Check dates"));
+    expect(check).toHaveBeenCalledWith("user-1", "2026-01-10", "2026-01-10", null, null);
+    expect(insertSpy).not.toHaveBeenCalled();
+  });
+  it("protects against resubmission after a lost network response", async () => {
+    insertSpy.mockReturnValueOnce({ data: null, error: { message: "network" }, status: 0 });
+    const user = start();
+    await user.click(button("Check dates"));
+    await user.click(button("Submit request"));
+    expect(screen.getByRole("alert").textContent).toMatch(/check my leave/i);
+    expect(screen.queryByRole("button", { name: "Submit request" })).toBeNull();
+  });
   it("does not offer to submit twice when the insert cannot be confirmed", async () => {
     insertSpy.mockReturnValueOnce({ data: null, error: null });
     const user = start();

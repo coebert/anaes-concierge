@@ -14,7 +14,7 @@
  *     dominant label (theatre, etc.)
  */
 import { describe, it, expect } from "vitest";
-import { buildImpactPreview } from "@/components/leave-request-dialog";
+import { buildImpactPreview } from "@/features/leave/impact-preview";
 import {
   applyLeaveOverlay,
   buildCurrentPatternResponse,

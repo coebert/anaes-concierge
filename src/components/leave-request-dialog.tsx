@@ -31,13 +31,14 @@ import {
 import { validateHalfDayRange } from "@/features/leave/half-day-validation";
 import { useServerFn } from "@tanstack/react-start";
 import { notifyLeaveSubmitted } from "@/features/leave/leave-notifications.functions";
-import { addDaysIso } from "@/features/leave/leave-count";
+import { buildImpactPreview, type ImpactCell } from "@/features/leave/impact-preview";
 import { formatDateGB, formatShortDayMonthGB, cn } from "@/lib/utils";
 
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSubmitted?: () => void;
+  initialDate?: string;
 }
 
 const TYPES = [
@@ -50,76 +51,6 @@ const TYPES = [
   "other",
 ] as const;
 
-export interface ImpactCell {
-  before: string;
-  after: string;
-  changed: boolean;
-}
-export interface ImpactRow {
-  date: string;
-  weekend: boolean;
-  outOfHours: string[];
-  am: ImpactCell;
-  pm: ImpactCell;
-}
-
-export function buildImpactPreview(
-  startDate: string,
-  endDate: string,
-  halfDayStart: "am" | "pm" | null,
-  halfDayEnd: "am" | "pm" | null,
-  ownConflicts: LeaveConflict[],
-  ready: boolean,
-  limit = Infinity,
-): ImpactRow[] {
-  if (!ready || !startDate || !endDate || endDate < startDate) return [];
-
-  const byKey = new Map<string, string[]>();
-  for (const c of ownConflicts) {
-    const key =
-      (c.carryIn ? addDaysIso(c.date, 1) : c.date) +
-      "|" +
-      (c.session === "am" || c.session === "pm" ? c.session : "other");
-    const items = byKey.get(key) ?? [];
-    items.push(
-      c.session === "am" || c.session === "pm"
-        ? c.theatre || c.duty || "Rota session"
-        : describeConflict(c),
-    );
-    byKey.set(key, items);
-  }
-  const rows: ImpactRow[] = [];
-  const start = new Date(`${startDate}T00:00:00Z`);
-  const end = new Date(`${endDate}T00:00:00Z`);
-  for (let d = new Date(start); d <= end && rows.length < limit; d.setUTCDate(d.getUTCDate() + 1)) {
-    const iso = d.toISOString().slice(0, 10);
-    const dow = d.getUTCDay(); // 0 Sun, 6 Sat
-    const weekend = dow === 0 || dow === 6;
-
-    // Honour half-day markers: skip halves not covered by the leave.
-    const skipAm = iso === startDate && halfDayStart === "pm";
-    const skipPm = iso === endDate && halfDayEnd === "am";
-
-    const build = (half: "am" | "pm", skipped: boolean): ImpactCell => {
-      const listed = byKey.get(iso + "|" + half);
-      if (skipped || (weekend && !listed)) {
-        return { before: "—", after: "—", changed: false };
-      }
-      const before = listed?.join(", ") ?? "No duty recorded";
-      return { before, after: "On leave", changed: true };
-    };
-
-    rows.push({
-      date: iso,
-      weekend,
-      outOfHours: byKey.get(iso + "|other") ?? [],
-      am: build("am", skipAm),
-      pm: build("pm", skipPm),
-    });
-  }
-  return rows;
-}
-
 function ImpactCellView({ cell }: { cell: ImpactCell }) {
   if (!cell.changed) return <span className="text-muted-foreground">—</span>;
   return (
@@ -131,11 +62,11 @@ function ImpactCellView({ cell }: { cell: ImpactCell }) {
   );
 }
 
-export function LeaveRequestDialog({ open, onOpenChange, onSubmitted }: Props) {
+export function LeaveRequestDialog({ open, onOpenChange, onSubmitted, initialDate = "" }: Props) {
   const notify = useServerFn(notifyLeaveSubmitted);
   const { user } = useAuth();
   const [type, setType] = useState<(typeof TYPES)[number]>("annual");
-  const [startDate, setStartDate] = useState("");
+  const [startDate, setStartDate] = useState(initialDate);
   // Follow the start date until a separate end date is explicitly chosen.
   const [customEnd, setCustomEnd] = useState<string | null>(null);
   const endDate = customEnd ?? startDate;
@@ -168,14 +99,14 @@ export function LeaveRequestDialog({ open, onOpenChange, onSubmitted }: Props) {
     if (!open) {
       invalidateCheck();
       setReason("");
-      setStartDate("");
+      setStartDate(initialDate);
       setCustomEnd(null);
       setUnconfirmed(false);
       setHalfDayStart("none");
       setHalfDayEnd("none");
       setType("annual");
     }
-  }, [open]);
+  }, [open, initialDate]);
 
   useEffect(() => {
     if ((checked || review || unconfirmed) && !checking) {
@@ -228,6 +159,9 @@ export function LeaveRequestDialog({ open, onOpenChange, onSubmitted }: Props) {
     }
   };
 
+  const ownConflicts = (conflicts ?? []).filter((c) => c.type === "rota_assignment");
+  const otherConflicts = (conflicts ?? []).filter((c) => c.type === "other_leave");
+
   const submit = async () => {
     if (!user || !startDate || !endDate) return;
     if (!validation.ok || checking || submitting.current || unconfirmed || (!checked && !review))
@@ -241,7 +175,11 @@ export function LeaveRequestDialog({ open, onOpenChange, onSubmitted }: Props) {
           ? "Cover not verified. Check before deciding."
           : null;
     try {
-      const { data: inserted, error } = await supabase
+      const {
+        data: inserted,
+        error,
+        status,
+      } = await supabase
         .from("leave_requests")
         .insert({
           staff_id: user.id,
@@ -252,6 +190,11 @@ export function LeaveRequestDialog({ open, onOpenChange, onSubmitted }: Props) {
         })
         .select("id")
         .maybeSingle();
+      if (error && (status === 0 || status >= 500)) {
+        setUnconfirmed(true);
+        onSubmitted?.();
+        return;
+      }
       if (error) {
         toast.error("Could not submit the request. Please check the dates and try again.");
         return;
@@ -262,8 +205,8 @@ export function LeaveRequestDialog({ open, onOpenChange, onSubmitted }: Props) {
         return;
       }
       toast.success("Leave request submitted");
-      void notify({ data: { leaveId: inserted.id } }).catch((e) =>
-        console.error("notify failed", e),
+      void notify({ data: { leaveId: inserted.id } }).catch(() =>
+        toast.warning("Request saved. The notification could not be confirmed."),
       );
       onOpenChange(false);
       onSubmitted?.();
@@ -279,9 +222,6 @@ export function LeaveRequestDialog({ open, onOpenChange, onSubmitted }: Props) {
   const workingDays = validation.ok
     ? countWorkingDays(startDate, endDate, range.half_day_start, range.half_day_end)
     : 0;
-
-  const ownConflicts = (conflicts ?? []).filter((c) => c.type === "rota_assignment");
-  const otherConflicts = (conflicts ?? []).filter((c) => c.type === "other_leave");
 
   const impactRows = buildImpactPreview(
     startDate,

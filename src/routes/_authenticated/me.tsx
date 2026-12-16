@@ -2,6 +2,9 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useAuth } from "@/lib/auth-context";
+import { useQueryClient } from "@tanstack/react-query";
+import { LeaveRequestDialog } from "@/components/leave-request-dialog";
+import { refreshLeaveViews } from "@/features/leave/refresh-views";
 import { StaffWeekView } from "@/components/rota-views";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -28,6 +31,8 @@ export const Route = createFileRoute("/_authenticated/me")({
 
 function MyRotaPage() {
   const { user } = useAuth();
+  const qc = useQueryClient();
+  const [requestDate, setRequestDate] = useState<string>();
   if (!user) {
     return (
       <Card>
@@ -43,7 +48,18 @@ function MyRotaPage() {
           <Link to="/me/practice-summary">Practice summary for appraisal</Link>
         </Button>
       </div>
-      <StaffWeekView key={user.id} staffId={user.id} />
+      <StaffWeekView key={user.id} staffId={user.id} onRequestLeave={setRequestDate} />
+      {requestDate && (
+        <LeaveRequestDialog
+          key={user.id + requestDate}
+          open
+          initialDate={requestDate}
+          onOpenChange={(open) => {
+            if (!open) setRequestDate(undefined);
+          }}
+          onSubmitted={() => refreshLeaveViews(qc)}
+        />
+      )}
       <CalendarSubscribeCard key={"calendar-" + user.id} />
     </div>
   );
