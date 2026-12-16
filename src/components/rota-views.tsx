@@ -1709,7 +1709,7 @@ export function StaffWeekView({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <WeekPicker weekStart={weekStart} focusDate={focusDate} onChange={setWeekStart} />
-          {!focusDate && (
+          {(!focusDate || onRequestLeave) && (
             <Button asChild variant="outline" className="min-h-11">
               <Link
                 to="/calendar/staff/$staffId"
@@ -1717,7 +1717,7 @@ export function StaffWeekView({
                 search={{
                   date: startIso,
                   view: "week",
-                  focus: today >= startIso && today <= endIso ? today : startIso,
+                  focus: focusDate ?? (today >= startIso && today <= endIso ? today : startIso),
                 }}
               >
                 Monthly view

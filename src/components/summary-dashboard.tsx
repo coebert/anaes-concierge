@@ -209,7 +209,9 @@ export function SummaryDashboard({ today }: { today: string }) {
                   onRetry={() => void rLoadingRetry()}
                 />
               ) : days.length === 0 ? (
-                <div className="text-sm text-muted-foreground">No weekdays in the next 7 days.</div>
+                <div className="text-sm text-muted-foreground">
+                  No assessment available for this week. Check CLWRota.
+                </div>
               ) : (
                 <>
                   <div className="flex flex-wrap gap-2">
@@ -370,18 +372,18 @@ export function SummaryDashboard({ today }: { today: string }) {
               )}
             </CardContent>
           </Card>
-          {/* Solo trainee lists today */}
+          {/* Solo trainee assignments */}
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-base flex items-center gap-2">
                 <GraduationCap className="h-4 w-4 text-warning" />
-                Solo trainee lists today
+                Solo trainee assignments
                 <Badge variant="secondary" className="ml-auto">
                   {soloToday?.length ?? "—"}
                 </Badge>
               </CardTitle>
               <CardDescription>
-                Lists marked solo with no consultant or SAS doctor listed alongside.
+                Marked solo with no consultant or SAS doctor listed on the same theatre session.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-2">
@@ -403,7 +405,7 @@ export function SummaryDashboard({ today }: { today: string }) {
                 />
               ) : (soloToday?.length ?? 0) === 0 ? (
                 <div className="text-sm text-muted-foreground">
-                  No solo trainee lists recorded today.
+                  No solo trainee assignments recorded today.
                 </div>
               ) : (
                 <ul className="space-y-1.5 text-sm">
@@ -434,7 +436,7 @@ export function SummaryDashboard({ today }: { today: string }) {
               SPA/admin counts as scheduled, so those people don't appear. */}
           <NotScheduledCard
             title="Consultants without a rota entry"
-            tone="text-success"
+            tone="text-muted-foreground"
             loading={nwLoading}
             error={nwLoadingErr && !notWorking ? nwLoadingErr : null}
             staleError={nwLoadingErr && notWorking ? nwLoadingErr : null}

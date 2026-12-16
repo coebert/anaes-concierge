@@ -26,6 +26,7 @@ import { addDaysIso } from "@/features/leave/leave-count";
 import { formatDateTimeGB } from "@/lib/utils";
 import { SummaryDashboard } from "@/components/summary-dashboard";
 import { QueryErrorNotice } from "@/components/query-state-notice";
+import { PersonalRotaCard, usePersonalDates } from "@/components/personal-rota-card";
 import { TodayInHospital } from "@/components/today-in-hospital";
 import { StatCard as Stat } from "@/components/stat-card";
 import { PageLoading } from "@/components/loading";
@@ -91,6 +92,7 @@ function Header({ subtitle }: { subtitle: string }) {
 /* ---------- AUDIT DASHBOARD (admin + coordinator) ---------- */
 function AuditDashboard({ clock }: DashboardProps) {
   const { today } = clock;
+  const personal = usePersonalDates(today);
   const in90 = addDaysIso(today, 89);
   const { hasRole, grade } = useAuth();
   const admin = hasRole("admin");
@@ -209,7 +211,8 @@ function AuditDashboard({ clock }: DashboardProps) {
         <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
           Coordinator tools
         </h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <PersonalRotaCard summary={personal} />
           <ActionCard
             to={admin ? "/coordinator/rota" : "/calendar"}
             icon={CalendarRange}
@@ -296,6 +299,7 @@ function AuditDashboard({ clock }: DashboardProps) {
 /* ---------- CONSULTANT / SAS ---------- */
 function ConsultantSasDashboard({ clock }: DashboardProps) {
   const { today } = clock;
+  const personal = usePersonalDates(today);
   const { user } = useAuth();
   const {
     data,
@@ -306,14 +310,7 @@ function ConsultantSasDashboard({ clock }: DashboardProps) {
     queryKey: ["consultant-dashboard", user?.id, today],
     refetchInterval: 300000,
     queryFn: async () => {
-      const in14 = addDaysIso(today, 13);
-      const [upcoming, pendingLeave, jobPlan] = await Promise.all([
-        supabase
-          .from("rota_assignments")
-          .select("id", { count: "exact", head: true })
-          .eq("staff_id", user!.id)
-          .gte("session_date", today)
-          .lte("session_date", in14),
+      const [pendingLeave, jobPlan] = await Promise.all([
         supabase
           .from("leave_requests")
           .select("id", { count: "exact", head: true })
@@ -326,9 +323,8 @@ function ConsultantSasDashboard({ clock }: DashboardProps) {
           .maybeSingle(),
       ]);
       // A failed count must not be shown as 0.
-      for (const r of [upcoming, pendingLeave, jobPlan]) if (r.error) throw r.error;
+      for (const r of [pendingLeave, jobPlan]) if (r.error) throw r.error;
       return {
-        upcoming: upcoming.count ?? 0,
         pendingLeave: pendingLeave.count ?? 0,
         jobPlan: jobPlan.data ?? null,
       };
@@ -347,13 +343,8 @@ function ConsultantSasDashboard({ clock }: DashboardProps) {
         />
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <ActionCard
-          to="/me"
-          icon={CalendarRange}
-          title="My rota"
-          body="Your upcoming theatre, on-call and SPA sessions."
-        />
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <PersonalRotaCard summary={personal} />
         <ActionCard
           to="/calendar"
           icon={CalendarDays}
@@ -373,14 +364,17 @@ function ConsultantSasDashboard({ clock }: DashboardProps) {
           body="Ask about your rota, swaps or job plan."
         />
       </div>
+      <TodayInHospital clock={clock} />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Sessions next 14 days" value={data?.upcoming ?? "—"} icon={CalendarRange} />
+        <Stat
+          label="Sessions next 14 days"
+          value={personal.data?.count ?? "—"}
+          icon={CalendarRange}
+        />
         <Stat label="Pending leave" value={data?.pendingLeave ?? "—"} icon={ClipboardList} />
         <Stat label="Total PAs" value={data?.jobPlan?.total_pas ?? "—"} icon={Briefcase} />
         <Stat label="LTFT %" value={data?.jobPlan?.ltft_percentage ?? "—"} icon={Stethoscope} />
       </div>
-
-      <TodayInHospital clock={clock} />
     </div>
   );
 }
@@ -388,6 +382,7 @@ function ConsultantSasDashboard({ clock }: DashboardProps) {
 /* ---------- TRAINEE ---------- */
 function TraineeDashboard({ clock }: DashboardProps) {
   const { today } = clock;
+  const personal = usePersonalDates(today);
   const { user } = useAuth();
   const {
     data,
@@ -398,14 +393,7 @@ function TraineeDashboard({ clock }: DashboardProps) {
     queryKey: ["trainee-dashboard", user?.id, today],
     refetchInterval: 300000,
     queryFn: async () => {
-      const in14 = addDaysIso(today, 13);
-      const [upcoming, pendingLeave, pastLogged, profile] = await Promise.all([
-        supabase
-          .from("rota_assignments")
-          .select("id", { count: "exact", head: true })
-          .eq("staff_id", user!.id)
-          .gte("session_date", today)
-          .lte("session_date", in14),
+      const [pendingLeave, pastLogged, profile] = await Promise.all([
         supabase
           .from("leave_requests")
           .select("id", { count: "exact", head: true })
@@ -420,9 +408,8 @@ function TraineeDashboard({ clock }: DashboardProps) {
         supabase.from("profiles").select("training_level").eq("id", user!.id).maybeSingle(),
       ]);
       // A failed count must not be shown as 0.
-      for (const r of [upcoming, pendingLeave, pastLogged, profile]) if (r.error) throw r.error;
+      for (const r of [pendingLeave, pastLogged, profile]) if (r.error) throw r.error;
       return {
-        upcoming: upcoming.count ?? 0,
         pendingLeave: pendingLeave.count ?? 0,
         pastLogged: pastLogged.count ?? 0,
         trainingLevel: profile.data?.training_level ?? null,
@@ -442,13 +429,8 @@ function TraineeDashboard({ clock }: DashboardProps) {
         />
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <ActionCard
-          to="/me"
-          icon={CalendarRange}
-          title="My rota"
-          body="Your upcoming sessions and supervisors."
-        />
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <PersonalRotaCard summary={personal} />
         <ActionCard
           to="/trainees"
           icon={GraduationCap}
@@ -468,14 +450,17 @@ function TraineeDashboard({ clock }: DashboardProps) {
           body="Ask about rotas, supervisors and curriculum."
         />
       </div>
+      <TodayInHospital clock={clock} />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Sessions next 14 days" value={data?.upcoming ?? "—"} icon={CalendarRange} />
+        <Stat
+          label="Sessions next 14 days"
+          value={personal.data?.count ?? "—"}
+          icon={CalendarRange}
+        />
         <Stat label="Pending leave" value={data?.pendingLeave ?? "—"} icon={ClipboardList} />
         <Stat label="Sessions logged" value={data?.pastLogged ?? "—"} icon={GraduationCap} />
         <Stat label="Training level" value={data?.trainingLevel ?? "—"} icon={Stethoscope} />
       </div>
-
-      <TodayInHospital clock={clock} />
     </div>
   );
 }

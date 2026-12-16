@@ -1,5 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { calendarDate } from "@/features/calendar/navigation";
+import { toISODateLocal } from "@/lib/utils";
 import { useServerFn } from "@tanstack/react-start";
 import { useAuth } from "@/lib/auth-context";
 import { useQueryClient } from "@tanstack/react-query";
@@ -27,10 +29,15 @@ import {
 export const Route = createFileRoute("/_authenticated/me")({
   head: () => ({ meta: [{ title: "My rota — Salisbury Anaesthetics Rota" }] }),
   component: MyRotaPage,
+  validateSearch: (raw: Record<string, unknown>): { date?: string } => ({
+    date: calendarDate(raw.date),
+  }),
 });
 
 function MyRotaPage() {
   const { user } = useAuth();
+  const { date } = Route.useSearch();
+  const navigate = Route.useNavigate();
   const qc = useQueryClient();
   const [requestDate, setRequestDate] = useState<string>();
   if (!user) {
@@ -48,7 +55,15 @@ function MyRotaPage() {
           <Link to="/me/practice-summary">Practice summary for appraisal</Link>
         </Button>
       </div>
-      <StaffWeekView key={user.id} staffId={user.id} onRequestLeave={setRequestDate} />
+      <StaffWeekView
+        key={user.id}
+        staffId={user.id}
+        focusDate={date}
+        onWeekChange={(day) =>
+          void navigate({ search: { date: toISODateLocal(day) }, resetScroll: false })
+        }
+        onRequestLeave={setRequestDate}
+      />
       {requestDate && (
         <LeaveRequestDialog
           key={user.id + requestDate}

@@ -242,7 +242,7 @@ export function LeaveRequestDialog({ open, onOpenChange, onSubmitted, initialDat
     >
       <DialogContent
         aria-describedby={undefined}
-        className="flex max-h-[calc(100dvh-1rem)] max-w-lg flex-col overflow-hidden p-4"
+        className="flex max-h-[calc(100dvh-1rem)] max-w-lg flex-col overflow-hidden p-4 max-[360px]:p-3"
       >
         <DialogHeader className="shrink-0 pr-8">
           <DialogTitle>Request leave</DialogTitle>
@@ -270,6 +270,7 @@ export function LeaveRequestDialog({ open, onOpenChange, onSubmitted, initialDat
               <Input
                 id="leave-start"
                 type="date"
+                lang="en-GB"
                 value={startDate}
                 onChange={(e) => {
                   setStartDate(e.target.value);
@@ -283,6 +284,7 @@ export function LeaveRequestDialog({ open, onOpenChange, onSubmitted, initialDat
                 id="leave-end"
                 min={startDate || undefined}
                 type="date"
+                lang="en-GB"
                 value={endDate}
                 onChange={(e) => {
                   setCustomEnd(e.target.value);
@@ -300,7 +302,7 @@ export function LeaveRequestDialog({ open, onOpenChange, onSubmitted, initialDat
                       className={cn(
                         "flex min-h-10 cursor-pointer items-center justify-center rounded-md px-1 text-center text-sm font-medium has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
                         singleChoice === choice
-                          ? "bg-background text-foreground shadow-sm"
+                          ? "bg-primary text-primary-foreground shadow-sm dark:bg-cyan-200 dark:text-slate-950"
                           : "text-muted-foreground",
                       )}
                     >
@@ -384,7 +386,12 @@ export function LeaveRequestDialog({ open, onOpenChange, onSubmitted, initialDat
                 )}
               </p>
               <p className="text-xs text-muted-foreground">
-                Estimated {workingDays} working {workingDays === 1 ? "day" : "days"} (Mon–Fri).
+                Estimated{" "}
+                {workingDays === 0.5
+                  ? "half a working day"
+                  : String(workingDays) +
+                    (workingDays === 1 ? " working day" : " working days")}{" "}
+                (Mon–Fri).
               </p>
               {workingDays === 0 && (
                 <p className="mt-1 text-xs">
@@ -430,7 +437,7 @@ export function LeaveRequestDialog({ open, onOpenChange, onSubmitted, initialDat
               </div>
             ) : checked && conflicts.length === 0 ? (
               <p className="text-sm text-success">
-                No overlap found in recorded duties or approved leave.
+                No overlap found with your recorded duties or colleagues’ approved leave.
               </p>
             ) : checked ? (
               <p className="text-sm font-medium">Review the overlaps below before submitting.</p>

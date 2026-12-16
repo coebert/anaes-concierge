@@ -82,7 +82,12 @@ export function TodayInHospital({ clock }: { clock: ReturnType<typeof dashboardC
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="text-lg">Daily rota</CardTitle>
           <div className="flex items-center gap-1">
-            <Button variant="ghost" size="sm" className="h-10 px-2 text-primary" asChild>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-10 px-2 text-primary dark:text-cyan-200"
+              asChild
+            >
               <Link to="/calendar" search={{ date, view: "day", late: late || undefined }}>
                 Full rota <ArrowUpRight aria-hidden />
               </Link>
@@ -99,7 +104,7 @@ export function TodayInHospital({ clock }: { clock: ReturnType<typeof dashboardC
             </Button>
           </div>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 lg:gap-3">
           <div className="flex w-full items-center justify-between gap-1 sm:w-auto">
             <Button
               size="icon"
@@ -115,7 +120,9 @@ export function TodayInHospital({ clock }: { clock: ReturnType<typeof dashboardC
               aria-atomic="true"
               className="min-w-0 px-1 text-center text-sm font-semibold tabular-nums sm:min-w-40"
             >
-              {isToday && <span className="block text-xs text-primary">Today</span>}
+              {isToday && (
+                <span className="block text-xs text-primary dark:text-cyan-200">Today</span>
+              )}
               <time dateTime={date}>{formatDateWithWeekdayGB(date)}</time>
             </div>
             <Button
@@ -142,7 +149,7 @@ export function TodayInHospital({ clock }: { clock: ReturnType<typeof dashboardC
             )}
           </div>
           <div
-            className="grid w-full grid-cols-[auto_1fr] gap-1 rounded-lg bg-muted p-1 sm:w-auto"
+            className="grid w-full grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:grid-cols-[auto_1fr] gap-1 rounded-lg bg-muted p-1 sm:w-auto"
             role="group"
             aria-label="Sessions"
           >
@@ -154,9 +161,9 @@ export function TodayInHospital({ clock }: { clock: ReturnType<typeof dashboardC
                   key={p}
                   variant="ghost"
                   className={cn(
-                    "h-10 gap-1.5 px-2 text-xs sm:px-4 sm:text-sm",
+                    "min-h-10 h-auto gap-1.5 whitespace-normal px-1 text-xs sm:px-4 sm:text-sm",
                     active
-                      ? "bg-background text-foreground shadow-sm hover:bg-background"
+                      ? "bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 hover:text-primary-foreground dark:bg-cyan-200 dark:text-slate-950"
                       : "text-muted-foreground",
                   )}
                   aria-pressed={active}
@@ -168,33 +175,33 @@ export function TodayInHospital({ clock }: { clock: ReturnType<typeof dashboardC
               );
             })}
           </div>
-        </div>
-        <div className="relative">
-          <Search
-            aria-hidden
-            className="pointer-events-none absolute left-3 top-3 size-4 text-muted-foreground"
-          />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") setSearch("");
-            }}
-            aria-label="Find a name, duty or theatre"
-            placeholder="Name, duty or theatre"
-            className="h-10 px-10"
-          />
-          {search && (
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Clear search"
-              className="absolute right-0 top-0 size-10"
-              onClick={() => setSearch("")}
-            >
-              <X aria-hidden />
-            </Button>
-          )}
+          <div className="relative w-full lg:min-w-56 lg:flex-1">
+            <Search
+              aria-hidden
+              className="pointer-events-none absolute left-3 top-3 size-4 text-muted-foreground"
+            />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setSearch("");
+              }}
+              aria-label="Find a name, duty or theatre"
+              placeholder="Name, duty or theatre"
+              className="h-10 px-10"
+            />
+            {search && (
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Clear search"
+                className="absolute right-0 top-0 size-10"
+                onClick={() => setSearch("")}
+              >
+                <X aria-hidden />
+              </Button>
+            )}
+          </div>
         </div>
         <RotaWeekEvidence start={start} end={date} />
       </CardHeader>
@@ -269,8 +276,18 @@ function SessionColumn({
   filtered: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const limited = !late && !filtered && entries.length > 8;
-  const visible = limited && !expanded ? entries.slice(0, 8) : entries;
+  // Keep every grade and the separate New Hall group visible on a busy day.
+  const groupKey = (entry: ShiftEntry) =>
+    (entry.newHall ? "nhh/" : "main/") + (entry.grade ?? "unknown");
+  const seen = new Map<string, number>();
+  const preview = entries.filter((entry) => {
+    const key = groupKey(entry);
+    const count = seen.get(key) ?? 0;
+    seen.set(key, count + 1);
+    return count < 3;
+  });
+  const limited = !late && !filtered && entries.length > 8 && preview.length < entries.length;
+  const visible = limited && !expanded ? preview : entries;
   return (
     <section className="min-w-0 rounded-lg border">
       <div className={cn("rounded-t-lg px-3 py-2", note ? "bg-indigo-500/10" : "bg-muted/70")}>
@@ -297,10 +314,15 @@ function SessionColumn({
                 className="px-3 py-2 [overflow-wrap:anywhere]"
               >
                 {entry.newHall && !prev?.newHall && (
-                  <h4 className="mb-1 font-semibold text-primary">New Hall Hospital</h4>
+                  <h4 className="mb-1 font-semibold text-primary dark:text-cyan-200">
+                    New Hall Hospital
+                  </h4>
                 )}
                 {(!prev || prev.grade !== entry.grade || prev.newHall !== entry.newHall) && (
-                  <div className="mb-1 text-xs font-medium text-muted-foreground">{grade}</div>
+                  <div className="mb-1 text-xs font-medium text-muted-foreground">
+                    {grade}
+                    {limited && !expanded && " · " + seen.get(groupKey(entry))}
+                  </div>
                 )}
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                   <span>
@@ -309,7 +331,7 @@ function SessionColumn({
                         to="/calendar/staff/$staffId"
                         params={{ staffId: entry.id }}
                         search={{ date, focus: date, view: "day", late: late || undefined }}
-                        className="font-medium text-primary underline-offset-2 hover:underline"
+                        className="font-medium text-primary underline decoration-primary/30 underline-offset-4 hover:decoration-current dark:text-cyan-100 dark:decoration-cyan-200/50"
                       >
                         {entry.name}
                       </Link>
@@ -330,7 +352,7 @@ function SessionColumn({
       {limited && (
         <Button
           variant="ghost"
-          className="h-10 w-full border-t text-primary"
+          className="h-10 w-full border-t text-primary dark:text-cyan-200"
           aria-expanded={expanded}
           onClick={() => setExpanded(!expanded)}
         >
