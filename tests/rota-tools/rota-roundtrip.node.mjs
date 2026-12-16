@@ -114,7 +114,12 @@ test("a night touching newly entered leave cannot provide cover or be proposed t
   const pair = {
     ...imported,
     people: imported.people.filter((p) => ["sho-1", "sho-3"].includes(p.id)),
-    shifts: [row],
+    shifts: [
+      row,
+      ...["sho-1", "sho-3"].map((id) =>
+        imported.shifts.find((s) => s.personId === id && s.date >= addDays(date, 5)),
+      ),
+    ],
   };
   const before = analyzeRota(pair, options);
   assert.ok(checkCandidate(pair, before, [change], options));
