@@ -12,11 +12,24 @@ import {
   ListChecks,
   CalendarOff,
 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { pagedSelect } from "@/lib/paged-select";
+import { dayAssignments } from "@/features/duties/day-assignments";
+import { gradeNames } from "@/features/duties/daily-lists";
+import { slotNames } from "@/features/duties/display";
+import {
+  leaveOnDay,
+  unlistedStaff,
+  soloLists,
+  type ApprovedLeave,
+  type CoordinatorProfile,
+  type TheatreRow,
+} from "@/features/duties/daily-summary";
 import { computeRobustness, computeListCoverage, riskLabel } from "@/features/audit/robustness";
 import { COVER_TEXT, worseRisk } from "@/features/audit/cover-rules";
-import { todayISO, addDaysISO, formatDateGB, cn } from "@/lib/utils";
-import { compareBySurname } from "@/lib/name-sort";
+import { addDaysIso } from "@/features/leave/leave-count";
+import { RotaWeekEvidence } from "@/components/rota-week-evidence";
+import { formatDateGB, cn } from "@/lib/utils";
+import { useNameSortDirection } from "@/lib/name-sort";
 import { PageLoading } from "@/components/loading";
 import { QueryErrorNotice } from "@/components/query-state-notice";
 
@@ -72,9 +85,8 @@ function dayChipAccent(risk: "ok" | "tight" | "shortfall" | "spa_required") {
 // Worst half of a day — same severity order as every other cover roll-up.
 const worstRisk = worseRisk;
 
-export function SummaryDashboard() {
-  const today = todayISO();
-  const in6 = addDaysISO(6);
+export function SummaryDashboard({ today }: { today: string }) {
+  const in6 = addDaysIso(today, 6);
 
   const {
     data: robustness,
@@ -83,32 +95,25 @@ export function SummaryDashboard() {
     refetch: rLoadingRetry,
   } = useQuery({
     queryKey: ["summary-robustness", today, in6],
+    refetchInterval: 300000,
     queryFn: () => computeRobustness(today, in6),
   });
 
-  const {
-    data: leaveToday,
-    isLoading: lLoading,
-    error: lLoadingErr,
-    refetch: lLoadingRetry,
-  } = useQuery({
+  useNameSortDirection();
+  const leave = useQuery({
     queryKey: ["summary-leave-today", today],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("leave_requests")
-        .select("id,type,staff_id,profiles!leave_requests_staff_id_fkey!inner(full_name,grade)")
-        .eq("status", "approved")
-        .lte("start_date", today)
-        .gte("end_date", today);
-      if (error) throw error;
-      return (data ?? []) as Array<{
-        id: string;
-        type: string;
-        staff_id: string;
-        profiles: { full_name: string; grade: string | null };
-      }>;
-    },
+    refetchInterval: 300000,
+    queryFn: () =>
+      pagedSelect<ApprovedLeave>(
+        "leave_requests",
+        "id,type,staff_id,start_date,end_date,half_day_start,half_day_end,profiles!leave_requests_staff_id_fkey(full_name,grade)",
+        {
+          filter: (q) => q.eq("status", "approved").lte("start_date", today).gte("end_date", today),
+          order: ["id"],
+        },
+      ),
   });
+  const leaveToday = leave.data ? leaveOnDay(leave.data, today) : undefined;
 
   const {
     data: soloToday,
@@ -116,91 +121,23 @@ export function SummaryDashboard() {
     error: sLoadingErr,
     refetch: sLoadingRetry,
   } = useQuery({
-    queryKey: ["summary-solo-trainees-today", today],
-    queryFn: async () => {
-      const { data: assigns, error } = await supabase
-        .from("rota_assignments")
-        .select(
-          "id,staff_id,theatre_session_id,profiles!rota_assignments_staff_id_fkey!inner(full_name,grade,training_level)",
-        )
-        .eq("session_date", today)
-        .eq("role_on_list", "solo")
-        .eq("duty_type", "theatre")
-        .eq("profiles.grade", "trainee")
-        .not("theatre_session_id", "is", null);
-      if (error) throw error;
-      const rows = (assigns ?? []) as Array<{
-        id: string;
-        staff_id: string;
-        theatre_session_id: string | null;
-        profiles: { full_name: string; grade: string; training_level: string | null };
-      }>;
-      const tsIds = Array.from(
-        new Set(rows.map((r) => r.theatre_session_id).filter(Boolean) as string[]),
-      );
-      const theatreById = new Map<string, string>();
-      const consultantSessionIds = new Set<string>();
-      if (tsIds.length > 0) {
-        const { data: ts, error: tsErr } = await supabase
-          .from("theatre_sessions")
-          .select("id,theatre_id,theatres!inner(name)")
-          .in("id", tsIds);
-        if (tsErr) throw tsErr;
-        for (const r of (ts ?? []) as Array<{ id: string; theatres: { name: string } }>) {
-          theatreById.set(r.id, r.theatres.name);
-        }
-        // Exclude sessions that also have a consultant or SAS doctor assigned —
-        // those trainees are working alongside a senior career-grade doctor,
-        // so they aren't truly solo / unsupervised.
-        const { data: coAssigns, error: coErr } = await supabase
-          .from("rota_assignments")
-          .select("theatre_session_id,profiles!rota_assignments_staff_id_fkey!inner(grade)")
-          .eq("session_date", today)
-          .eq("duty_type", "theatre")
-          .in("theatre_session_id", tsIds)
-          .in("profiles.grade", ["consultant", "sas"]);
-        if (coErr) throw coErr;
-        for (const r of (coAssigns ?? []) as Array<{ theatre_session_id: string | null }>) {
-          if (r.theatre_session_id) consultantSessionIds.add(r.theatre_session_id);
-        }
-      }
-      return rows
-        .filter((r) => r.theatre_session_id && !consultantSessionIds.has(r.theatre_session_id))
-        .map((r) => ({
-          id: r.id,
-          staffId: r.staff_id,
-          name: r.profiles.full_name,
-          trainingLevel: r.profiles.training_level,
-          theatre: theatreById.get(r.theatre_session_id!) ?? "Unknown theatre",
-        }));
-    },
+    queryKey: ["assignments", "summary-solo-trainees-today", today],
+    refetchInterval: 300000,
+    queryFn: () =>
+      pagedSelect<TheatreRow>(
+        "rota_assignments",
+        "id,staff_id,role_on_list,session,theatre_session_id,profiles!rota_assignments_staff_id_fkey(full_name,grade,training_level),list:theatre_sessions(theatre:theatres(name))",
+        {
+          filter: (q) =>
+            q
+              .eq("session_date", today)
+              .eq("duty_type", "theatre")
+              .not("theatre_session_id", "is", null),
+          order: ["id"],
+        },
+      ),
+    select: soloLists,
   });
-
-  // Leave breakdown
-  const leaveByGrade = (leaveToday ?? []).reduce(
-    (acc, r) => {
-      const isConsultant = r.profiles.grade === "consultant";
-      const isTrainee = r.profiles.grade === "trainee";
-      if (!isConsultant && !isTrainee) return acc;
-      const bucket = isConsultant ? acc.consultants : acc.trainees;
-      bucket.total += 1;
-      bucket.byType[r.type] = (bucket.byType[r.type] ?? 0) + 1;
-      bucket.entries.push({ name: r.profiles.full_name, type: r.type });
-      return acc;
-    },
-    {
-      consultants: {
-        total: 0,
-        byType: {} as Record<string, number>,
-        entries: [] as Array<{ name: string; type: string }>,
-      },
-      trainees: {
-        total: 0,
-        byType: {} as Record<string, number>,
-        entries: [] as Array<{ name: string; type: string }>,
-      },
-    },
-  );
 
   const {
     data: listCoverage,
@@ -209,78 +146,32 @@ export function SummaryDashboard() {
     refetch: cLoadingRetry,
   } = useQuery({
     queryKey: ["summary-list-coverage", today, in6],
+    refetchInterval: 300000,
     queryFn: () => computeListCoverage(today, in6),
   });
 
-  // Staff who are NOT scheduled to work today — no rota assignment at all,
-  // not on approved leave, and not on an LTFT contractual day off. SPA/admin
-  // (and every other duty_type) counts as "scheduled", so those people are
-  // intentionally excluded from these lists.
-  const {
-    data: notWorking,
-    isLoading: nwLoading,
-    error: nwLoadingErr,
-    refetch: nwLoadingRetry,
-  } = useQuery({
-    queryKey: ["summary-not-working-today", today],
-    queryFn: async () => {
-      const [staffRes, assignRes, leaveRes] = await Promise.all([
-        supabase
-          .from("profiles")
-          .select("id,full_name,grade,training_level,ltft_days_off,rotation_end_date")
-          .eq("active", true)
-          .in("grade", ["consultant", "sas", "trainee"]),
-        supabase.from("rota_assignments").select("staff_id").eq("session_date", today),
-        supabase
-          .from("leave_requests")
-          .select("staff_id")
-          .eq("status", "approved")
-          .lte("start_date", today)
-          .gte("end_date", today),
-      ]);
-      if (staffRes.error) throw staffRes.error;
-      if (assignRes.error) throw assignRes.error;
-      if (leaveRes.error) throw leaveRes.error;
-
-      const assignedIds = new Set((assignRes.data ?? []).map((a) => a.staff_id));
-      const leaveIds = new Set((leaveRes.data ?? []).map((l) => l.staff_id));
-      // Match the rota's Mon-first day-of-week convention used by
-      // ltft_days_off (see rota-validation.ts:dayIndexMonFirst).
-      const js = new Date(today + "T00:00:00").getDay();
-      const dowMonFirst = (js + 6) % 7;
-
-      type Entry = { id: string; name: string; trainingLevel: string | null };
-      const buckets: { consultants: Entry[]; sas: Entry[]; trainees: Entry[] } = {
-        consultants: [],
-        sas: [],
-        trainees: [],
-      };
-
-      const rows = (staffRes.data ?? []) as Array<{
-        id: string;
-        full_name: string;
-        grade: string | null;
-        training_level: string | null;
-        ltft_days_off: number[] | null;
-        rotation_end_date: string | null;
-      }>;
-      for (const p of rows) {
-        if (assignedIds.has(p.id)) continue;
-        if (leaveIds.has(p.id)) continue;
-        if ((p.ltft_days_off ?? []).includes(dowMonFirst)) continue;
-        // Trainees past their rotation end date have left the department.
-        if (p.grade === "trainee" && p.rotation_end_date && today > p.rotation_end_date) continue;
-        const entry: Entry = { id: p.id, name: p.full_name, trainingLevel: p.training_level };
-        if (p.grade === "consultant") buckets.consultants.push(entry);
-        else if (p.grade === "sas") buckets.sas.push(entry);
-        else if (p.grade === "trainee") buckets.trainees.push(entry);
-      }
-      for (const k of ["consultants", "sas", "trainees"] as const) {
-        buckets[k].sort((a, b) => compareBySurname(a.name, b.name));
-      }
-      return buckets;
-    },
+  const assignments = useQuery(dayAssignments(today));
+  const directory = useQuery({
+    queryKey: ["summary-directory"],
+    refetchInterval: 300000,
+    queryFn: () =>
+      pagedSelect<CoordinatorProfile>(
+        "profiles",
+        "id,full_name,grade,training_level,ltft_days_off,start_date,rotation_end_date",
+        {
+          filter: (q) => q.eq("active", true).in("grade", ["consultant", "sas", "trainee"]),
+          order: ["id"],
+        },
+      ),
   });
+  const nwLoading = directory.isPending || assignments.isPending || leave.isPending;
+  const nwLoadingErr = directory.error || assignments.error || leave.error;
+  const nwLoadingRetry = () =>
+    Promise.all([directory.refetch(), assignments.refetch(), leave.refetch()]);
+  const notWorking =
+    directory.data && assignments.data && leave.data
+      ? unlistedStaff(today, directory.data, assignments.data, leave.data)
+      : undefined;
 
   const days = robustness?.days ?? [];
 
@@ -290,6 +181,7 @@ export function SummaryDashboard() {
         <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
           Today &amp; the week ahead
         </h2>
+        <RotaWeekEvidence start={addDaysIso(today, -1)} end={in6} />
         <div className="grid gap-4 lg:grid-cols-3">
           {/* Robustness — next 7 days */}
           <Card className="lg:col-span-3">
@@ -318,7 +210,9 @@ export function SummaryDashboard() {
                   onRetry={() => void rLoadingRetry()}
                 />
               ) : days.length === 0 ? (
-                <div className="text-sm text-muted-foreground">No weekdays in the next 7 days.</div>
+                <div className="text-sm text-muted-foreground">
+                  No assessment available for this week. Check CLWRota.
+                </div>
               ) : (
                 <>
                   <div className="flex flex-wrap gap-2">
@@ -414,97 +308,84 @@ export function SummaryDashboard() {
             </CardContent>
           </Card>
 
-          {/* Consultants on leave today */}
-          <Card>
+          <Card className="min-w-0 lg:col-span-2">
             <CardHeader className="pb-2">
-              <CardTitle className="text-base flex items-center gap-2">
+              <CardTitle className="flex flex-wrap items-center gap-2 text-base">
                 <UserMinus className="h-4 w-4 text-orange-600" />
-                Consultants on leave today
-                <Badge variant="secondary" className="ml-auto">
-                  {leaveByGrade.consultants.total}
-                </Badge>
+                Approved leave today
+                {leaveToday && (
+                  <Badge variant="secondary" className="ml-auto">
+                    {leaveToday.total} staff
+                  </Badge>
+                )}
               </CardTitle>
-              <CardDescription>Approved leave covering {formatDateGB(today)}.</CardDescription>
+              <CardDescription>
+                {formatDateGB(today)} · Each person counts once per session.
+              </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-2">
-              {lLoadingErr && leaveToday ? (
+            <CardContent className="space-y-3">
+              {leave.error && (
                 <QueryErrorNotice
-                  stale
-                  error={lLoadingErr}
-                  what="today's leave"
-                  onRetry={() => void lLoadingRetry()}
+                  stale={!!leaveToday}
+                  what="approved leave"
+                  error="Check leave records."
+                  onRetry={() => void leave.refetch()}
                 />
-              ) : null}
-              {lLoading ? (
+              )}
+              {leave.isPending ? (
                 <PageLoading />
-              ) : lLoadingErr && !leaveToday ? (
-                <QueryErrorNotice
-                  error={lLoadingErr}
-                  what="today's leave"
-                  onRetry={() => void lLoadingRetry()}
-                />
-              ) : leaveByGrade.consultants.total === 0 ? (
-                <div className="text-sm text-muted-foreground">No consultants on leave today.</div>
               ) : (
-                <>
-                  <LeaveTypeBreakdown byType={leaveByGrade.consultants.byType} />
-                  <LeaveNameList entries={leaveByGrade.consultants.entries} />
-                </>
+                leaveToday &&
+                (leaveToday.total === 0 ? (
+                  <div className="text-sm text-muted-foreground">
+                    No approved leave recorded today.
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex gap-2">
+                      <Badge variant="outline">AM · {leaveToday.am}</Badge>
+                      <Badge variant="outline">PM · {leaveToday.pm}</Badge>
+                    </div>
+                    {(["consultant", "sas", "trainee", null] as const).map((grade) => {
+                      const people = leaveToday.people.filter((p) => p.grade === grade);
+                      if (!people.length) return null;
+                      return (
+                        <section key={grade ?? "other"}>
+                          <h3 className="mb-1 text-xs font-semibold text-muted-foreground">
+                            {gradeNames[grade ?? "unknown"]} · {people.length}
+                          </h3>
+                          <ul className="divide-y text-sm">
+                            {people.map((p) => (
+                              <li
+                                key={p.id}
+                                className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 py-1.5 [overflow-wrap:anywhere]"
+                              >
+                                <span>{p.name}</span>
+                                <span className="text-xs text-muted-foreground">{p.detail}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </section>
+                      );
+                    })}
+                  </>
+                ))
               )}
             </CardContent>
           </Card>
-
-          {/* Trainees on leave today */}
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-base flex items-center gap-2">
-                <UserMinus className="h-4 w-4 text-sky-600" />
-                Trainees on leave today
-                <Badge variant="secondary" className="ml-auto">
-                  {leaveByGrade.trainees.total}
-                </Badge>
-              </CardTitle>
-              <CardDescription>Approved leave covering {formatDateGB(today)}.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              {lLoadingErr && leaveToday ? (
-                <QueryErrorNotice
-                  stale
-                  error={lLoadingErr}
-                  what="today's leave"
-                  onRetry={() => void lLoadingRetry()}
-                />
-              ) : null}
-              {lLoading ? (
-                <PageLoading />
-              ) : lLoadingErr && !leaveToday ? (
-                <QueryErrorNotice
-                  error={lLoadingErr}
-                  what="today's leave"
-                  onRetry={() => void lLoadingRetry()}
-                />
-              ) : leaveByGrade.trainees.total === 0 ? (
-                <div className="text-sm text-muted-foreground">No trainees on leave today.</div>
-              ) : (
-                <>
-                  <LeaveTypeBreakdown byType={leaveByGrade.trainees.byType} />
-                  <LeaveNameList entries={leaveByGrade.trainees.entries} />
-                </>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Solo trainees today */}
+          {/* Solo trainee assignments */}
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-base flex items-center gap-2">
                 <GraduationCap className="h-4 w-4 text-warning" />
-                Solo trainees today
+                Solo trainee assignments
                 <Badge variant="secondary" className="ml-auto">
-                  {soloToday?.length ?? 0}
+                  {soloToday?.length ?? "—"}
                 </Badge>
               </CardTitle>
-              <CardDescription>Trainee assigned as solo on a theatre list.</CardDescription>
+              <CardDescription>
+                Marked solo with no consultant or SAS doctor listed on the same theatre session.
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-2">
               {sLoadingErr && soloToday ? (
@@ -524,7 +405,9 @@ export function SummaryDashboard() {
                   onRetry={() => void sLoadingRetry()}
                 />
               ) : (soloToday?.length ?? 0) === 0 ? (
-                <div className="text-sm text-muted-foreground">No solo trainees today.</div>
+                <div className="text-sm text-muted-foreground">
+                  No solo trainee assignments recorded today.
+                </div>
               ) : (
                 <ul className="space-y-1.5 text-sm">
                   {soloToday!.map((s) => (
@@ -534,7 +417,9 @@ export function SummaryDashboard() {
                     >
                       <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" />
                       <div className="flex-1">
-                        <div className="font-medium">{s.theatre}</div>
+                        <div className="font-medium">
+                          {slotNames[s.session]} · {s.theatre}
+                        </div>
                         <div className="text-xs text-muted-foreground">
                           {s.name}
                           {s.trainingLevel ? ` · ${s.trainingLevel}` : ""}
@@ -551,8 +436,8 @@ export function SummaryDashboard() {
               entry at all, excluding leave and LTFT contractual days off.
               SPA/admin counts as scheduled, so those people don't appear. */}
           <NotScheduledCard
-            title="Consultants not scheduled today"
-            tone="text-success"
+            title="Consultants without a rota entry"
+            tone="text-muted-foreground"
             loading={nwLoading}
             error={nwLoadingErr && !notWorking ? nwLoadingErr : null}
             staleError={nwLoadingErr && notWorking ? nwLoadingErr : null}
@@ -562,7 +447,7 @@ export function SummaryDashboard() {
             showLevel={false}
           />
           <NotScheduledCard
-            title="SAS not scheduled today"
+            title="SAS without a rota entry"
             tone="text-indigo-600"
             loading={nwLoading}
             error={nwLoadingErr && !notWorking ? nwLoadingErr : null}
@@ -573,7 +458,7 @@ export function SummaryDashboard() {
             showLevel={false}
           />
           <NotScheduledCard
-            title="Trainees not scheduled today"
+            title="Trainees without a rota entry"
             tone="text-fuchsia-600"
             loading={nwLoading}
             error={nwLoadingErr && !notWorking ? nwLoadingErr : null}
@@ -639,7 +524,7 @@ export function SummaryDashboard() {
                       const robustDay = days.find((r) => r.date === d.date);
                       const amSpa = robustDay?.am.consultantsOnSpa ?? 0;
                       const pmSpa = robustDay?.pm.consultantsOnSpa ?? 0;
-                      const totalSpa = amSpa + pmSpa;
+                      const totalSpa = robustDay ? amSpa + pmSpa : null;
                       const spaHalves: string[] = [];
                       if (d.am.spaNeeded) spaHalves.push("AM");
                       if (d.pm.spaNeeded) spaHalves.push("PM");
@@ -726,14 +611,14 @@ export function SummaryDashboard() {
                                     totalSpa === 0 && "text-muted-foreground",
                                   )}
                                 >
-                                  {totalSpa}
+                                  {totalSpa ?? "—"}
                                 </span>
                               </TooltipTrigger>
                               <TooltipContent side="top">
                                 <p className="text-xs">
-                                  AM: {amSpa} consultant(s) on SPA
+                                  AM · {robustDay ? amSpa : "—"} consultant(s) on SPA
                                   <br />
-                                  PM: {pmSpa} consultant(s) on SPA
+                                  PM · {robustDay ? pmSpa : "—"} consultant(s) on SPA
                                   <br />
                                   <span className="text-muted-foreground">
                                     SPA is a separate metric — not added into headroom.
@@ -822,32 +707,6 @@ function RobustnessLegend() {
   );
 }
 
-function LeaveTypeBreakdown({ byType }: { byType: Record<string, number> }) {
-  const entries = Object.entries(byType).sort((a, b) => b[1] - a[1]);
-  return (
-    <div className="flex flex-wrap gap-1.5">
-      {entries.map(([type, count]) => (
-        <Badge key={type} variant="outline" className="text-[10px] capitalize">
-          {type.replace(/_/g, " ")}: {count}
-        </Badge>
-      ))}
-    </div>
-  );
-}
-
-function LeaveNameList({ entries }: { entries: Array<{ name: string; type: string }> }) {
-  return (
-    <ul className="space-y-0.5 text-xs text-muted-foreground">
-      {entries.map((e, i) => (
-        <li key={i} className="flex items-center justify-between gap-2">
-          <span className="text-foreground">{e.name}</span>
-          <span className="capitalize">{e.type.replace(/_/g, " ")}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 function NotScheduledCard({
   title,
   tone,
@@ -877,11 +736,12 @@ function NotScheduledCard({
           <CalendarOff className={cn("h-4 w-4", tone)} />
           {title}
           <Badge variant="secondary" className="ml-auto">
-            {entries.length}
+            {loading || error ? "—" : entries.length}
           </Badge>
         </CardTitle>
         <CardDescription>
-          No rota entry for {formatDateGB(today)} (SPA/admin excluded).
+          {formatDateGB(today)} · Excludes recorded leave, LTFT days off and nights ending today.
+          Confirm availability separately.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-2">
@@ -893,7 +753,7 @@ function NotScheduledCard({
         ) : error ? (
           <QueryErrorNotice error={error} what="today's schedule" onRetry={onRetry} />
         ) : entries.length === 0 ? (
-          <div className="text-sm text-muted-foreground">Everyone is scheduled today.</div>
+          <div className="text-sm text-muted-foreground">No matching staff in the records.</div>
         ) : (
           <ul className="space-y-0.5 text-xs text-muted-foreground">
             {entries.map((e) => (

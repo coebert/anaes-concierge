@@ -20,12 +20,14 @@ import {
   Users,
 } from "lucide-react";
 import { runSummary } from "@/features/clwrota/run-summary";
-import { RotaWeekEvidence } from "@/components/rota-week-evidence";
-import { isoWeekStart } from "@/features/clwrota/week-status-core";
+import { useEffect, useState } from "react";
+import { dashboardClock } from "@/features/duties/daily-lists";
 import { addDaysIso } from "@/features/leave/leave-count";
-import { todayISO, addDaysISO, formatDateTimeGB } from "@/lib/utils";
+import { formatDateTimeGB } from "@/lib/utils";
 import { SummaryDashboard } from "@/components/summary-dashboard";
 import { QueryErrorNotice } from "@/components/query-state-notice";
+import { usePersonalDates } from "@/features/duties/use-personal-dates";
+import { PersonalRotaCard } from "@/components/personal-rota-card";
 import { TodayInHospital } from "@/components/today-in-hospital";
 import { StatCard as Stat } from "@/components/stat-card";
 import { PageLoading } from "@/components/loading";
@@ -34,14 +36,34 @@ export const Route = createFileRoute("/_authenticated/")({
   component: DashboardPage,
 });
 
+type DashboardProps = { clock: ReturnType<typeof dashboardClock> };
 function DashboardPage() {
+  const [clock, setClock] = useState(() => dashboardClock());
+  useEffect(() => {
+    function update() {
+      const next = dashboardClock();
+      setClock((prev) =>
+        prev.today === next.today && prev.late === next.late && prev.morning === next.morning
+          ? prev
+          : next,
+      );
+    }
+    const timer = window.setInterval(update, 30000);
+    document.addEventListener("visibilitychange", update);
+    window.addEventListener("focus", update);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", update);
+      window.removeEventListener("focus", update);
+    };
+  }, []);
   const { hasRole, grade, loading } = useAuth();
   if (loading) {
     return <PageLoading />;
   }
-  if (hasRole("admin") || hasRole("rota_coordinator")) return <AuditDashboard />;
-  if (grade === "trainee") return <TraineeDashboard />;
-  return <ConsultantSasDashboard />;
+  if (hasRole("admin") || hasRole("rota_coordinator")) return <AuditDashboard clock={clock} />;
+  if (grade === "trainee") return <TraineeDashboard clock={clock} />;
+  return <ConsultantSasDashboard clock={clock} />;
 }
 
 /* ---------- Shared header ---------- */
@@ -69,10 +91,10 @@ function Header({ subtitle }: { subtitle: string }) {
 }
 
 /* ---------- AUDIT DASHBOARD (admin + coordinator) ---------- */
-function AuditDashboard() {
-  const today = todayISO();
+function AuditDashboard({ clock }: DashboardProps) {
+  const { today } = clock;
+  const personal = usePersonalDates(today);
   const in90 = addDaysIso(today, 89);
-  const weekStart = isoWeekStart(today);
   const { hasRole, grade } = useAuth();
   const admin = hasRole("admin");
 
@@ -119,7 +141,8 @@ function AuditDashboard() {
   });
 
   const run = runSummary(loadError ? null : data?.sync);
-  const syncWarning = !run.ok;
+  const loadingSync = !data && !loadError;
+  const syncWarning = !loadingSync && !run.ok;
 
   return (
     <div className="space-y-6">
@@ -140,9 +163,11 @@ function AuditDashboard() {
         <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
           <div className="flex items-center gap-3">
             <div
-              className={`flex h-9 w-9 items-center justify-center rounded-md ${syncWarning ? "bg-amber-500/15 text-warning" : "bg-success-muted text-success"}`}
+              className={`flex h-9 w-9 items-center justify-center rounded-md ${loadingSync ? "bg-muted text-muted-foreground" : syncWarning ? "bg-amber-500/15 text-warning" : "bg-success-muted text-success"}`}
             >
-              {syncWarning ? (
+              {loadingSync ? (
+                <RefreshCw className="h-5 w-5 motion-safe:animate-spin" />
+              ) : syncWarning ? (
                 <AlertTriangle className="h-5 w-5" />
               ) : (
                 <RefreshCw className="h-5 w-5" />
@@ -150,12 +175,18 @@ function AuditDashboard() {
             </div>
             <div>
               <div className="text-sm font-medium">
-                {data?.sync?.last_sync_at
-                  ? `Last run · ${formatDateTimeGB(data.sync.last_sync_at)}`
-                  : "Last run unknown"}
+                {loadingSync
+                  ? "Checking sync history…"
+                  : data?.sync?.last_sync_at
+                    ? `Last run · ${formatDateTimeGB(data.sync.last_sync_at)}`
+                    : "Last sync time unavailable"}
               </div>
               <div className="text-xs text-muted-foreground">
-                {run.label}
+                {loadingSync
+                  ? null
+                  : run.label === "Unknown"
+                    ? "Check the import and publication status for the dates below."
+                    : run.label}
                 {syncWarning && data?.sync?.last_status && (
                   <details className="mt-1 max-w-prose break-words">
                     <summary className="cursor-pointer font-medium underline">
@@ -176,12 +207,12 @@ function AuditDashboard() {
         </CardContent>
       </Card>
 
-      <RotaWeekEvidence start={weekStart} end={addDaysIso(weekStart, 6)} />
       <section className="space-y-3">
         <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
           Coordinator tools
         </h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-2 sm:gap-3 xl:grid-cols-4">
+          <PersonalRotaCard summary={personal} />
           <ActionCard
             to={admin ? "/coordinator/rota" : "/calendar"}
             icon={CalendarRange}
@@ -206,8 +237,8 @@ function AuditDashboard() {
           />
         </div>
       </section>
-      <SummaryDashboard />
-      <TodayInHospital />
+      <TodayInHospital clock={clock} />
+      <SummaryDashboard today={today} />
 
       {/* Audit pillars */}
       <section className="space-y-3">
@@ -254,7 +285,11 @@ function AuditDashboard() {
           />
           <Stat label="Active trainees" value={data?.trainees ?? "—"} icon={GraduationCap} />
           <Stat label="Leave next 90d" value={data?.leaveSoon ?? "—"} icon={ClipboardList} />
-          <Stat label="Last import task" value={run.label} icon={RefreshCw} />
+          <Stat
+            label="Last import task"
+            value={data || loadError ? run.label : null}
+            icon={RefreshCw}
+          />
         </div>
       </section>
     </div>
@@ -262,7 +297,9 @@ function AuditDashboard() {
 }
 
 /* ---------- CONSULTANT / SAS ---------- */
-function ConsultantSasDashboard() {
+function ConsultantSasDashboard({ clock }: DashboardProps) {
+  const { today } = clock;
+  const personal = usePersonalDates(today);
   const { user } = useAuth();
   const {
     data,
@@ -270,17 +307,10 @@ function ConsultantSasDashboard() {
     refetch,
   } = useQuery({
     enabled: !!user?.id,
-    queryKey: ["consultant-dashboard", user?.id],
+    queryKey: ["consultant-dashboard", user?.id, today],
+    refetchInterval: 300000,
     queryFn: async () => {
-      const today = todayISO();
-      const in14 = addDaysISO(13);
-      const [upcoming, pendingLeave, jobPlan] = await Promise.all([
-        supabase
-          .from("rota_assignments")
-          .select("id", { count: "exact", head: true })
-          .eq("staff_id", user!.id)
-          .gte("session_date", today)
-          .lte("session_date", in14),
+      const [pendingLeave, jobPlan] = await Promise.all([
         supabase
           .from("leave_requests")
           .select("id", { count: "exact", head: true })
@@ -293,9 +323,8 @@ function ConsultantSasDashboard() {
           .maybeSingle(),
       ]);
       // A failed count must not be shown as 0.
-      for (const r of [upcoming, pendingLeave, jobPlan]) if (r.error) throw r.error;
+      for (const r of [pendingLeave, jobPlan]) if (r.error) throw r.error;
       return {
-        upcoming: upcoming.count ?? 0,
         pendingLeave: pendingLeave.count ?? 0,
         jobPlan: jobPlan.data ?? null,
       };
@@ -314,13 +343,8 @@ function ConsultantSasDashboard() {
         />
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <ActionCard
-          to="/me"
-          icon={CalendarRange}
-          title="My rota"
-          body="Your upcoming theatre, on-call and SPA sessions."
-        />
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-2 sm:gap-3 xl:grid-cols-4">
+        <PersonalRotaCard summary={personal} />
         <ActionCard
           to="/calendar"
           icon={CalendarDays}
@@ -340,20 +364,25 @@ function ConsultantSasDashboard() {
           body="Ask about your rota, swaps or job plan."
         />
       </div>
+      <TodayInHospital clock={clock} />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Sessions next 14 days" value={data?.upcoming ?? "—"} icon={CalendarRange} />
+        <Stat
+          label="Sessions next 14 days"
+          value={personal.data?.count ?? "—"}
+          icon={CalendarRange}
+        />
         <Stat label="Pending leave" value={data?.pendingLeave ?? "—"} icon={ClipboardList} />
         <Stat label="Total PAs" value={data?.jobPlan?.total_pas ?? "—"} icon={Briefcase} />
         <Stat label="LTFT %" value={data?.jobPlan?.ltft_percentage ?? "—"} icon={Stethoscope} />
       </div>
-
-      <TodayInHospital />
     </div>
   );
 }
 
 /* ---------- TRAINEE ---------- */
-function TraineeDashboard() {
+function TraineeDashboard({ clock }: DashboardProps) {
+  const { today } = clock;
+  const personal = usePersonalDates(today);
   const { user } = useAuth();
   const {
     data,
@@ -361,17 +390,10 @@ function TraineeDashboard() {
     refetch,
   } = useQuery({
     enabled: !!user?.id,
-    queryKey: ["trainee-dashboard", user?.id],
+    queryKey: ["trainee-dashboard", user?.id, today],
+    refetchInterval: 300000,
     queryFn: async () => {
-      const today = todayISO();
-      const in14 = addDaysISO(13);
-      const [upcoming, pendingLeave, pastLogged, profile] = await Promise.all([
-        supabase
-          .from("rota_assignments")
-          .select("id", { count: "exact", head: true })
-          .eq("staff_id", user!.id)
-          .gte("session_date", today)
-          .lte("session_date", in14),
+      const [pendingLeave, pastLogged, profile] = await Promise.all([
         supabase
           .from("leave_requests")
           .select("id", { count: "exact", head: true })
@@ -386,9 +408,8 @@ function TraineeDashboard() {
         supabase.from("profiles").select("training_level").eq("id", user!.id).maybeSingle(),
       ]);
       // A failed count must not be shown as 0.
-      for (const r of [upcoming, pendingLeave, pastLogged, profile]) if (r.error) throw r.error;
+      for (const r of [pendingLeave, pastLogged, profile]) if (r.error) throw r.error;
       return {
-        upcoming: upcoming.count ?? 0,
         pendingLeave: pendingLeave.count ?? 0,
         pastLogged: pastLogged.count ?? 0,
         trainingLevel: profile.data?.training_level ?? null,
@@ -408,13 +429,8 @@ function TraineeDashboard() {
         />
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <ActionCard
-          to="/me"
-          icon={CalendarRange}
-          title="My rota"
-          body="Your upcoming sessions and supervisors."
-        />
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-2 sm:gap-3 xl:grid-cols-4">
+        <PersonalRotaCard summary={personal} />
         <ActionCard
           to="/trainees"
           icon={GraduationCap}
@@ -434,14 +450,17 @@ function TraineeDashboard() {
           body="Ask about rotas, supervisors and curriculum."
         />
       </div>
+      <TodayInHospital clock={clock} />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Sessions next 14 days" value={data?.upcoming ?? "—"} icon={CalendarRange} />
+        <Stat
+          label="Sessions next 14 days"
+          value={personal.data?.count ?? "—"}
+          icon={CalendarRange}
+        />
         <Stat label="Pending leave" value={data?.pendingLeave ?? "—"} icon={ClipboardList} />
         <Stat label="Sessions logged" value={data?.pastLogged ?? "—"} icon={GraduationCap} />
         <Stat label="Training level" value={data?.trainingLevel ?? "—"} icon={Stethoscope} />
       </div>
-
-      <TodayInHospital />
     </div>
   );
 }
@@ -462,12 +481,14 @@ function ActionCard({
   return (
     <Link to={to} className="group min-w-0">
       <Card className="h-full transition-colors group-hover:border-primary/40">
-        <CardHeader className="p-3 sm:p-5 sm:pb-2">
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary/10 text-primary">
+        <CardHeader className="p-2.5 sm:p-5 sm:pb-2">
+          <div className="flex flex-col items-center gap-1.5 text-center sm:flex-row sm:gap-2 sm:text-left">
+            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary/10 text-primary dark:text-cyan-200">
               <Icon className="h-4 w-4" />
             </div>
-            <CardTitle className="text-base">{title}</CardTitle>
+            <CardTitle className="text-xs leading-snug [overflow-wrap:anywhere] sm:text-base">
+              {title}
+            </CardTitle>
           </div>
         </CardHeader>
         <CardContent className="hidden sm:block sm:px-5 sm:pb-4">
@@ -496,7 +517,7 @@ function PillarCard({
       <Card className="h-full transition-all group-hover:border-primary/60 group-hover:shadow-sm">
         <CardHeader>
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary dark:text-cyan-200">
               <Icon className="h-5 w-5" />
             </div>
             <div>

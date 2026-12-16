@@ -13,6 +13,9 @@ export function refreshLeaveViews(qc: QueryClient) {
     "consultant-dashboard",
     "trainee-dashboard",
     "audit-dashboard",
+    "summary-leave-today",
+    "summary-robustness",
+    "summary-list-coverage",
   ]) {
     void qc.invalidateQueries({ queryKey: [prefix] });
   }

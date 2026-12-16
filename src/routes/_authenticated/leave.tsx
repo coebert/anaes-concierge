@@ -2,7 +2,7 @@ import { refreshLeaveViews } from "@/features/leave/refresh-views";
 import { PageHeader } from "@/components/page-header";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { format } from "date-fns";
+import { londonDateISO } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Plus } from "lucide-react";
@@ -39,7 +39,7 @@ function LeavePage() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState("mine");
-  const defaultYearStartISO = leaveYearStartFor(format(new Date(), "yyyy-MM-dd"), "2026-04-01");
+  const defaultYearStartISO = leaveYearStartFor(londonDateISO(), "2026-04-01");
   const [selectedYearStartISO, setSelectedYearStartISO] = useState(defaultYearStartISO);
   const uid = user?.id;
   const scope = ["leave-page", uid] as const;
@@ -178,12 +178,12 @@ function LeavePage() {
     [myLeave, user],
   );
 
+  const today = londonDateISO();
   const allUpcoming = useMemo(() => {
-    const today = format(new Date(), "yyyy-MM-dd");
     return activeRows
       .filter((r) => r.end_date >= today)
       .sort((a, b) => a.start_date.localeCompare(b.start_date));
-  }, [activeRows]);
+  }, [activeRows, today]);
 
   const sickRows = useMemo<SickRow[]>(() => {
     const out: SickRow[] = [];
