@@ -15,7 +15,9 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { computeRobustness, computeListCoverage, riskLabel } from "@/features/audit/robustness";
 import { COVER_TEXT, worseRisk } from "@/features/audit/cover-rules";
-import { todayISO, addDaysISO, formatDateGB, cn } from "@/lib/utils";
+import { addDaysIso } from "@/features/leave/leave-count";
+import { RotaWeekEvidence } from "@/components/rota-week-evidence";
+import { formatDateGB, cn } from "@/lib/utils";
 import { compareBySurname } from "@/lib/name-sort";
 import { PageLoading } from "@/components/loading";
 import { QueryErrorNotice } from "@/components/query-state-notice";
@@ -72,9 +74,8 @@ function dayChipAccent(risk: "ok" | "tight" | "shortfall" | "spa_required") {
 // Worst half of a day — same severity order as every other cover roll-up.
 const worstRisk = worseRisk;
 
-export function SummaryDashboard() {
-  const today = todayISO();
-  const in6 = addDaysISO(6);
+export function SummaryDashboard({ today }: { today: string }) {
+  const in6 = addDaysIso(today, 6);
 
   const {
     data: robustness,
@@ -290,6 +291,7 @@ export function SummaryDashboard() {
         <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
           Today &amp; the week ahead
         </h2>
+        <RotaWeekEvidence start={addDaysIso(today, -1)} end={in6} />
         <div className="grid gap-4 lg:grid-cols-3">
           {/* Robustness — next 7 days */}
           <Card className="lg:col-span-3">

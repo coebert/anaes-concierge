@@ -20,10 +20,10 @@ import {
   Users,
 } from "lucide-react";
 import { runSummary } from "@/features/clwrota/run-summary";
-import { RotaWeekEvidence } from "@/components/rota-week-evidence";
-import { isoWeekStart } from "@/features/clwrota/week-status-core";
+import { useEffect, useState } from "react";
+import { dashboardClock } from "@/features/duties/daily-lists";
 import { addDaysIso } from "@/features/leave/leave-count";
-import { todayISO, addDaysISO, formatDateTimeGB } from "@/lib/utils";
+import { formatDateTimeGB } from "@/lib/utils";
 import { SummaryDashboard } from "@/components/summary-dashboard";
 import { QueryErrorNotice } from "@/components/query-state-notice";
 import { TodayInHospital } from "@/components/today-in-hospital";
@@ -34,14 +34,34 @@ export const Route = createFileRoute("/_authenticated/")({
   component: DashboardPage,
 });
 
+type DashboardProps = { clock: ReturnType<typeof dashboardClock> };
 function DashboardPage() {
+  const [clock, setClock] = useState(() => dashboardClock());
+  useEffect(() => {
+    function update() {
+      const next = dashboardClock();
+      setClock((prev) =>
+        prev.today === next.today && prev.late === next.late && prev.morning === next.morning
+          ? prev
+          : next,
+      );
+    }
+    const timer = window.setInterval(update, 30000);
+    document.addEventListener("visibilitychange", update);
+    window.addEventListener("focus", update);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", update);
+      window.removeEventListener("focus", update);
+    };
+  }, []);
   const { hasRole, grade, loading } = useAuth();
   if (loading) {
     return <PageLoading />;
   }
-  if (hasRole("admin") || hasRole("rota_coordinator")) return <AuditDashboard />;
-  if (grade === "trainee") return <TraineeDashboard />;
-  return <ConsultantSasDashboard />;
+  if (hasRole("admin") || hasRole("rota_coordinator")) return <AuditDashboard clock={clock} />;
+  if (grade === "trainee") return <TraineeDashboard clock={clock} />;
+  return <ConsultantSasDashboard clock={clock} />;
 }
 
 /* ---------- Shared header ---------- */
@@ -69,10 +89,9 @@ function Header({ subtitle }: { subtitle: string }) {
 }
 
 /* ---------- AUDIT DASHBOARD (admin + coordinator) ---------- */
-function AuditDashboard() {
-  const today = todayISO();
+function AuditDashboard({ clock }: DashboardProps) {
+  const { today } = clock;
   const in90 = addDaysIso(today, 89);
-  const weekStart = isoWeekStart(today);
   const { hasRole, grade } = useAuth();
   const admin = hasRole("admin");
 
@@ -135,14 +154,22 @@ function AuditDashboard() {
 
       {/* Sync freshness banner */}
       <Card
-        className={syncWarning ? "border-warning/40 bg-warning-muted/40 dark:bg-amber-950/20" : ""}
+        className={
+          !data && !loadError
+            ? ""
+            : syncWarning
+              ? "border-warning/40 bg-warning-muted/40 dark:bg-amber-950/20"
+              : ""
+        }
       >
         <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
           <div className="flex items-center gap-3">
             <div
-              className={`flex h-9 w-9 items-center justify-center rounded-md ${syncWarning ? "bg-amber-500/15 text-warning" : "bg-success-muted text-success"}`}
+              className={`flex h-9 w-9 items-center justify-center rounded-md ${!data && !loadError ? "bg-muted text-muted-foreground" : syncWarning ? "bg-amber-500/15 text-warning" : "bg-success-muted text-success"}`}
             >
-              {syncWarning ? (
+              {!data && !loadError ? (
+                <RefreshCw className="h-5 w-5 motion-safe:animate-spin" />
+              ) : syncWarning ? (
                 <AlertTriangle className="h-5 w-5" />
               ) : (
                 <RefreshCw className="h-5 w-5" />
@@ -150,12 +177,14 @@ function AuditDashboard() {
             </div>
             <div>
               <div className="text-sm font-medium">
-                {data?.sync?.last_sync_at
-                  ? `Last run · ${formatDateTimeGB(data.sync.last_sync_at)}`
-                  : "Last run unknown"}
+                {!data && !loadError
+                  ? "Checking last import…"
+                  : data?.sync?.last_sync_at
+                    ? `Last run · ${formatDateTimeGB(data.sync.last_sync_at)}`
+                    : "Last run unknown"}
               </div>
               <div className="text-xs text-muted-foreground">
-                {run.label}
+                {data || loadError ? run.label : null}
                 {syncWarning && data?.sync?.last_status && (
                   <details className="mt-1 max-w-prose break-words">
                     <summary className="cursor-pointer font-medium underline">
@@ -176,7 +205,6 @@ function AuditDashboard() {
         </CardContent>
       </Card>
 
-      <RotaWeekEvidence start={weekStart} end={addDaysIso(weekStart, 6)} />
       <section className="space-y-3">
         <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
           Coordinator tools
@@ -206,8 +234,8 @@ function AuditDashboard() {
           />
         </div>
       </section>
-      <SummaryDashboard />
-      <TodayInHospital />
+      <TodayInHospital clock={clock} />
+      <SummaryDashboard today={today} />
 
       {/* Audit pillars */}
       <section className="space-y-3">
@@ -254,7 +282,11 @@ function AuditDashboard() {
           />
           <Stat label="Active trainees" value={data?.trainees ?? "—"} icon={GraduationCap} />
           <Stat label="Leave next 90d" value={data?.leaveSoon ?? "—"} icon={ClipboardList} />
-          <Stat label="Last import task" value={run.label} icon={RefreshCw} />
+          <Stat
+            label="Last import task"
+            value={data || loadError ? run.label : null}
+            icon={RefreshCw}
+          />
         </div>
       </section>
     </div>
@@ -262,7 +294,8 @@ function AuditDashboard() {
 }
 
 /* ---------- CONSULTANT / SAS ---------- */
-function ConsultantSasDashboard() {
+function ConsultantSasDashboard({ clock }: DashboardProps) {
+  const { today } = clock;
   const { user } = useAuth();
   const {
     data,
@@ -270,10 +303,10 @@ function ConsultantSasDashboard() {
     refetch,
   } = useQuery({
     enabled: !!user?.id,
-    queryKey: ["consultant-dashboard", user?.id],
+    queryKey: ["consultant-dashboard", user?.id, today],
+    refetchInterval: 300000,
     queryFn: async () => {
-      const today = todayISO();
-      const in14 = addDaysISO(13);
+      const in14 = addDaysIso(today, 13);
       const [upcoming, pendingLeave, jobPlan] = await Promise.all([
         supabase
           .from("rota_assignments")
@@ -347,13 +380,14 @@ function ConsultantSasDashboard() {
         <Stat label="LTFT %" value={data?.jobPlan?.ltft_percentage ?? "—"} icon={Stethoscope} />
       </div>
 
-      <TodayInHospital />
+      <TodayInHospital clock={clock} />
     </div>
   );
 }
 
 /* ---------- TRAINEE ---------- */
-function TraineeDashboard() {
+function TraineeDashboard({ clock }: DashboardProps) {
+  const { today } = clock;
   const { user } = useAuth();
   const {
     data,
@@ -361,10 +395,10 @@ function TraineeDashboard() {
     refetch,
   } = useQuery({
     enabled: !!user?.id,
-    queryKey: ["trainee-dashboard", user?.id],
+    queryKey: ["trainee-dashboard", user?.id, today],
+    refetchInterval: 300000,
     queryFn: async () => {
-      const today = todayISO();
-      const in14 = addDaysISO(13);
+      const in14 = addDaysIso(today, 13);
       const [upcoming, pendingLeave, pastLogged, profile] = await Promise.all([
         supabase
           .from("rota_assignments")
@@ -441,7 +475,7 @@ function TraineeDashboard() {
         <Stat label="Training level" value={data?.trainingLevel ?? "—"} icon={Stethoscope} />
       </div>
 
-      <TodayInHospital />
+      <TodayInHospital clock={clock} />
     </div>
   );
 }

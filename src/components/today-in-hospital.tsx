@@ -1,325 +1,342 @@
-import { useQuery } from "@tanstack/react-query";
-import { QueryErrorNotice } from "@/components/query-state-notice";
-import { supabase } from "@/integrations/supabase/client";
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Users } from "lucide-react";
-import { todayISO, formatDateGB } from "@/lib/utils";
-import { compareBySurname } from "@/lib/name-sort";
-import { listActiveStaffSafe } from "@/features/staff/staff-directory.functions";
+import {
+  ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
+  Moon,
+  RefreshCw,
+  Search,
+  Sun,
+  X,
+} from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { PageLoading } from "@/components/loading";
+import { QueryErrorNotice } from "@/components/query-state-notice";
+import { RotaWeekEvidence } from "@/components/rota-week-evidence";
+import { listActiveStaffSafe } from "@/features/staff/staff-directory.functions";
+import {
+  dailyLists,
+  gradeNames,
+  type dashboardClock,
+  type Shift,
+  type ShiftEntry,
+} from "@/features/duties/daily-lists";
+import { dayAssignments } from "@/features/duties/day-assignments";
+import { addDaysIso } from "@/features/leave/leave-count";
+import { cn, formatDateWithWeekdayGB, formatShortDayMonthGB } from "@/lib/utils";
+import { useNameSortDirection } from "@/lib/name-sort";
 
-/**
- * "Who's in today" — AM and PM clinical sessions for today's AM/PM
- * sessions, grouped by grade. Non-clinical duty types (SPA, admin, teaching,
- * non-clinical) are excluded so the panel reflects on-site clinical presence.
- *
- * Staff working at NHH (New Hall / off-site) are shown in a separate
- * section so it's clear they are not on the Salisbury District Hospital site.
- * Theatre duty rows show the specific theatre name they're allocated to.
- */
-
-const NON_CLINICAL_DUTY_TYPES = new Set(["spa", "admin", "teaching", "non_clinical"]);
-
-type StaffLite = {
-  id: string;
-  full_name: string | null;
-  grade: "consultant" | "sas" | "trainee" | null;
-  training_level: string | null;
-};
-
-type DutyEntry = { duty_type: string; theatre_name: string | null };
-
-type PersonEntry = {
-  staff: StaffLite;
-  duties: DutyEntry[];
-};
-
-const DUTY_LABEL: Record<string, string> = {
-  theatre: "Theatre",
-  obstetrics: "Obs",
-  obstetrics_2nd: "Obs 2nd",
-  icu_trainee: "ICU",
-  icu_ct2_plus: "ICU",
-  icu_consultant_oncall: "ICU on-call",
-  general_consultant_oncall: "Gen on-call",
-  consultant_in_charge: "In charge",
-  registrar_oncall: "Reg on-call",
-  sho_oncall: "SHO on-call",
-  nhh_oncall: "NHH on-call",
-};
-
-function dutyLabel(dt: string): string {
-  return DUTY_LABEL[dt] ?? dt.replace(/_/g, " ");
-}
-
-function gradeLabel(g: StaffLite["grade"]): string {
-  if (g === "consultant") return "Consultants";
-  if (g === "sas") return "SAS Doctors";
-  if (g === "trainee") return "Trainees";
-  return "Other";
-}
-
-function isNhhTheatre(name: string | null | undefined): boolean {
-  if (!name) return false;
-  return /^\s*NHH\b/i.test(name);
-}
-
-const GRADE_ORDER: Array<StaffLite["grade"]> = ["consultant", "sas", "trainee", null];
-
-export function TodayInHospital() {
-  const today = todayISO();
+export function TodayInHospital({ clock }: { clock: ReturnType<typeof dashboardClock> }) {
+  const [picked, setPicked] = useState<string>();
+  const [period, setPeriod] = useState<"day" | "late">();
+  const [search, setSearch] = useState("");
+  const date = picked ?? clock.today;
+  const late = period ? period === "late" : clock.late;
+  const previous = addDaysIso(date, -1);
+  const next = addDaysIso(date, 1);
+  const isToday = date === clock.today;
+  const start = late ? previous : date;
+  const queryClient = useQueryClient();
   const listStaff = useServerFn(listActiveStaffSafe);
-
-  const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ["today-in-hospital", today],
-    queryFn: async () => {
-      const [{ data: rota, error }, staff] = await Promise.all([
-        supabase
-          .from("rota_assignments")
-          .select("staff_id, session, duty_type, theatre_session_id")
-          .eq("session_date", today)
-          .in("session", ["am", "pm"]),
-        listStaff(),
-      ]);
-      if (error) throw error;
-
-      // Resolve theatre names for any theatre sessions referenced today.
-      const tsIds = Array.from(
-        new Set((rota ?? []).map((r) => r.theatre_session_id).filter((x): x is string => !!x)),
-      );
-      const theatreByTsId = new Map<string, string | null>();
-      if (tsIds.length) {
-        const { data: tsRows, error: tsErr } = await supabase
-          .from("theatre_sessions")
-          .select("id, theatre:theatres(name)")
-          .in("id", tsIds);
-        if (tsErr) throw tsErr;
-        for (const r of (tsRows ?? []) as Array<{
-          id: string;
-          theatre: { name: string | null } | null;
-        }>) {
-          theatreByTsId.set(r.id, r.theatre?.name ?? null);
-        }
-      }
-
-      const byId = new Map<string, StaffLite>((staff ?? []).map((s) => [s.id, s as StaffLite]));
-      const am = new Map<string, PersonEntry>();
-      const pm = new Map<string, PersonEntry>();
-      for (const row of rota ?? []) {
-        const dt = row.duty_type ?? "";
-        if (NON_CLINICAL_DUTY_TYPES.has(dt)) continue;
-        const profile = byId.get(row.staff_id);
-        if (!profile) continue;
-        const theatreName = row.theatre_session_id
-          ? (theatreByTsId.get(row.theatre_session_id) ?? null)
-          : null;
-        const bucket = row.session === "am" ? am : pm;
-        const existing = bucket.get(row.staff_id);
-        const duty: DutyEntry = { duty_type: dt, theatre_name: theatreName };
-        if (existing) {
-          // Deduplicate identical duty entries.
-          const dup = existing.duties.some(
-            (d) => d.duty_type === duty.duty_type && d.theatre_name === duty.theatre_name,
-          );
-          if (!dup) existing.duties.push(duty);
-        } else {
-          bucket.set(row.staff_id, { staff: profile, duties: [duty] });
-        }
-      }
-      return { am, pm };
-    },
+  const rota = useQuery(dayAssignments(date));
+  const staff = useQuery({
+    queryKey: ["staff-active-safe"],
+    queryFn: () => listStaff(),
+    staleTime: 300000,
+    refetchInterval: 300000,
+    retry: false,
   });
-
+  const refreshing = rota.isFetching || staff.isFetching;
+  const refresh = () => {
+    void rota.refetch();
+    void staff.refetch();
+    void queryClient.invalidateQueries({ queryKey: ["week-evidence", start, date] });
+  };
+  function move(to: string) {
+    setPicked(to === clock.today ? undefined : to);
+  }
+  useNameSortDirection();
+  const ready = !!rota.data && !!staff.data;
+  const lists = dailyLists(rota.data ?? [], staff.data ?? [], date, search);
+  const day: Shift[] = ["am", "pm"];
+  const night: Shift[] =
+    isToday && clock.morning ? ["handover", "eve", "night"] : ["eve", "night", "handover"];
+  const shown = late ? night : day;
+  const matches = shown.some((s) => lists[s].length);
+  const otherMatches = (late ? day : night).some((s) => lists[s].length);
+  const titles: Record<Shift, string> = {
+    am: "Morning",
+    pm: "Afternoon",
+    eve: "Evening",
+    night: "Night starting " + formatShortDayMonthGB(date),
+    handover: "Night ending " + formatShortDayMonthGB(date),
+  };
   return (
     <Card>
-      <CardHeader>
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-md bg-primary/10 text-primary">
-            <Users className="h-5 w-5" />
-          </div>
-          <div>
-            <CardTitle className="text-base">Today’s daytime assignments</CardTitle>
-            <CardDescription className="text-xs">
-              {formatDateGB(today)} · AM and PM clinical sessions
-            </CardDescription>
+      <CardHeader className="gap-3 space-y-0 p-4 pb-3 sm:p-5 sm:pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle className="text-lg">Daily rota</CardTitle>
+          <div className="flex items-center gap-1">
+            <Button variant="ghost" size="sm" className="h-10 px-2 text-primary" asChild>
+              <Link to="/calendar" search={{ date, view: "day", late: late || undefined }}>
+                Full rota <ArrowUpRight aria-hidden />
+              </Link>
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-10"
+              aria-label="Refresh daily rota"
+              onClick={refresh}
+              disabled={refreshing}
+            >
+              <RefreshCw aria-hidden className={cn(refreshing && "motion-safe:animate-spin")} />
+            </Button>
           </div>
         </div>
-      </CardHeader>
-      <CardContent>
-        {error && data ? (
-          <div className="mb-3">
-            <QueryErrorNotice
-              stale
-              error={error}
-              what="today's clinical assignments"
-              onRetry={() => void refetch()}
-            />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex w-full items-center justify-between gap-1 sm:w-auto">
+            <Button
+              size="icon"
+              variant="outline"
+              className="size-10 shrink-0"
+              aria-label="Previous day"
+              onClick={() => move(previous)}
+            >
+              <ChevronLeft aria-hidden />
+            </Button>
+            <div
+              aria-live="polite"
+              aria-atomic="true"
+              className="min-w-0 px-1 text-center text-sm font-semibold tabular-nums sm:min-w-40"
+            >
+              {isToday && <span className="block text-xs text-primary">Today</span>}
+              <time dateTime={date}>{formatDateWithWeekdayGB(date)}</time>
+            </div>
+            <Button
+              size="icon"
+              variant="outline"
+              className="size-10 shrink-0"
+              aria-label="Next day"
+              onClick={() => move(next)}
+            >
+              <ChevronRight aria-hidden />
+            </Button>
+            {!isToday && (
+              <Button
+                size="sm"
+                variant="secondary"
+                className="h-10 px-2"
+                onClick={() => {
+                  setPicked(undefined);
+                  setPeriod(undefined);
+                }}
+              >
+                Today
+              </Button>
+            )}
           </div>
-        ) : null}
-        {isLoading ? (
-          <PageLoading />
-        ) : error && !data ? (
-          <QueryErrorNotice
-            error={error}
-            what="today's clinical assignments"
-            onRetry={() => void refetch()}
+          <div
+            className="grid w-full grid-cols-[auto_1fr] gap-1 rounded-lg bg-muted p-1 sm:w-auto"
+            role="group"
+            aria-label="Sessions"
+          >
+            {(["day", "late"] as const).map((p) => {
+              const active = (p === "late") === late;
+              const Icon = p === "late" ? Moon : Sun;
+              return (
+                <Button
+                  key={p}
+                  variant="ghost"
+                  className={cn(
+                    "h-10 gap-1.5 px-2 text-xs sm:px-4 sm:text-sm",
+                    active
+                      ? "bg-background text-foreground shadow-sm hover:bg-background"
+                      : "text-muted-foreground",
+                  )}
+                  aria-pressed={active}
+                  onClick={() => setPeriod(p)}
+                >
+                  <Icon aria-hidden />
+                  {p === "late" ? "Evening & night" : "Daytime"}
+                </Button>
+              );
+            })}
+          </div>
+        </div>
+        <div className="relative">
+          <Search
+            aria-hidden
+            className="pointer-events-none absolute left-3 top-3 size-4 text-muted-foreground"
           />
-        ) : !data || (data.am.size === 0 && data.pm.size === 0) ? (
-          <p className="text-sm text-muted-foreground">
-            No clinical assignments recorded for today.
-          </p>
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setSearch("");
+            }}
+            aria-label="Find a name, duty or theatre"
+            placeholder="Name, duty or theatre"
+            className="h-10 px-10"
+          />
+          {search && (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Clear search"
+              className="absolute right-0 top-0 size-10"
+              onClick={() => setSearch("")}
+            >
+              <X aria-hidden />
+            </Button>
+          )}
+        </div>
+        <RotaWeekEvidence start={start} end={date} />
+      </CardHeader>
+      <CardContent className="space-y-3 p-4 pt-0 sm:p-5 sm:pt-0">
+        {(rota.error || staff.error) && (
+          <QueryErrorNotice
+            stale={ready}
+            error="Please check CLWRota."
+            what="the daily rota"
+            onRetry={refresh}
+          />
+        )}
+        {!ready ? (
+          !rota.error && !staff.error && <PageLoading />
+        ) : !matches ? (
+          <div className="rounded-lg border border-dashed p-4 text-sm" role="status">
+            {search.trim()
+              ? "No matches in these sessions."
+              : "No clinical duties recorded for these sessions. Check CLWRota."}
+            {otherMatches && (
+              <Button
+                variant="link"
+                className="h-auto whitespace-normal px-1 py-2"
+                onClick={() => setPeriod(late ? "day" : "late")}
+              >
+                {late ? "Show daytime" : "Show evening & night"}
+              </Button>
+            )}
+          </div>
         ) : (
-          <div className="space-y-6">
-            <SiteBlock
-              title="Salisbury District Hospital"
-              subtitle="On-site clinical activity"
-              am={data.am}
-              pm={data.pm}
-              site="sdh"
-            />
-            <SiteBlock
-              title="New Hall Hospital (NHH)"
-              subtitle="Off-site — not at Salisbury District Hospital"
-              am={data.am}
-              pm={data.pm}
-              site="nhh"
-            />
+          <div className={cn("grid items-start gap-3", late ? "lg:grid-cols-3" : "md:grid-cols-2")}>
+            {shown.map((slot) => (
+              <SessionColumn
+                key={slot + date}
+                title={titles[slot]}
+                date={date}
+                late={late}
+                note={
+                  slot === "handover"
+                    ? "From " + formatShortDayMonthGB(previous)
+                    : slot === "night"
+                      ? "Into " + formatShortDayMonthGB(next)
+                      : undefined
+                }
+                entries={lists[slot]}
+                filtered={!!search.trim()}
+              />
+            ))}
           </div>
         )}
+        <p className="text-xs text-muted-foreground">
+          Clinical assignments in UK time. Check attendance and any gaps with the team.
+        </p>
       </CardContent>
     </Card>
   );
 }
 
-function isNhhDuty(d: DutyEntry): boolean {
-  return d.duty_type === "nhh_oncall" || isNhhTheatre(d.theatre_name);
-}
-
-function partitionForSite(entries: Map<string, PersonEntry>, site: "sdh" | "nhh"): PersonEntry[] {
-  const out: PersonEntry[] = [];
-  for (const e of entries.values()) {
-    const matching = e.duties.filter((d) => (site === "nhh" ? isNhhDuty(d) : !isNhhDuty(d)));
-    if (matching.length) out.push({ staff: e.staff, duties: matching });
-  }
-  return out;
-}
-
-function SiteBlock({
+function SessionColumn({
   title,
-  subtitle,
-  am,
-  pm,
-  site,
+  date,
+  note,
+  entries,
+  late,
+  filtered,
 }: {
   title: string;
-  subtitle: string;
-  am: Map<string, PersonEntry>;
-  pm: Map<string, PersonEntry>;
-  site: "sdh" | "nhh";
+  date: string;
+  note?: string;
+  entries: ShiftEntry[];
+  late: boolean;
+  filtered: boolean;
 }) {
-  const amList = partitionForSite(am, site);
-  const pmList = partitionForSite(pm, site);
-  if (amList.length === 0 && pmList.length === 0) {
-    return (
-      <section>
-        <SiteHeader title={title} subtitle={subtitle} />
-        <p className="text-sm text-muted-foreground">
-          No {site === "nhh" ? "NHH" : "on-site"} clinical assignments today.
-        </p>
-      </section>
-    );
-  }
+  const [expanded, setExpanded] = useState(false);
+  const limited = !late && !filtered && entries.length > 8;
+  const visible = limited && !expanded ? entries.slice(0, 8) : entries;
   return (
-    <section>
-      <SiteHeader title={title} subtitle={subtitle} />
-      <div className="grid gap-6 md:grid-cols-2">
-        <SessionColumn title="AM" entries={amList} />
-        <SessionColumn title="PM" entries={pmList} />
-      </div>
-    </section>
-  );
-}
-
-function SiteHeader({ title, subtitle }: { title: string; subtitle: string }) {
-  return (
-    <div className="mb-3 border-b pb-1">
-      <h2 className="text-sm font-semibold tracking-tight">{title}</h2>
-      <p className="text-xs text-muted-foreground">{subtitle}</p>
-    </div>
-  );
-}
-
-function SessionColumn({ title, entries }: { title: string; entries: PersonEntry[] }) {
-  const byGrade = new Map<StaffLite["grade"], PersonEntry[]>();
-  for (const e of entries) {
-    const k = e.staff.grade ?? null;
-    const arr = byGrade.get(k) ?? [];
-    arr.push(e);
-    byGrade.set(k, arr);
-  }
-  for (const arr of byGrade.values()) {
-    arr.sort((a, b) => compareBySurname(a.staff.full_name, b.staff.full_name));
-  }
-
-  return (
-    <div>
-      <div className="mb-2 flex items-center justify-between">
-        <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+    <section className="min-w-0 rounded-lg border">
+      <div className={cn("rounded-t-lg px-3 py-2", note ? "bg-indigo-500/10" : "bg-muted/70")}>
+        <h3 className="flex items-center justify-between gap-2 text-sm font-semibold">
           {title}
+          <span className="text-xs font-medium text-muted-foreground">
+            {new Set(entries.map((e) => e.id)).size} {filtered ? "matched" : "listed"}
+          </span>
         </h3>
-        <span className="text-xs text-muted-foreground">{entries.length} staff</span>
+        {note && <div className="text-xs text-muted-foreground">{note}</div>}
       </div>
       {entries.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No assignments.</p>
+        <p className="p-3 text-sm text-muted-foreground">
+          {filtered ? "No matches" : "No entries recorded"}
+        </p>
       ) : (
-        <div className="space-y-4">
-          {GRADE_ORDER.map((g) => {
-            const arr = byGrade.get(g);
-            if (!arr || arr.length === 0) return null;
+        <ul className="divide-y text-sm">
+          {visible.map((entry, i) => {
+            const prev = visible[i - 1];
+            const grade = gradeNames[entry.grade ?? "unknown"];
             return (
-              <div key={String(g)}>
-                <div className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  {gradeLabel(g)} ({arr.length})
+              <li
+                key={entry.id + String(entry.newHall)}
+                className="px-3 py-2 [overflow-wrap:anywhere]"
+              >
+                {entry.newHall && !prev?.newHall && (
+                  <h4 className="mb-1 font-semibold text-primary">New Hall Hospital</h4>
+                )}
+                {(!prev || prev.grade !== entry.grade || prev.newHall !== entry.newHall) && (
+                  <div className="mb-1 text-xs font-medium text-muted-foreground">{grade}</div>
+                )}
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                  <span>
+                    {entry.name ? (
+                      <Link
+                        to="/calendar/staff/$staffId"
+                        params={{ staffId: entry.id }}
+                        search={{ date, focus: date, view: "day", late: late || undefined }}
+                        className="font-medium text-primary underline-offset-2 hover:underline"
+                      >
+                        {entry.name}
+                      </Link>
+                    ) : (
+                      <span className="font-medium">Name unavailable</span>
+                    )}
+                    {entry.level && entry.level !== "Consultant" && (
+                      <span className="ml-1.5 text-xs text-muted-foreground">{entry.level}</span>
+                    )}
+                  </span>
+                  <span className="text-xs font-medium">{entry.duties.join(" · ")}</span>
                 </div>
-                <ul className="space-y-1">
-                  {arr.map((e) => (
-                    <li
-                      key={e.staff.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-card px-2 py-1.5 text-sm"
-                    >
-                      <span className="font-medium">
-                        {e.staff.full_name ?? "—"}
-                        {e.staff.training_level && e.staff.training_level !== "Consultant" ? (
-                          <span className="ml-1.5 text-xs text-muted-foreground">
-                            {e.staff.training_level}
-                          </span>
-                        ) : null}
-                      </span>
-                      <span className="flex flex-wrap gap-1">
-                        {e.duties.map((d, i) => (
-                          <Badge
-                            key={`${d.duty_type}-${d.theatre_name ?? ""}-${i}`}
-                            variant="secondary"
-                            className="text-xs"
-                          >
-                            {d.duty_type === "theatre" && d.theatre_name
-                              ? d.theatre_name
-                              : d.theatre_name && d.duty_type !== "nhh_oncall"
-                                ? `${dutyLabel(d.duty_type)} · ${d.theatre_name}`
-                                : dutyLabel(d.duty_type)}
-                          </Badge>
-                        ))}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              </li>
             );
           })}
-        </div>
+        </ul>
       )}
-    </div>
+      {limited && (
+        <Button
+          variant="ghost"
+          className="h-10 w-full border-t text-primary"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? "Show fewer" : "Show all " + entries.length + " entries"}
+        </Button>
+      )}
+    </section>
   );
 }
