@@ -293,7 +293,7 @@ function SessionColumn({
       <div className={cn("rounded-t-lg px-3 py-2", note ? "bg-indigo-500/10" : "bg-muted/70")}>
         <h3 className="flex items-center justify-between gap-2 text-sm font-semibold">
           {title}
-          <span className="text-xs font-medium text-muted-foreground">
+          <span className="shrink-0 whitespace-nowrap text-xs font-medium text-muted-foreground">
             {new Set(entries.map((e) => e.id)).size} {filtered ? "matched" : "listed"}
           </span>
         </h3>

@@ -5,7 +5,22 @@ import type { DayAssignment } from "./daily-lists";
 
 const { from } = vi.hoisted(() => ({ from: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from } }));
-afterEach(() => from.mockReset());
+afterEach(() => {
+  from.mockReset();
+});
+
+function assignment(id: string): DayAssignment {
+  return {
+    id,
+    staff_id: "synthetic",
+    session_date: "2026-12-14",
+    session: "night",
+    duty_type: "sho_oncall",
+    role_on_list: "on_call",
+    theatre_session_id: null,
+    list: null,
+  };
+}
 
 function fixture(fail = false) {
   const pages: number[] = [];
@@ -34,7 +49,7 @@ function fixture(fail = false) {
       if (fail && start > 0) return { data: null, error: { message: "Second page unavailable" } };
       const count = start ? 1 : end - start + 1;
       return {
-        data: Array.from({ length: count }, (_, i) => ({ id: "row-" + (i + start) })),
+        data: Array.from({ length: count }, (_, i) => assignment("row-" + (i + start))),
         error: null,
       };
     },
@@ -64,11 +79,11 @@ describe("Daily rota paged reads", () => {
   it("cannot replace a full snapshot with a partial result if page two fails", async () => {
     const q = new QueryClient();
     const opts = dayAssignments("2026-12-14");
-    // Only the identity of the cached snapshot matters here, not its shape.
-    q.setQueryData(opts.queryKey, [{ id: "previous" }] as unknown as DayAssignment[]);
+    const lastComplete = [assignment("previous")];
+    q.setQueryData(opts.queryKey, lastComplete);
     fixture(true);
     await expect(q.fetchQuery({ ...opts, staleTime: 0 })).rejects.toThrow();
-    expect(q.getQueryData(opts.queryKey)).toEqual([{ id: "previous" }]);
+    expect(q.getQueryData(opts.queryKey)).toEqual(lastComplete);
     q.clear();
   });
 });
