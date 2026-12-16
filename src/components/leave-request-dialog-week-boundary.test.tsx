@@ -1,26 +1,16 @@
-import type { Dyn } from "@/test-utils/dyn";
 // @vitest-environment jsdom
 /**
  * UI tests for the leave request dialog with a half-day range that
  * spans a week boundary (Fri PM → Mon AM).
  *
- * Verifies:
- *   1. Selecting "Afternoon only (skip AM)" for the start day and
- *      "Morning only (skip PM)" for the end day, with valid dates
- *      spanning Fri→Mon, shows a working-days confirmation
- *      ("Approx. 1 working day(s)") and, on submit, inserts the row
- *      with `half_day_start: "pm"` / `half_day_end: "am"`.
- *   2. Selecting the same half-day markers on the SAME date (a
- *      reversed single-day range) surfaces the validation toast
- *      ("no leave time") and does NOT call the insert.
- *   3. Reversed dates (end < start) surface the toast and do not insert.
+ * Includes validation, overlap review and retry paths. Uses synthetic staff.
  *
  * The Radix Select is stubbed with native <select> so userEvent can
  * change values deterministically in jsdom.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import React from "react";
-import { render, screen, cleanup } from "@testing-library/react";
+import { act, fireEvent, render, screen, cleanup } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 // ---- Mocks (hoisted) -------------------------------------------------------
@@ -53,10 +43,10 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: (_t: string) => ({
       insert: (row: unknown) => {
-        insertSpy(row);
+        const result = insertSpy(row);
         return {
           select: () => ({
-            maybeSingle: async () => ({ data: { id: "L1" }, error: null }),
+            maybeSingle: async () => result ?? { data: { id: "L1" }, error: null },
           }),
         };
       },
@@ -122,6 +112,7 @@ vi.mock("@/components/ui/select", () => {
 
 // ---- Import after mocks ----------------------------------------------------
 
+import { computeLeaveConflicts, type LeaveConflict } from "@/features/leave/leave-utils";
 import { LeaveRequestDialog } from "@/components/leave-request-dialog";
 
 // ---- Helpers ---------------------------------------------------------------
@@ -135,18 +126,6 @@ function getSelects() {
   return { typeSel: selects[0], startSel: selects[1], endSel: selects[2] };
 }
 
-async function setDates(startVal: string, endVal: string) {
-  const user = userEvent.setup();
-  // The `type="date"` inputs are the only two Input elements at the top
-  // of the grid — find them by their labels' `for`/id relationship.
-  const startInput = screen.getByLabelText("Start date") as HTMLInputElement;
-  const endInput = screen.getByLabelText("End date") as HTMLInputElement;
-  await user.clear(startInput);
-  await user.type(startInput, startVal);
-  await user.clear(endInput);
-  await user.type(endInput, endVal);
-}
-
 // The <Label> in shadcn/ui is not always associated with the sibling
 // Input via htmlFor. Fall back to querying inputs directly by type.
 function fallbackDateInputs() {
@@ -155,7 +134,6 @@ function fallbackDateInputs() {
 }
 
 async function setDatesResilient(startVal: string, endVal: string) {
-  const user = userEvent.setup();
   const { start, end } = fallbackDateInputs();
   // Programmatic assign is more reliable than typing into a date input in jsdom.
   const nativeSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
@@ -165,14 +143,13 @@ async function setDatesResilient(startVal: string, endVal: string) {
   nativeSetter.call(end, endVal);
   end.dispatchEvent(new Event("input", { bubbles: true }));
   end.dispatchEvent(new Event("change", { bubbles: true }));
-  // Not strictly needed, but keep user in scope so eslint doesn't complain.
-  void user;
 }
 
 beforeEach(() => {
   toastError.mockClear();
   toastSuccess.mockClear();
-  insertSpy.mockClear();
+  insertSpy.mockReset();
+  vi.mocked(computeLeaveConflicts).mockReset().mockResolvedValue([]);
 });
 afterEach(() => cleanup());
 
@@ -188,8 +165,10 @@ describe("LeaveRequestDialog — week-boundary half-day range", () => {
     await user.selectOptions(endSel, "am");
 
     // Confirmation of the working-day count is visible.
-    const confirm = await screen.findByText(/Approx\./i);
-    expect(confirm.textContent ?? "").toMatch(/1\s*working day\(s\)/i);
+    const confirm = await screen.findByText(/Estimated/i);
+    expect(confirm.textContent ?? "").toMatch(/1\s*working day/i);
+    await user.click(screen.getByRole("button", { name: "Check dates" }));
+    expect(insertSpy).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole("button", { name: /submit request/i }));
 
@@ -208,34 +187,134 @@ describe("LeaveRequestDialog — week-boundary half-day range", () => {
     expect(toastError).not.toHaveBeenCalled();
   });
 
-  it("Same-day PM-start + AM-end (reversed single day) surfaces a validation error and does not insert", async () => {
+  it("turns an impossible PM to AM range into an explicit single-day choice", async () => {
     const user = userEvent.setup();
-    render(<LeaveRequestDialog open onOpenChange={() => {}} onSubmitted={() => {}} />);
-
-    await setDatesResilient(FRI, FRI);
-
+    render(<LeaveRequestDialog open onOpenChange={() => {}} />);
+    await setDatesResilient(FRI, MON);
     const { startSel, endSel } = getSelects();
     await user.selectOptions(startSel, "pm");
     await user.selectOptions(endSel, "am");
-
-    await user.click(screen.getByRole("button", { name: /submit request/i }));
-
+    fireEvent.change(screen.getByLabelText("End date"), { target: { value: FRI } });
+    expect(screen.getByRole("alert").textContent).toMatch(/choose full day/i);
+    await user.click(screen.getByRole("button", { name: "Check dates" }));
+    expect(computeLeaveConflicts).not.toHaveBeenCalled();
     expect(insertSpy).not.toHaveBeenCalled();
-    expect(toastError).toHaveBeenCalledTimes(1);
-    // Message from validateHalfDayRange for `reversed_single_day`.
-    expect(String(toastError.mock.calls[0][0])).toMatch(/no leave time/i);
+    await user.click(screen.getByRole("radio", { name: "PM only" }));
+    expect(screen.queryByRole("alert")).toBeNull();
   });
-
-  it("Reversed dates (end < start) surface a validation error and do not insert", async () => {
-    const user = userEvent.setup();
-    render(<LeaveRequestDialog open onOpenChange={() => {}} onSubmitted={() => {}} />);
-
+  it("shows reversed dates inline and blocks checking", async () => {
+    render(<LeaveRequestDialog open onOpenChange={() => {}} />);
     await setDatesResilient(MON, FRI);
-
-    await user.click(screen.getByRole("button", { name: /submit request/i }));
-
+    expect((await screen.findByRole("alert")).textContent).toMatch(
+      /end date must be on or after start date/i,
+    );
+    expect(
+      (screen.getByRole("button", { name: "Check dates" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
     expect(insertSpy).not.toHaveBeenCalled();
-    expect(toastError).toHaveBeenCalledTimes(1);
-    expect(String(toastError.mock.calls[0][0])).toMatch(/end date must be on or after start date/i);
+  });
+});
+
+function start() {
+  const user = userEvent.setup();
+  render(<LeaveRequestDialog open onOpenChange={() => {}} />);
+  fireEvent.change(screen.getByLabelText("Start date"), { target: { value: MON } });
+  return user;
+}
+const button = (name: string) => screen.getByRole("button", { name });
+const check = vi.mocked(computeLeaveConflicts);
+describe("Review a leave request", () => {
+  it.each([
+    ["Full day", null, null],
+    ["AM only", null, "am"],
+    ["PM only", "pm", null],
+  ] as const)(
+    "maps %s into the same dates and markers for review and submission",
+    async (label, first, last) => {
+      const user = start();
+      expect((screen.getByLabelText("End date") as HTMLInputElement).value).toBe(MON);
+      await user.click(screen.getByRole("radio", { name: label }));
+      await user.click(button("Check dates"));
+      expect(check).toHaveBeenCalledWith("user-1", MON, MON, first, last);
+      expect(insertSpy).not.toHaveBeenCalled();
+      await user.click(button("Submit request"));
+      expect(insertSpy).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          start_date: MON,
+          end_date: MON,
+          half_day_start: first,
+          half_day_end: last,
+          conflict_notes: null,
+        }),
+      );
+    },
+  );
+  it("ignores an old check that resolves after the selected half changes", async () => {
+    let resolve!: (rows: LeaveConflict[]) => void;
+    check.mockReturnValueOnce(
+      new Promise((r) => {
+        resolve = r;
+      }),
+    );
+    const user = start();
+    await user.click(button("Check dates"));
+    await user.click(screen.getByRole("radio", { name: "PM only" }));
+    await user.click(button("Check dates"));
+    await act(async () =>
+      resolve([{ type: "rota_assignment", date: MON, duty: "Stale assignment", session: "am" }]),
+    );
+    expect(screen.queryByText(/Stale assignment/)).toBeNull();
+    await user.click(button("Submit request"));
+    expect(insertSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ half_day_start: "pm", conflict_notes: null }),
+    );
+  });
+  it("shows the handover and colleague's half, then requires a new check for changed dates", async () => {
+    check.mockResolvedValueOnce([
+      {
+        type: "rota_assignment",
+        session: "night",
+        date: "2026-01-11",
+        carryIn: true,
+        duty: "SHO on call",
+      },
+      { type: "other_leave", session: "pm", date: MON, staffName: "A Colleague" },
+    ]);
+    const user = start();
+    await user.click(button("Check dates"));
+    expect(screen.getAllByText(/Check morning handover/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/PM · A Colleague/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Start date"), { target: { value: FRI } });
+    expect(screen.queryByRole("button", { name: "Submit request" })).toBeNull();
+    expect((screen.getByLabelText("End date") as HTMLInputElement).value).toBe(FRI);
+    expect(insertSpy).not.toHaveBeenCalled();
+  });
+  it("offers retry without sending or implying no overlap on a failed read", async () => {
+    check.mockRejectedValueOnce(Error("offline"));
+    const user = start();
+    await user.click(button("Check dates"));
+    expect(screen.queryByText(/No overlap found/)).toBeNull();
+    expect(screen.getByRole("alert").textContent).toMatch(/incomplete/);
+    await user.click(button("Retry check"));
+    expect(button("Submit request")).toBeTruthy();
+    expect(insertSpy).not.toHaveBeenCalled();
+  });
+  it("preserves the coordinator review route and records incomplete checks", async () => {
+    check.mockRejectedValueOnce(Error("offline"));
+    const user = start();
+    await user.click(button("Check dates"));
+    await user.click(button("Send for review"));
+    expect(insertSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ conflict_notes: expect.stringMatching(/not verified/) }),
+    );
+  });
+  it("does not offer to submit twice when the insert cannot be confirmed", async () => {
+    insertSpy.mockReturnValueOnce({ data: null, error: null });
+    const user = start();
+    await user.click(button("Check dates"));
+    await user.click(button("Submit request"));
+    expect(screen.getByRole("alert").textContent).toMatch(/check my leave/i);
+    expect(screen.queryByRole("button", { name: "Submit request" })).toBeNull();
+    expect(insertSpy).toHaveBeenCalledTimes(1);
   });
 });

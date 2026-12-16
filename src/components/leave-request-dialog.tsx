@@ -32,7 +32,7 @@ import { validateHalfDayRange } from "@/features/leave/half-day-validation";
 import { useServerFn } from "@tanstack/react-start";
 import { notifyLeaveSubmitted } from "@/features/leave/leave-notifications.functions";
 import { addDaysIso } from "@/features/leave/leave-count";
-import { formatDateGB } from "@/lib/utils";
+import { formatDateGB, formatShortDayMonthGB, cn } from "@/lib/utils";
 
 interface Props {
   open: boolean;
@@ -70,6 +70,7 @@ export function buildImpactPreview(
   halfDayEnd: "am" | "pm" | null,
   ownConflicts: LeaveConflict[],
   ready: boolean,
+  limit = Infinity,
 ): ImpactRow[] {
   if (!ready || !startDate || !endDate || endDate < startDate) return [];
 
@@ -90,7 +91,7 @@ export function buildImpactPreview(
   const rows: ImpactRow[] = [];
   const start = new Date(`${startDate}T00:00:00Z`);
   const end = new Date(`${endDate}T00:00:00Z`);
-  for (let d = new Date(start); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
+  for (let d = new Date(start); d <= end && rows.length < limit; d.setUTCDate(d.getUTCDate() + 1)) {
     const iso = d.toISOString().slice(0, 10);
     const dow = d.getUTCDay(); // 0 Sun, 6 Sat
     const weekend = dow === 0 || dow === 6;
@@ -135,16 +136,28 @@ export function LeaveRequestDialog({ open, onOpenChange, onSubmitted }: Props) {
   const { user } = useAuth();
   const [type, setType] = useState<(typeof TYPES)[number]>("annual");
   const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
+  // Follow the start date until a separate end date is explicitly chosen.
+  const [customEnd, setCustomEnd] = useState<string | null>(null);
+  const endDate = customEnd ?? startDate;
+  const singleDay = !!startDate && startDate === endDate;
   const [halfDayStart, setHalfDayStart] = useState<"none" | "am" | "pm">("none");
   const [halfDayEnd, setHalfDayEnd] = useState<"none" | "am" | "pm">("none");
   const [reason, setReason] = useState("");
   const [conflicts, setConflicts] = useState<LeaveConflict[] | null>(null);
   const version = useRef(0);
+  const submitting = useRef(false);
+  const [previewLimit, setPreviewLimit] = useState(14);
+  const feedback = useRef<HTMLDivElement>(null);
+  const [unconfirmed, setUnconfirmed] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [checkedFor, setCheckedFor] = useState<string>();
+  const checked = !!user && checkedFor === user.id && conflicts !== null;
+  const review = !!user && checkedFor === user.id && failed;
   const [checking, setChecking] = useState(false);
   const invalidateCheck = () => {
     version.current++;
+    setCheckedFor(undefined);
+    setPreviewLimit(14);
     setConflicts(null);
     setChecking(false);
     setFailed(false);
@@ -156,31 +169,46 @@ export function LeaveRequestDialog({ open, onOpenChange, onSubmitted }: Props) {
       invalidateCheck();
       setReason("");
       setStartDate("");
-      setEndDate("");
+      setCustomEnd(null);
+      setUnconfirmed(false);
       setHalfDayStart("none");
       setHalfDayEnd("none");
       setType("annual");
     }
   }, [open]);
 
-  const validate = () => {
-    const r = validateHalfDayRange({
-      start_date: startDate,
-      end_date: endDate,
-      half_day_start: halfDayStart === "none" ? null : halfDayStart,
-      half_day_end: halfDayEnd === "none" ? null : halfDayEnd,
-    });
-    if (!r.ok) {
-      toast.error(r.errors[0].message);
-      return null;
+  useEffect(() => {
+    if ((checked || review || unconfirmed) && !checking) {
+      feedback.current?.scrollIntoView?.({ block: "nearest" });
     }
-    return r;
+  }, [checked, review, checking, unconfirmed]);
+
+  const range = {
+    start_date: startDate,
+    end_date: endDate,
+    half_day_start: halfDayStart === "none" ? null : halfDayStart,
+    half_day_end: halfDayEnd === "none" ? null : halfDayEnd,
   };
+  const validation = validateHalfDayRange(range);
+  const singleChoice =
+    halfDayStart === "pm" && halfDayEnd === "am"
+      ? null
+      : halfDayStart === "pm"
+        ? "pm"
+        : halfDayEnd === "am"
+          ? "am"
+          : "full";
+  function pickSingle(choice: "full" | "am" | "pm") {
+    setHalfDayStart(choice === "pm" ? "pm" : "none");
+    setHalfDayEnd(choice === "am" ? "am" : "none");
+    invalidateCheck();
+  }
 
   const checkConflicts = async () => {
     if (!user || !startDate || !endDate) return;
-    if (!validate()) return;
+    if (!validation.ok || checking || submitting.current || unconfirmed) return;
     const attempt = ++version.current;
+    setCheckedFor(user.id);
     setChecking(true);
     setFailed(false);
     setConflicts(null);
@@ -189,8 +217,8 @@ export function LeaveRequestDialog({ open, onOpenChange, onSubmitted }: Props) {
         user.id,
         startDate,
         endDate,
-        halfDayStart === "none" ? null : halfDayStart,
-        halfDayEnd === "none" ? null : halfDayEnd,
+        range.half_day_start,
+        range.half_day_end,
       );
       if (attempt === version.current) setConflicts(c);
     } catch {
@@ -202,10 +230,10 @@ export function LeaveRequestDialog({ open, onOpenChange, onSubmitted }: Props) {
 
   const submit = async () => {
     if (!user || !startDate || !endDate) return;
-    if (!validate()) return;
-    if (saving || checking) return;
+    if (!validation.ok || checking || submitting.current || unconfirmed || (!checked && !review))
+      return;
+    submitting.current = true;
     setSaving(true);
-    const ownConflicts = (conflicts ?? []).filter((c) => c.type === "rota_assignment");
     const conflictNotes =
       ownConflicts.length > 0
         ? ownConflicts.map(describeConflict).join(" / ")
@@ -218,21 +246,18 @@ export function LeaveRequestDialog({ open, onOpenChange, onSubmitted }: Props) {
         .insert({
           staff_id: user.id,
           type,
-          start_date: startDate,
-          end_date: endDate,
-          half_day_start: halfDayStart === "none" ? null : halfDayStart,
-          half_day_end: halfDayEnd === "none" ? null : halfDayEnd,
+          ...range,
           reason: reason || null,
           conflict_notes: conflictNotes,
         })
         .select("id")
         .maybeSingle();
       if (error) {
-        toast.error(error.message);
+        toast.error("Could not submit the request. Please check the dates and try again.");
         return;
       }
       if (!inserted?.id) {
-        toast.error("Could not confirm submission. Check My leave before retrying.");
+        setUnconfirmed(true);
         onSubmitted?.();
         return;
       }
@@ -243,21 +268,17 @@ export function LeaveRequestDialog({ open, onOpenChange, onSubmitted }: Props) {
       onOpenChange(false);
       onSubmitted?.();
     } catch {
-      toast.error("Could not confirm submission. Check My leave before retrying.");
+      setUnconfirmed(true);
+      onSubmitted?.();
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   };
 
-  const workingDays =
-    startDate && endDate && endDate >= startDate
-      ? countWorkingDays(
-          startDate,
-          endDate,
-          halfDayStart === "none" ? null : halfDayStart,
-          halfDayEnd === "none" ? null : halfDayEnd,
-        )
-      : 0;
+  const workingDays = validation.ok
+    ? countWorkingDays(startDate, endDate, range.half_day_start, range.half_day_end)
+    : 0;
 
   const ownConflicts = (conflicts ?? []).filter((c) => c.type === "rota_assignment");
   const otherConflicts = (conflicts ?? []).filter((c) => c.type === "other_leave");
@@ -265,10 +286,11 @@ export function LeaveRequestDialog({ open, onOpenChange, onSubmitted }: Props) {
   const impactRows = buildImpactPreview(
     startDate,
     endDate,
-    halfDayStart === "none" ? null : halfDayStart,
-    halfDayEnd === "none" ? null : halfDayEnd,
+    range.half_day_start,
+    range.half_day_end,
     ownConflicts,
-    conflicts !== null,
+    checked,
+    previewLimit,
   );
 
   return (
@@ -286,12 +308,12 @@ export function LeaveRequestDialog({ open, onOpenChange, onSubmitted }: Props) {
           <DialogTitle>Request leave</DialogTitle>
         </DialogHeader>
 
-        <div inert={saving} className="min-h-0 space-y-4 overflow-y-auto overscroll-contain p-1">
-          <div className="grid grid-cols-2 gap-3">
+        <div inert={saving} className="min-h-0 space-y-3 overflow-y-auto overscroll-contain p-1">
+          <div className="grid grid-cols-2 gap-x-2 gap-y-3 [&>div]:min-w-0 [&_input[type=date]]:min-w-0 [&_input[type=date]]:w-full [&_input[type=date]]:px-1.5 [&_input[type=date]]:h-11 [&_button]:h-11">
             <div className="col-span-2">
               <Label htmlFor="leave-type">Type</Label>
               <Select value={type} onValueChange={(v) => setType(v as typeof type)}>
-                <SelectTrigger id="leave-type">
+                <SelectTrigger id="leave-type" className="w-full capitalize">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -319,51 +341,118 @@ export function LeaveRequestDialog({ open, onOpenChange, onSubmitted }: Props) {
               <Label htmlFor="leave-end">End date</Label>
               <Input
                 id="leave-end"
+                min={startDate || undefined}
                 type="date"
                 value={endDate}
                 onChange={(e) => {
-                  setEndDate(e.target.value);
+                  setCustomEnd(e.target.value);
                   invalidateCheck();
                 }}
               />
             </div>
-            <div>
-              <Label htmlFor="leave-start-half">Start day</Label>
-              <Select
-                value={halfDayStart}
-                onValueChange={(v) => {
-                  setHalfDayStart(v as typeof halfDayStart);
-                  invalidateCheck();
-                }}
-              >
-                <SelectTrigger id="leave-start-half">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">Full day</SelectItem>
-                  <SelectItem value="pm">Afternoon only (skip AM)</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <Label htmlFor="leave-end-half">End day</Label>
-              <Select
-                value={halfDayEnd}
-                onValueChange={(v) => {
-                  setHalfDayEnd(v as typeof halfDayEnd);
-                  invalidateCheck();
-                }}
-              >
-                <SelectTrigger id="leave-end-half">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">Full day</SelectItem>
-                  <SelectItem value="am">Morning only (skip PM)</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+            {singleDay ? (
+              <fieldset className="col-span-2 min-w-0">
+                <legend className="mb-1 text-sm font-medium">Time off</legend>
+                <div className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
+                  {(["full", "am", "pm"] as const).map((choice) => (
+                    <label
+                      key={choice}
+                      className={cn(
+                        "flex min-h-10 cursor-pointer items-center justify-center rounded-md px-1 text-center text-sm font-medium has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
+                        singleChoice === choice
+                          ? "bg-background text-foreground shadow-sm"
+                          : "text-muted-foreground",
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        className="sr-only"
+                        name="leave-period"
+                        value={choice}
+                        checked={singleChoice === choice}
+                        onChange={() => pickSingle(choice)}
+                      />
+                      {choice === "full" ? "Full day" : choice === "am" ? "AM only" : "PM only"}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            ) : startDate && endDate ? (
+              <>
+                <div>
+                  <Label htmlFor="leave-start-half">Start day</Label>
+                  <Select
+                    value={halfDayStart}
+                    onValueChange={(v) => {
+                      setHalfDayStart(v as typeof halfDayStart);
+                      invalidateCheck();
+                    }}
+                  >
+                    <SelectTrigger id="leave-start-half" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Full day</SelectItem>
+                      <SelectItem value="pm">PM start</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label htmlFor="leave-end-half">End day</Label>
+                  <Select
+                    value={halfDayEnd}
+                    onValueChange={(v) => {
+                      setHalfDayEnd(v as typeof halfDayEnd);
+                      invalidateCheck();
+                    }}
+                  >
+                    <SelectTrigger id="leave-end-half" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Full day</SelectItem>
+                      <SelectItem value="am">AM finish</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </>
+            ) : null}
           </div>
+
+          {startDate && endDate && !validation.ok && (
+            <p role="alert" className="text-sm text-destructive">
+              {singleDay ? "Choose full day, AM only or PM only." : validation.errors[0].message}
+            </p>
+          )}
+          {validation.ok && (
+            <div className="rounded-md border bg-muted/40 px-3 py-2 text-sm" role="status">
+              <p className="font-medium">
+                {formatShortDayMonthGB(startDate)}
+                {singleDay ? (
+                  singleChoice === "am" ? (
+                    " · AM only"
+                  ) : singleChoice === "pm" ? (
+                    " · PM only"
+                  ) : (
+                    " · Full day"
+                  )
+                ) : (
+                  <>
+                    {halfDayStart === "pm" ? " PM" : ""} – {formatShortDayMonthGB(endDate)}
+                    {halfDayEnd === "am" ? " AM" : ""}
+                  </>
+                )}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Estimated {workingDays} working {workingDays === 1 ? "day" : "days"} (Mon–Fri).
+              </p>
+              {workingDays === 0 && (
+                <p className="mt-1 text-xs">
+                  Check weekend and overnight duties before submitting.
+                </p>
+              )}
+            </div>
+          )}
 
           <div>
             <Label htmlFor="leave-reason">Reason (optional)</Label>
@@ -375,38 +464,45 @@ export function LeaveRequestDialog({ open, onOpenChange, onSubmitted }: Props) {
             />
           </div>
 
-          {workingDays > 0 && (
-            <div className="text-sm text-muted-foreground">
-              Approx. <strong>{workingDays}</strong> working day(s) (Mon–Fri).
-            </div>
-          )}
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={checkConflicts}
-              disabled={!startDate || !endDate || checking || saving}
-            >
-              {checking ? "Checking…" : failed ? "Retry check" : "Check conflicts"}
-            </Button>
-            {conflicts && conflicts.length === 0 && (
-              <span className="text-sm text-success">
-                No overlap found in recorded duties or approved leave
-              </span>
-            )}
+          <div ref={feedback} aria-live="polite" className="space-y-2">
+            {unconfirmed ? (
+              <p role="alert" className="text-sm text-destructive">
+                Submission could not be confirmed. Check My leave before trying again.
+              </p>
+            ) : review ? (
+              <div
+                role="alert"
+                className="rounded-md border border-warning/50 bg-warning-muted/40 p-3 text-sm"
+              >
+                <p>
+                  The rota check failed. You can retry or send this request to the coordinator with
+                  the check marked incomplete.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="mt-2 h-10"
+                  onClick={checkConflicts}
+                  disabled={saving}
+                >
+                  Retry check
+                </Button>
+              </div>
+            ) : checked && conflicts.length === 0 ? (
+              <p className="text-sm text-success">
+                No overlap found in recorded duties or approved leave.
+              </p>
+            ) : checked ? (
+              <p className="text-sm font-medium">Review the overlaps below before submitting.</p>
+            ) : null}
           </div>
-
-          {failed && (
-            <p role="alert" className="text-sm text-destructive">
-              Cover could not be checked. Retry or send the request for coordinator review.
-            </p>
-          )}
-          {ownConflicts.length > 0 && (
+          {checked && ownConflicts.length > 0 && (
             <Alert variant="destructive">
               <AlertTriangle className="h-4 w-4" />
-              <AlertTitle>{ownConflicts.length} affected duties to review</AlertTitle>
+              <AlertTitle>
+                {ownConflicts.length} affected {ownConflicts.length === 1 ? "duty" : "duties"} to
+                review
+              </AlertTitle>
               <AlertDescription>
                 <ul className="mt-1 list-disc pl-5 text-xs">
                   {ownConflicts.map((c, i) => (
@@ -417,7 +513,7 @@ export function LeaveRequestDialog({ open, onOpenChange, onSubmitted }: Props) {
             </Alert>
           )}
 
-          {otherConflicts.length > 0 && (
+          {checked && otherConflicts.length > 0 && (
             <Alert>
               <AlertCircle className="h-4 w-4" />
               <AlertTitle>Colleagues already on approved leave</AlertTitle>
@@ -425,7 +521,10 @@ export function LeaveRequestDialog({ open, onOpenChange, onSubmitted }: Props) {
                 <ul className="mt-1 list-disc pl-5 text-xs">
                   {[
                     ...new Set(
-                      otherConflicts.map((c) => `${formatDateGB(c.date)} · ${c.staffName}`),
+                      otherConflicts.map(
+                        (c) =>
+                          `${formatDateGB(c.date)} · ${c.session === "all_day" ? "Full day" : c.session.toUpperCase()} · ${c.staffName}`,
+                      ),
                     ),
                   ].map((s) => (
                     <li key={s}>{s}</li>
@@ -437,9 +536,7 @@ export function LeaveRequestDialog({ open, onOpenChange, onSubmitted }: Props) {
 
           {impactRows.length > 0 && (
             <div className="rounded-md border">
-              <div className="border-b px-3 py-2 text-sm font-medium">
-                Requested leave and affected duties
-              </div>
+              <div className="border-b px-3 py-2 text-sm font-medium">If approved</div>
               <div>
                 <table
                   className="w-full table-fixed break-words text-xs"
@@ -480,6 +577,15 @@ export function LeaveRequestDialog({ open, onOpenChange, onSubmitted }: Props) {
                   ))}
                 </table>
               </div>
+              {impactRows.at(-1)?.date !== endDate && (
+                <Button
+                  variant="link"
+                  className="h-11 w-full"
+                  onClick={() => setPreviewLimit((count) => count + 14)}
+                >
+                  Show more dates
+                </Button>
+              )}
               <div className="border-t px-3 py-1.5 text-xs text-muted-foreground">
                 A dash means no daytime change is shown. Check night handovers and weekend duties
                 separately.
@@ -488,13 +594,40 @@ export function LeaveRequestDialog({ open, onOpenChange, onSubmitted }: Props) {
           )}
         </div>
 
-        <DialogFooter className="shrink-0 flex-row flex-wrap justify-end gap-2 [&_button]:min-h-11">
-          <Button disabled={saving} variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button onClick={submit} disabled={saving || checking || !startDate || !endDate}>
-            {saving ? "Submitting…" : "Submit request"}
-          </Button>
+        <DialogFooter className="shrink-0 flex-col gap-2 border-t pt-3 sm:flex-col">
+          {checked && !unconfirmed && (
+            <div className="text-xs text-muted-foreground">
+              {ownConflicts.length > 0 ? (
+                <strong className="text-destructive">
+                  {ownConflicts.length} affected {ownConflicts.length === 1 ? "duty" : "duties"}{" "}
+                  ·{" "}
+                </strong>
+              ) : null}
+              {otherConflicts.length > 0 ? "Colleague leave overlaps · " : null}
+              The coordinator confirms cover.
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-end gap-2 [&_button]:min-h-11">
+            <Button disabled={saving} variant="ghost" onClick={() => onOpenChange(false)}>
+              {unconfirmed ? "Close" : "Cancel"}
+            </Button>
+            {!unconfirmed && (
+              <Button
+                onClick={checked || review ? submit : checkConflicts}
+                disabled={!user || saving || checking || !validation.ok}
+              >
+                {saving
+                  ? "Submitting…"
+                  : checking
+                    ? "Checking…"
+                    : checked
+                      ? "Submit request"
+                      : review
+                        ? "Send for review"
+                        : "Check dates"}
+              </Button>
+            )}
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>
