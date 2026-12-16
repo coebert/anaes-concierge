@@ -27,6 +27,7 @@ const makeDraft = async (input) => {
   const bytes = await exportGeneratedRota(input, result);
   return { result, bytes, book: await readRotaWorkbook(bytes) };
 };
+let workerId = 0;
 async function worker(filename) {
   let reply;
   globalThis.self = {
@@ -34,7 +35,7 @@ async function worker(filename) {
       reply = r;
     },
   };
-  await import("../../src/workers/" + filename + ".worker.js");
+  await import("../../src/workers/" + filename + ".worker.js?test=" + ++workerId);
   return async (kind, payload = {}) => {
     await self.onmessage({ data: { kind, id: 1, payload } });
     assert.equal(reply.ok, true, reply.error);
