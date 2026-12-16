@@ -103,7 +103,16 @@ export function inspectXlsxArchive(input, { maxTotal = MAX_TOTAL, maxEntry = MAX
   if (failure) throw Error(failure.message ?? "The workbook archive could not be read.");
   if (!names.has("xl/workbook.xml") || !names.has("[Content_Types].xml"))
     throw Error("An Excel workbook structure was not found.");
-  if (/macroEnabled|vbaProject/i.test(xml.get("[Content_Types].xml") ?? ""))
+  // SheetJS emits this unused .bin default even for plain XML workbooks.
+  // It is inert only if no binary part exists. Keep rejecting all actual
+  // macro declarations, overrides and VBA entries.
+  const contentTypes = xml.get("[Content_Types].xml") ?? "";
+  const unusedBinaryType =
+    '<Default Extension="bin" ContentType="application/vnd.ms-excel.sheet.binary.macroEnabled.main"/>';
+  const types = [...names].some((name) => /\.bin$/i.test(name))
+    ? contentTypes
+    : contentTypes.replace(unusedBinaryType, "");
+  if (/macroEnabled|vbaProject/i.test(types))
     throw Error("Macro-enabled workbooks are not supported. Save a plain .xlsx copy.");
   const workbook = xml.get("xl/workbook.xml") ?? "",
     relationships = new Map(

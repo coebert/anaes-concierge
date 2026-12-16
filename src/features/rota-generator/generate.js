@@ -207,11 +207,13 @@ export function generateRota(input, limits = {}) {
     if (!best || quality < best.quality) best = { assigned, unfilled, gaps, quality };
     if (!gaps.length || limited) break;
   }
-  if (!best)
+  if (!best) {
+    const blocked = new Set(inputErrors.map((e) => e.dutyId).filter(Boolean));
+    const available = plan.fixed.filter((s) => !blocked.has(s.id));
     best = {
       assigned: [...plan.fixed],
       unfilled: slots
-        .filter((s) => !plan.fixed.some((f) => matchesFixed(s, f)))
+        .filter((s) => !available.some((f) => matchesFixed(s, f)))
         .map((s) => ({
           ...s,
           reasons: {
@@ -220,8 +222,9 @@ export function generateRota(input, limits = {}) {
               : "Search stopped before assessment"]: 1,
           },
         })),
-      gaps: auditCoverage(plan, plan.fixed),
+      gaps: auditCoverage(plan, available),
     };
+  }
   const report = validateGenerated(plan, best.assigned),
     stats = plan.staff.map((p) => {
       const own = best.assigned.filter((s) => s.personId === p.id),

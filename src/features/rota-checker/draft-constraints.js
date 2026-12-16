@@ -24,6 +24,13 @@ export function attachDraftConstraints(book, data) {
       const p = staff.get(person.id);
       if (!p || doctorKey(p.name) !== doctorKey(person.name) || p.cohort !== person.rotaCohort)
         throw Error("Check doctor IDs, names and rota groups against the Staff sheet.");
+      const off = [...new Set(p.daysOff)].sort((a, b) => a - b);
+      if (
+        p.fte !== person.fte ||
+        p.weeklyHours !== person.contractedHours ||
+        JSON.stringify(off) !== JSON.stringify(person.fixedDaysOff)
+      )
+        throw Error("Check FTE, weekly hours and fixed days off against the Staff sheet.");
       return {
         ...person,
         draftRestrictions: {
@@ -60,6 +67,7 @@ export function attachDraftConstraints(book, data) {
       const original = s.locked && fixed.get(identity(s.personId, s, s.studyAttendance))?.pop();
       return {
         ...s,
+        plannedFixed: !!original,
         requestId: original?.requestId,
         onCall: original?.onCall || isOnCallDuty(plan, s),
       };

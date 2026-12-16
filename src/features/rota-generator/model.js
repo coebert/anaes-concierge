@@ -325,7 +325,7 @@ export function draftRestriction(person, shift) {
       codes: plan.codes,
       daysOff: [],
     },
-    { ...shift, fixed: shift.locked },
+    { ...shift, fixed: shift.plannedFixed },
   );
 }
 export function asImported(plan, shifts, staff = plan.staff) {

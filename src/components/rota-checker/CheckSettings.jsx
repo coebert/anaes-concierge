@@ -26,6 +26,7 @@ export default function CheckSettings({ imported, options, setOptions }) {
       setFetchState("failed");
     }
   };
+  const draftProblem = imported.issues.find((issue) => issue.id === "draft-inputs");
   const [page, setPage] = useState(0),
     profiles = options.profiles ?? {},
     set = (name, value) =>
@@ -130,9 +131,9 @@ export default function CheckSettings({ imported, options, setOptions }) {
           confirming cover.
         </p>
       )}
-      {imported.issues.find((issue) => issue.id === "draft-inputs") && (
+      {draftProblem && (
         <p role="alert" className="text-sm text-destructive">
-          {imported.issues.find((issue) => issue.id === "draft-inputs").message}
+          {draftProblem.message}
         </p>
       )}
       {imported.draftPeriod && (
