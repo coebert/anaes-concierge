@@ -78,7 +78,7 @@ export function normalizePlan(input) {
       name = String(p.name ?? "").trim(),
       cohort = group(p.cohort);
     const identity = id.replace(/\s+/g, " ").toLocaleLowerCase("en-GB");
-    if (!id || !name || id.length > 100 || name.length > 120 || ids.has(identity))
+    if (!id || !name || id.length > 100 || name.length > 150 || ids.has(identity))
       throw Error("Each doctor needs a unique ID and name (row " + (i + 1) + ").");
     if (!cohort) throw Error(name + " needs an explicit SHO or registrar rota group.");
     ids.add(identity);
@@ -309,6 +309,24 @@ export function blockedReason(plan, person, shift) {
       }
   }
   return null;
+}
+// Reuse the builder's date and eligibility tests when a draft is edited or
+// swapped in the checker. Fixed weekdays are assessed by its own rule.
+export function draftRestriction(person, shift) {
+  const plan = person?.draftRestrictions;
+  if (!plan) return null;
+  return blockedReason(
+    plan,
+    {
+      id: person.id,
+      cohort: person.rotaCohort,
+      from: plan.from,
+      to: plan.to,
+      codes: plan.codes,
+      daysOff: [],
+    },
+    { ...shift, fixed: shift.locked },
+  );
 }
 export function asImported(plan, shifts, staff = plan.staff) {
   return {

@@ -112,7 +112,12 @@ export default function RotaChecker() {
         ...initialCheckDates(next.imported, imported, p),
         allClinicalCover: false,
         holidaysConfirmed: false,
-        bankHolidays: "",
+        bankHolidays: (next.imported.draftEvidence?.holidays ?? [])
+          .filter((date) => {
+            const { windowStart, windowEnd } = initialCheckDates(next.imported, imported, p);
+            return date >= windowStart && date <= windowEnd;
+          })
+          .join(", "),
         completeWindow: false,
         fullCycle: false,
         repeats: false,

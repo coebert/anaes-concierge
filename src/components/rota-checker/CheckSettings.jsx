@@ -123,6 +123,18 @@ export default function CheckSettings({ imported, options, setOptions }) {
         {imported.unknownCells.length} unresolved blank cell
         {imported.unknownCells.length === 1 ? "" : "s"}.
       </p>
+      {imported.draftEvidence && (
+        <p className="rounded-md border p-3 text-sm">
+          The checker uses the draft’s {imported.draftEvidence.requestCount} approved or pending
+          requests when checking duties and suggesting changes. Review the bank holiday dates before
+          confirming cover.
+        </p>
+      )}
+      {imported.issues.find((issue) => issue.id === "draft-inputs") && (
+        <p role="alert" className="text-sm text-destructive">
+          {imported.issues.find((issue) => issue.id === "draft-inputs").message}
+        </p>
+      )}
       {imported.draftPeriod && (
         <p className="rounded-md border bg-muted/50 p-3 text-sm">
           Draft period{" "}

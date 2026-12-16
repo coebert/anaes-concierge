@@ -1,3 +1,4 @@
+import { draftRestriction } from "../rota-generator/model.js";
 import { RULESET, RULES, HOUR, MAX_SHIFTS, MAX_PEOPLE, agreementValid } from "./rules.js";
 import {
   plainDate,
@@ -315,20 +316,25 @@ export function analyzeRota(imported, options = {}) {
           s.days.includes(p.date) &&
           !(s.studyAttendance && p.kind === "study_leave"),
       );
+      const restricted = draftRestriction(person, s);
       if (
-        leave.length &&
+        (leave.length || restricted) &&
         !issues.some((p) => p.rule === "leave_conflict" && p.shiftIds?.includes(s.id))
       )
         addIssue(
           "leave_conflict",
           "error",
-          "Work overlaps a recorded leave or unavailability day.",
+          restricted
+            ? "Duty conflicts with the draft plan. " + restricted.replaceAll("_", " ") + "."
+            : "Work overlaps a recorded leave or unavailability day.",
           [s],
         );
     }
     checked(
       "leave_conflict",
-      "Checks supplied leave/unavailability only; no live leave database is accessed.",
+      person.draftRestrictions
+        ? "Includes approved and pending requests, availability dates and eligibility in the draft workbook."
+        : "Checks supplied leave/unavailability only. No live leave database is accessed.",
     );
     const declaredFixedDays = profile.fixedDaysOff ?? person.fixedDaysOff,
       fixedDays = declaredFixedDays ?? [];
