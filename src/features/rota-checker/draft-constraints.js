@@ -40,6 +40,7 @@ export function attachDraftConstraints(book, data) {
               from,
               to,
               status,
+              active: true,
               personId: person.id,
             })),
         },
