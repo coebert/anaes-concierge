@@ -1,5 +1,5 @@
 import { analyzeRota } from "../rota-checker/engine.js";
-import { HOUR } from "../rota-checker/rules.js";
+import { HOUR, MAX_SHIFTS } from "../rota-checker/rules.js";
 import { addDays, daysBetween, dayNumber, weekendKeys } from "../rota-checker/time.js";
 import {
   normalizePlan,
@@ -53,6 +53,7 @@ export function generateRota(input, limits = {}) {
     slots = requiredSlots(plan),
     started = performance.now(),
     budgetMs = Math.min(22000, limits.budgetMs ?? 20000),
+    maxDuties = Math.min(MAX_SHIFTS, limits.maxDuties ?? MAX_SHIFTS),
     maxAttempts = Math.min(6, limits.maxAttempts ?? 3);
   if (slots.length > 800)
     throw Error("The planning period creates too many duty slots; use a shorter period.");
@@ -80,6 +81,7 @@ export function generateRota(input, limits = {}) {
   let best = null,
     evaluated = 0,
     attempts = 0,
+    capacityLimited = false,
     limited = false;
   for (let attempt = 0; attempt < maxAttempts && !inputErrors.length; attempt++) {
     if (performance.now() - started > budgetMs) {
@@ -196,16 +198,22 @@ export function generateRota(input, limits = {}) {
               : (slot.endMs - slot.startMs) / HOUR > 5
                 ? 30
                 : 0;
+          // Cover and fixed work take priority. Preserve a reviewable partial
+          // draft instead of throwing away all work at final validation.
+          if (assigned.length >= maxDuties) {
+            capacityLimited = true;
+            break;
+          }
           tryAssign(p, slot, null);
           if (limited) break;
         }
-        if (limited) break;
+        if (limited || capacityLimited) break;
       }
     const gaps = auditCoverage(plan, assigned),
       deficit = plan.staff.reduce((n, p) => n + Math.max(0, p.targetHours - hours.get(p.id)), 0),
       quality = gaps.reduce((n, g) => n + (g.endMs - g.startMs) / HOUR, 0) * 10000 + deficit;
     if (!best || quality < best.quality) best = { assigned, unfilled, gaps, quality };
-    if (!gaps.length || limited) break;
+    if (!gaps.length || limited || capacityLimited) break;
   }
   if (!best) {
     const blocked = new Set(inputErrors.map((e) => e.dutyId).filter(Boolean));
@@ -266,6 +274,7 @@ export function generateRota(input, limits = {}) {
     needsReview =
       !!declarations.length ||
       limited ||
+      capacityLimited ||
       report.summary.truncated ||
       !!report.summary.notAssessed ||
       report.summary.warnings > 0 ||
@@ -294,6 +303,7 @@ export function generateRota(input, limits = {}) {
     attempts,
     evaluated,
     searchLimited: limited,
+    capacityLimited,
     elapsedMs: Math.round(performance.now() - started),
     period: { start: plan.startDate, end: plan.endDate },
     basis:

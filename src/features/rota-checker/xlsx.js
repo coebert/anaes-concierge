@@ -3,12 +3,14 @@ import readXlsxFile from "read-excel-file/universal-single-thread";
 import writeXlsxFile from "write-excel-file/universal";
 import { Unzip, UnzipInflate, strFromU8 } from "fflate";
 import { cellAddress } from "./import-model.js";
-import { RULESET, RULES } from "./rules.js";
+import { RULESET, RULES, MAX_SHIFTS } from "./rules.js";
 import { formatTime, addDays } from "./time.js";
 const MAX_FILE = 5 * 1024 * 1024,
   MAX_TOTAL = 30 * 1024 * 1024,
   MAX_ENTRY = 10 * 1024 * 1024,
-  MAX_CELLS = 100000;
+  MAX_CELLS = 100000,
+  DRAFT_COLUMNS = 15,
+  MAX_DRAFT_CELLS = (MAX_SHIFTS + 1) * DRAFT_COLUMNS;
 const decodeXml = (text) =>
   text.replace(/&(#x[0-9a-f]+|#\d+|quot|apos|lt|gt|amp);/gi, (entity, key) => {
     if (key[0] !== "#") return { quot: '"', apos: "'", lt: "<", gt: ">", amp: "&" }[key] ?? entity;
@@ -131,10 +133,24 @@ export function inspectXlsxArchive(input, { maxTotal = MAX_TOTAL, maxEntry = MAX
     throw Error("Worksheet names must be unique, including case differences.");
   if (!sheets.length || sheets.length > 20)
     throw Error("Use a workbook with no more than 20 sheets.");
+  // Keep the general workbook limit. Only a single, narrow, values-only
+  // generator duty sheet can use a separate allowance. Still enforce ZIP
+  // byte limits, dimensions and the usual cap on all accompanying sheets.
+  const draftLayout = [
+    "Generated rota",
+    "Settings",
+    "Staff",
+    "Requests",
+    "Fixed duties",
+    "Bank holidays",
+    "Read me",
+  ].every((name) => sheets.some((sheet) => sheet.name === name));
   let rectangles = 0,
+    dutyCells = 0,
     formulaCount = 0;
   const uncachedFormulas = {};
   for (const sheet of sheets) {
+    const draft = draftLayout && sheet.name === "Generated rota";
     const text = xml.get(sheet.path);
     if (text === undefined) throw Error("A worksheet could not be verified.");
     let rowMax = 0,
@@ -167,7 +183,8 @@ export function inspectXlsxArchive(input, { maxTotal = MAX_TOTAL, maxEntry = MAX
       rowMax = Math.max(rowMax, r);
       colMax = Math.max(colMax, c);
       cells++;
-      if (cells > MAX_CELLS) throw Error("There are too many cells in this workbook.");
+      if (cells > (draft ? MAX_DRAFT_CELLS : MAX_CELLS))
+        throw Error("There are too many cells in this workbook.");
       if (text[openEnd - 1] === "/") {
         pos = openEnd + 1;
         continue;
@@ -181,13 +198,16 @@ export function inspectXlsxArchive(input, { maxTotal = MAX_TOTAL, maxEntry = MAX
       }
       pos = close + 4;
     }
-    rectangles += rowMax * colMax;
-    if (rectangles > MAX_CELLS)
-      throw Error(
-        "The workbook's used areas exceed 100,000 cells. Save only the rota and its shift key.",
-      );
+    if (draft && colMax === DRAFT_COLUMNS && rowMax <= MAX_SHIFTS + 1)
+      dutyCells = Math.max(cells, rowMax * colMax);
+    else rectangles += Math.max(cells, rowMax * colMax);
   }
+  if (rectangles + (formulaCount ? dutyCells : 0) > MAX_CELLS)
+    throw Error(
+      "The workbook's used areas exceed 100,000 cells. Save only the rota and its shift key.",
+    );
   return {
+    draftCellAllowance: formulaCount ? 0 : dutyCells,
     uncompressedBytes: total,
     date1904: /<workbookPr\b[^>]*date1904=["'](?:1|true)["']/.test(workbook),
     formulaCount,
@@ -202,9 +222,14 @@ export async function readRotaWorkbook(buffer) {
     throw Error("The workbook sheet list changed while reading.");
   let cells = 0;
   for (const s of sheets) {
+    const draft = s.sheet === "Generated rota" && metadata.draftCellAllowance > 0;
+    let dutyCells = 0;
     if (!Array.isArray(s.data) || s.data.length > 20001) throw Error("A worksheet is too large.");
     for (const row of s.data) {
-      cells += row.length;
+      if (draft) dutyCells += row.length;
+      else cells += row.length;
+      if (draft && (row.length > DRAFT_COLUMNS || dutyCells > metadata.draftCellAllowance))
+        throw Error("The generated duty table exceeds its verified dimensions.");
       if (row.length > 370 || cells > MAX_CELLS)
         throw Error("Use a smaller workbook with at most 100,000 cells.");
       for (const value of row)

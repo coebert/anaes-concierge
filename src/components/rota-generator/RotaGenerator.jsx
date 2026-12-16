@@ -257,8 +257,9 @@ export default function RotaGenerator() {
           </Link>
         </div>
         <p className="text-xs text-muted-foreground">
-          Up to 200 doctors and 26 weeks. The bounded search is not an exhaustive optimiser. Use
-          Download inputs to keep an editable copy; closing the page discards browser-held inputs.
+          Up to 200 doctors, 26 weeks and 20,000 duties per draft. The bounded search is not an
+          exhaustive optimiser. Use Download inputs to keep an editable copy; closing the page
+          discards browser-held inputs.
         </p>
       </section>
       {error && (

@@ -308,13 +308,20 @@ export async function exportGeneratedRota(input, result) {
     ["Checks awaiting evidence", result.report.summary.notAssessed],
     [
       "Report incomplete",
-      result.report.summary.truncated || result.searchLimited || result.inputErrors.length
+      result.report.summary.truncated ||
+      result.searchLimited ||
+      result.capacityLimited ||
+      result.inputErrors.length
         ? "Yes – review and rerun"
         : "No",
     ],
     [
       "Generation time limit reached",
       result.searchLimited ? "Yes – allocation may be incomplete" : "No",
+    ],
+    [
+      "Duty limit reached",
+      result.capacityLimited ? "Yes – normal days incomplete. Shorten the period and rerun." : "No",
     ],
     ["Unallocated cover templates", result.unfilled.length],
     ["Fixed constraint errors", result.inputErrors.length],
