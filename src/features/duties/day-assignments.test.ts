@@ -1,6 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { dayAssignments } from "./day-assignments";
+import type { DayAssignment } from "./daily-lists";
 
 const { from } = vi.hoisted(() => ({ from: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from } }));
@@ -63,7 +64,8 @@ describe("Daily rota paged reads", () => {
   it("cannot replace a full snapshot with a partial result if page two fails", async () => {
     const q = new QueryClient();
     const opts = dayAssignments("2026-12-14");
-    q.setQueryData(opts.queryKey, [{ id: "previous" }]);
+    // Only the identity of the cached snapshot matters here, not its shape.
+    q.setQueryData(opts.queryKey, [{ id: "previous" }] as unknown as DayAssignment[]);
     fixture(true);
     await expect(q.fetchQuery({ ...opts, staleTime: 0 })).rejects.toThrow();
     expect(q.getQueryData(opts.queryKey)).toEqual([{ id: "previous" }]);
