@@ -58,11 +58,18 @@ export function dailyLists(
     night: new Map(),
     handover: new Map(),
   };
-  const tokens = buildSearchTokens(search.replaceAll("-", " "));
+  const terms = buildSearchTokens(search.replaceAll("-", " "));
+  // A standalone list number must not match a training level (CT2) or a longer number (12).
+  const numbers = terms.filter((t) => /^\d+$/.test(t)).map(Number);
+  const tokens = terms.filter((t) => !/^\d+$/.test(t));
   for (const { assignment: a, continuation } of entriesForDate(rows, date)) {
     if (excluded.has(a.duty_type)) continue;
     const person = directory.get(a.staff_id);
     const theatre = a.list?.theatre?.name?.trim();
+    if (numbers.length) {
+      const listNumbers = (theatre?.match(/\d+/g) ?? []).map(Number);
+      if (!numbers.every((n) => listNumbers.includes(n))) continue;
+    }
     const newHall = a.duty_type === "nhh_oncall" || /\b(?:nhh|new\s*hall)\b/i.test(theatre ?? "");
     const duty = dutyName(a.duty_type);
     const label = theatre ? (a.duty_type === "theatre" ? theatre : duty + " · " + theatre) : duty;

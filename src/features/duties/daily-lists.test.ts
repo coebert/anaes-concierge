@@ -98,6 +98,19 @@ describe("Dashboard sessions", () => {
       { newHall: false },
     ]);
   });
+  it("matches the exact theatre number, ignoring the trainee grade and longer numbers", () => {
+    const rows: DayAssignment[] = ["Theatre 02", "Theatre 12", "Theatre 21"].map((name, i) => ({
+      ...row,
+      id: String(i),
+      session: "pm",
+      duty_type: "theatre",
+      list: { theatre: { name } },
+    }));
+    expect(dailyLists(rows, [sam], sunday, "Theatre 2").pm).toMatchObject([
+      { duties: ["Theatre 02"] },
+    ]);
+    expect(dailyLists(rows, [sam], sunday, "CT2").pm[0].duties).toHaveLength(3);
+  });
   it("matches a role and a name on the same assignment only", () => {
     const rows: DayAssignment[] = [row, { ...row, staff_id: jo.id, duty_type: "registrar_oncall" }];
     expect(dailyLists(rows, [sam, jo], monday, "sho Jo").handover).toEqual([]);
