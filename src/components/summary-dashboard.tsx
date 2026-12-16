@@ -22,6 +22,7 @@ import {
   soloLists,
   type ApprovedLeave,
   type CoordinatorProfile,
+  type TheatreRow,
 } from "@/features/duties/daily-summary";
 import { computeRobustness, computeListCoverage, riskLabel } from "@/features/audit/robustness";
 import { COVER_TEXT, worseRisk } from "@/features/audit/cover-rules";
@@ -123,7 +124,7 @@ export function SummaryDashboard({ today }: { today: string }) {
     queryKey: ["assignments", "summary-solo-trainees-today", today],
     refetchInterval: 300000,
     queryFn: () =>
-      pagedSelect<Parameters<typeof soloLists>[0][number]>(
+      pagedSelect<TheatreRow>(
         "rota_assignments",
         "id,staff_id,role_on_list,session,theatre_session_id,profiles!rota_assignments_staff_id_fkey(full_name,grade,training_level),list:theatre_sessions(theatre:theatres(name))",
         {

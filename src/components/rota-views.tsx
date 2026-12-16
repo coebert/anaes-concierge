@@ -269,7 +269,7 @@ export function WeekPicker({
       <Input
         type="date"
         aria-label="Week containing date"
-        value={iso(weekStart)}
+        value={iso(base)}
         onChange={(e) => {
           const d = parseDateLocal(e.target.value);
           if (d) onChange(focusDate ? d : startOfWeek(d));

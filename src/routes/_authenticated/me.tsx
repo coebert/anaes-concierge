@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { calendarDate } from "@/features/calendar/navigation";
-import { toISODateLocal } from "@/lib/utils";
+import { londonDateISO, toISODateLocal } from "@/lib/utils";
 import { useServerFn } from "@tanstack/react-start";
 import { useAuth } from "@/lib/auth-context";
 import { useQueryClient } from "@tanstack/react-query";
@@ -58,7 +58,7 @@ function MyRotaPage() {
       <StaffWeekView
         key={user.id}
         staffId={user.id}
-        focusDate={date}
+        focusDate={date ?? londonDateISO()}
         onWeekChange={(day) =>
           void navigate({ search: { date: toISODateLocal(day) }, resetScroll: false })
         }

@@ -26,7 +26,8 @@ import { addDaysIso } from "@/features/leave/leave-count";
 import { formatDateTimeGB } from "@/lib/utils";
 import { SummaryDashboard } from "@/components/summary-dashboard";
 import { QueryErrorNotice } from "@/components/query-state-notice";
-import { PersonalRotaCard, usePersonalDates } from "@/components/personal-rota-card";
+import { usePersonalDates } from "@/features/duties/use-personal-dates";
+import { PersonalRotaCard } from "@/components/personal-rota-card";
 import { TodayInHospital } from "@/components/today-in-hospital";
 import { StatCard as Stat } from "@/components/stat-card";
 import { PageLoading } from "@/components/loading";
@@ -140,7 +141,8 @@ function AuditDashboard({ clock }: DashboardProps) {
   });
 
   const run = runSummary(loadError ? null : data?.sync);
-  const syncWarning = !run.ok;
+  const loadingSync = !data && !loadError;
+  const syncWarning = !loadingSync && !run.ok;
 
   return (
     <div className="space-y-6">
@@ -156,20 +158,14 @@ function AuditDashboard({ clock }: DashboardProps) {
 
       {/* Sync freshness banner */}
       <Card
-        className={
-          !data && !loadError
-            ? ""
-            : syncWarning
-              ? "border-warning/40 bg-warning-muted/40 dark:bg-amber-950/20"
-              : ""
-        }
+        className={syncWarning ? "border-warning/40 bg-warning-muted/40 dark:bg-amber-950/20" : ""}
       >
         <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
           <div className="flex items-center gap-3">
             <div
-              className={`flex h-9 w-9 items-center justify-center rounded-md ${!data && !loadError ? "bg-muted text-muted-foreground" : syncWarning ? "bg-amber-500/15 text-warning" : "bg-success-muted text-success"}`}
+              className={`flex h-9 w-9 items-center justify-center rounded-md ${loadingSync ? "bg-muted text-muted-foreground" : syncWarning ? "bg-amber-500/15 text-warning" : "bg-success-muted text-success"}`}
             >
-              {!data && !loadError ? (
+              {loadingSync ? (
                 <RefreshCw className="h-5 w-5 motion-safe:animate-spin" />
               ) : syncWarning ? (
                 <AlertTriangle className="h-5 w-5" />
@@ -179,14 +175,18 @@ function AuditDashboard({ clock }: DashboardProps) {
             </div>
             <div>
               <div className="text-sm font-medium">
-                {!data && !loadError
-                  ? "Checking last import…"
+                {loadingSync
+                  ? "Checking sync history…"
                   : data?.sync?.last_sync_at
                     ? `Last run · ${formatDateTimeGB(data.sync.last_sync_at)}`
-                    : "Last run unknown"}
+                    : "Last sync time unavailable"}
               </div>
               <div className="text-xs text-muted-foreground">
-                {data || loadError ? run.label : null}
+                {loadingSync
+                  ? null
+                  : run.label === "Unknown"
+                    ? "Check the import and publication status for the dates below."
+                    : run.label}
                 {syncWarning && data?.sync?.last_status && (
                   <details className="mt-1 max-w-prose break-words">
                     <summary className="cursor-pointer font-medium underline">
@@ -211,7 +211,7 @@ function AuditDashboard({ clock }: DashboardProps) {
         <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
           Coordinator tools
         </h2>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-2 sm:gap-3 xl:grid-cols-4">
           <PersonalRotaCard summary={personal} />
           <ActionCard
             to={admin ? "/coordinator/rota" : "/calendar"}
@@ -343,7 +343,7 @@ function ConsultantSasDashboard({ clock }: DashboardProps) {
         />
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-2 sm:gap-3 xl:grid-cols-4">
         <PersonalRotaCard summary={personal} />
         <ActionCard
           to="/calendar"
@@ -429,7 +429,7 @@ function TraineeDashboard({ clock }: DashboardProps) {
         />
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-2 sm:gap-3 xl:grid-cols-4">
         <PersonalRotaCard summary={personal} />
         <ActionCard
           to="/trainees"
@@ -481,12 +481,14 @@ function ActionCard({
   return (
     <Link to={to} className="group min-w-0">
       <Card className="h-full transition-colors group-hover:border-primary/40">
-        <CardHeader className="p-3 sm:p-5 sm:pb-2">
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary/10 text-primary">
+        <CardHeader className="p-2.5 sm:p-5 sm:pb-2">
+          <div className="flex flex-col items-center gap-1.5 text-center sm:flex-row sm:gap-2 sm:text-left">
+            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary/10 text-primary dark:text-cyan-200">
               <Icon className="h-4 w-4" />
             </div>
-            <CardTitle className="text-base">{title}</CardTitle>
+            <CardTitle className="text-xs leading-snug [overflow-wrap:anywhere] sm:text-base">
+              {title}
+            </CardTitle>
           </div>
         </CardHeader>
         <CardContent className="hidden sm:block sm:px-5 sm:pb-4">
@@ -515,7 +517,7 @@ function PillarCard({
       <Card className="h-full transition-all group-hover:border-primary/60 group-hover:shadow-sm">
         <CardHeader>
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary dark:text-cyan-200">
               <Icon className="h-5 w-5" />
             </div>
             <div>

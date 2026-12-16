@@ -90,7 +90,7 @@ export function unlistedStaff(
   return groups;
 }
 
-type TheatreRow = Pick<
+export type TheatreRow = Pick<
   DayAssignment,
   "list" | "id" | "staff_id" | "role_on_list" | "theatre_session_id" | "session"
 > & { profiles: Omit<DayStaff, "id"> | null };
