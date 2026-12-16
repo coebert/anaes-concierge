@@ -142,14 +142,16 @@ export function generateRota(input, limits = {}) {
     };
     for (const slot of slots) {
       if (plan.fixed.some((s) => matchesFixed(slot, s))) continue;
+      if (limited) {
+        unfilled.push({ ...slot, reasons: { "Time limit reached before assessment": 1 } });
+        continue;
+      }
       const reasons = {},
         eligible = plan.staff
           .filter((p) => p.cohort === slot.cohort)
-          .sort(
-            (a, b) =>
-              score(plan, a, slot, rows, hours, attempt) -
-              score(plan, b, slot, rows, hours, attempt),
-          );
+          .map((p) => ({ p, rank: score(plan, p, slot, rows, hours, attempt) }))
+          .sort((a, b) => a.rank - b.rank)
+          .map(({ p }) => p);
       let found = false;
       for (const p of eligible) {
         if (tryAssign(p, slot, reasons)) {
@@ -158,6 +160,7 @@ export function generateRota(input, limits = {}) {
         }
         if (limited) break;
       }
+      if (limited) reasons["Time limit reached during assessment"] = 1;
       if (!found)
         unfilled.push({
           id: slot.id,
@@ -168,7 +171,6 @@ export function generateRota(input, limits = {}) {
           endMs: slot.endMs,
           reasons: eligible.length ? reasons : { "No doctors in this rota group": 1 },
         });
-      if (limited) break;
     }
     if (plan.fillNormalDays && !limited)
       for (let date = plan.startDate; date <= plan.endDate; date = addDays(date, 1)) {
@@ -208,7 +210,16 @@ export function generateRota(input, limits = {}) {
   if (!best)
     best = {
       assigned: [...plan.fixed],
-      unfilled: slots.filter((s) => !plan.fixed.some((f) => matchesFixed(s, f))),
+      unfilled: slots
+        .filter((s) => !plan.fixed.some((f) => matchesFixed(s, f)))
+        .map((s) => ({
+          ...s,
+          reasons: {
+            [inputErrors.length
+              ? "Correct fixed duties before generation"
+              : "Search stopped before assessment"]: 1,
+          },
+        })),
       gaps: auditCoverage(plan, plan.fixed),
     };
   const report = validateGenerated(plan, best.assigned),
@@ -228,7 +239,9 @@ export function generateRota(input, limits = {}) {
         nights: own.filter(
           (s) => s.code === "N" && s.endMs > plan.startMs && s.startMs < plan.endMs,
         ).length,
-        longDays: own.filter((s) => s.code === "LD").length,
+        longDays: own.filter(
+          (s) => s.code === "LD" && s.endMs > plan.startMs && s.startMs < plan.endMs,
+        ).length,
         weekends: new Set(
           own
             .filter((s) => s.endMs > plan.startMs && s.startMs < plan.endMs)
