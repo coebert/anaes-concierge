@@ -79,6 +79,13 @@ export function attachDraftConstraints(book, data) {
     data.people = employees;
     data.shifts = shifts;
     data.draftEvidence = { requestCount: requests.length, holidays: [...plan.holidays].sort() };
+    // Retain the detailed constraints so leave conflicts still appear, but
+    // do not accept a partial draft as evidence of all work.
+    const complete = grid("Read me")?.filter((row) => row[0] === "Report incomplete");
+    if (complete?.length !== 1 || complete[0][1] !== "No")
+      throw Error(
+        "The generator report is incomplete or missing. Check the Read me sheet and regenerate a complete draft.",
+      );
   } catch (error) {
     data.issues.push({
       id: "draft-inputs",

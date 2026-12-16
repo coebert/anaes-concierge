@@ -273,3 +273,41 @@ test("a fixed duty on leave remains visible but does not fulfil an eligible cove
     ),
   );
 });
+
+test("the duty cap returns a labelled partial draft that cannot re-import as a complete rota", async () => {
+  const input = { ...example(), fillNormalDays: true };
+  const r = generateRota(input, { maxDuties: 120 });
+  assert.equal(r.shifts.length, 120);
+  assert.equal(r.capacityLimited, true);
+  assert.equal(r.searchLimited, false);
+  assert.equal(r.status, "review_required");
+  assert.equal(r.fullCoverage, true);
+  const { report, proposals } = await run(input, await exportGeneratedRota(input, r));
+  assert.equal(report.department.status, "not_assessed");
+  assert.ok(report.issues.some((i) => i.rule === "import" && /incomplete/.test(i.message)));
+  assert.equal(proposals.requiresCompleteInput, true);
+});
+
+test("only a bounded values-only generator duty table can exceed the ordinary cell limit", async () => {
+  const { bytes } = await makeDraft(example());
+  const files = unzipSync(new Uint8Array(bytes));
+  const name = "xl/worksheets/sheet1.xml";
+  const xml = strFromU8(files[name]);
+  const withRow = (column, value) =>
+    zipSync({
+      ...files,
+      [name]: strToU8(
+        xml.replace(
+          "</sheetData>",
+          '<row r="7200"><c r="' + column + '7200">' + value + "</c></row></sheetData>",
+        ),
+      ),
+    });
+  assert.equal(inspectXlsxArchive(withRow("O", "<v>1</v>")).draftCellAllowance, 7200 * 15);
+  assert.throws(() => inspectXlsxArchive(withRow("O", "<f>1+1</f><v>2</v>")), /100,000/);
+  assert.throws(() => inspectXlsxArchive(withRow("P", "<v>1</v>")), /100,000/);
+  files["xl/workbook.xml"] = strToU8(
+    strFromU8(files["xl/workbook.xml"]).replace("Generated rota", "Other data"),
+  );
+  assert.throws(() => inspectXlsxArchive(withRow("O", "<v>1</v>")), /100,000/);
+});
