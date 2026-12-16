@@ -60,8 +60,12 @@ export function normalizePlan(input) {
     [plan.nightStart, plan.nightEnd, "Night"],
     [plan.normalStart, plan.normalEnd, "Normal day"],
   ]) {
-    const s = shiftTimes({ date: startDate, start, end });
-    if ((s.endMs - s.startMs) / HOUR > 13)
+    // Check the nominal pattern, independently of whether the first night
+    // happens to cross a clock change. Each actual duty is still assessed
+    // by elapsed time, including the longer autumn night.
+    const minutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+    const duration = minutes(end) - minutes(start);
+    if ((duration > 0 ? duration : duration + 1440) > 13 * 60)
       throw Error(label + " exceeds the 13-hour resident-shift limit.");
   }
   if (!Array.isArray(input.staff) || !input.staff.length || input.staff.length > 200)
@@ -73,10 +77,11 @@ export function normalizePlan(input) {
     const id = String(p.id ?? "").trim(),
       name = String(p.name ?? "").trim(),
       cohort = group(p.cohort);
-    if (!id || !name || id.length > 100 || name.length > 150 || ids.has(id))
+    const identity = id.replace(/\s+/g, " ").toLocaleLowerCase("en-GB");
+    if (!id || !name || id.length > 100 || name.length > 120 || ids.has(identity))
       throw Error("Each doctor needs a unique ID and name (row " + (i + 1) + ").");
     if (!cohort) throw Error(name + " needs an explicit SHO or registrar rota group.");
-    ids.add(id);
+    ids.add(identity);
     const fte = number(p.fte, "FTE for " + name, 0.01, 1),
       weeklyHours = empty(p.weeklyHours)
         ? Number((plan.fullTimeWeeklyHours * fte).toFixed(8))
@@ -198,7 +203,11 @@ export function normalizePlan(input) {
     p.activeTo = activeTo;
   }
   plan.holidays = new Set(
-    (input.holidays ?? []).filter((p) => p.date).map((p) => plainDate(p.date)),
+    (input.holidays ?? []).flatMap((p, index) => {
+      if (empty(p.date) && empty(p.name)) return [];
+      if (empty(p.date)) throw Error("Enter a date for bank holiday " + (index + 1) + ".");
+      return [plainDate(p.date)];
+    }),
   );
   plan.people = people;
   const fixed = (input.fixed ?? [])
@@ -245,18 +254,22 @@ export function normalizePlan(input) {
   plan.fixed = fixed;
   return plan;
 }
-export function makeShift(plan, person, s) {
-  const times = shiftTimes({ date: s.date, start: s.start, end: s.end }),
-    isNight = nightHours(times.startMs, times.endMs) >= 3;
-  const coversOOH =
-    s.covers === true &&
+export function isOnCallDuty(plan, times) {
+  if (times.onCall === true || times.kind === "nroc" || nightHours(times.startMs, times.endMs) >= 3)
+    return true;
+  return (
+    times.covers === true &&
     datesTouched(times.startMs, times.endMs).some(
       (date) =>
         dayNumber(date) >= 6 ||
         plan.holidays.has(date) ||
         times.startMs < localMs(date, "08:00") ||
         times.endMs > localMs(date, "17:00"),
-    );
+    )
+  );
+}
+export function makeShift(plan, person, s) {
+  const times = shiftTimes({ date: s.date, start: s.start, end: s.end });
   return {
     ...s,
     ...times,
@@ -265,8 +278,8 @@ export function makeShift(plan, person, s) {
     rotaCohort: person?.cohort ?? s.cohort,
     kind: "resident",
     refs: [],
-    onCall: s.onCall === true || isNight || coversOOH,
-    breakMinutes: s.breakMinutes ?? (isNight ? 90 : 60),
+    onCall: isOnCallDuty(plan, { ...times, onCall: s.onCall, covers: s.covers }),
+    breakMinutes: s.breakMinutes ?? (nightHours(times.startMs, times.endMs) >= 3 ? 90 : 60),
   };
 }
 export function blockedReason(plan, person, shift) {

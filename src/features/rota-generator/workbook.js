@@ -70,16 +70,26 @@ const configSheets = (input) => [
   })),
 ];
 export async function importGeneratorWorkbook(buffer) {
-  const book = await readRotaWorkbook(buffer),
-    input = { ...DEFAULTS, staff: [], absences: [], fixed: [], holidays: [] },
+  return parseGeneratorWorkbook(await readRotaWorkbook(buffer));
+}
+export function parseGeneratorWorkbook(book) {
+  const input = { ...DEFAULTS, staff: [], absences: [], fixed: [], holidays: [] },
     settings = book.sheets.find((s) => s.name === "Settings");
   if (!settings || !book.sheets.some((s) => s.name === "Staff"))
     throw Error("Use the generator template with Settings and Staff worksheets.");
+  if (settings.grid[0]?.[0] !== "Setting" || settings.grid[0]?.[1] !== "Value")
+    throw Error("Settings headers differ from the template. Use Setting and Value.");
   const seen = new Set();
-  for (const row of settings.grid.slice(1)) {
-    if (!SETTINGS.includes(row[0])) continue;
-    const key = row[0],
-      value = templateValue(key, row[1], book.metadata.date1904);
+  for (const [index, row] of settings.grid.slice(1).entries()) {
+    if (row.every((v) => !String(v ?? "").trim())) continue;
+    const key = String(row[0] ?? "").trim();
+    if (!SETTINGS.includes(key))
+      throw Error(
+        "Unknown setting on Settings row " +
+          (index + 2) +
+          ". Check the setting name against the template.",
+      );
+    const value = templateValue(key, row[1], book.metadata.date1904);
     if (seen.has(key)) throw Error("Repeated setting " + key + ". Check the Settings sheet.");
     seen.add(key);
     if (
@@ -94,6 +104,11 @@ export async function importGeneratorWorkbook(buffer) {
           ? Number(value)
           : String(value);
   }
+  // Older templates may omit some settings. Require review of any defaults.
+  const missing = SETTINGS.filter(
+    (key) => !seen.has(key) && (typeof DEFAULTS[key] !== "boolean" || key === "fillNormalDays"),
+  );
+  if (missing.length) input.missingSettings = missing;
   for (const [key, columns] of Object.entries(TABLES)) {
     const sheet = book.sheets.find((s) => s.name === sheetNames[key]);
     if (!sheet) {
@@ -108,20 +123,22 @@ export async function importGeneratorWorkbook(buffer) {
       throw Error(sheetNames[key] + " headers differ from the template.");
     input[key] = sheet.grid
       .slice(1)
-      .filter((row) => row.some((v) => v !== null && v !== ""))
       .map((row, n) =>
-        Object.fromEntries(
-          columns.map(([name, label], i) => {
-            try {
-              return [name, templateValue(name, row[indexes[i]], book.metadata.date1904)];
-            } catch (error) {
-              throw Error(
-                sheetNames[key] + " row " + (n + 2) + ", " + label + ". " + error.message,
-              );
-            }
-          }),
-        ),
-      );
+        row.every((v) => !String(v ?? "").trim())
+          ? null
+          : Object.fromEntries(
+              columns.map(([name, label], i) => {
+                try {
+                  return [name, templateValue(name, row[indexes[i]], book.metadata.date1904)];
+                } catch (error) {
+                  throw Error(
+                    sheetNames[key] + " row " + (n + 2) + ", " + label + ". " + error.message,
+                  );
+                }
+              }),
+            ),
+      )
+      .filter(Boolean);
   }
   if (book.metadata.formulaCount)
     throw Error(
@@ -289,7 +306,18 @@ export async function exportGeneratedRota(input, result) {
     ["Errors", result.report.summary.errors],
     ["Warnings", result.report.summary.warnings],
     ["Checks awaiting evidence", result.report.summary.notAssessed],
-    ["Report incomplete", result.report.summary.truncated ? "Yes – split and recheck" : "No"],
+    [
+      "Report incomplete",
+      result.report.summary.truncated || result.searchLimited || result.inputErrors.length
+        ? "Yes – review and rerun"
+        : "No",
+    ],
+    [
+      "Generation time limit reached",
+      result.searchLimited ? "Yes – allocation may be incomplete" : "No",
+    ],
+    ["Unallocated cover templates", result.unfilled.length],
+    ["Fixed constraint errors", result.inputErrors.length],
     ["Minimum cover", OOH_RULE],
     ["Period", input.startDate + " to " + input.endDate],
     ["Basis", result.basis],
