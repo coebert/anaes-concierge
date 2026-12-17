@@ -34,6 +34,7 @@ export const Route = createFileRoute("/_authenticated/admin/duty-categories")({
 // duty_type_pool_rules.category.
 const DUTY_TYPES = [
   "theatre",
+  "clinic",
   "consultant_in_charge",
   "obstetrics",
   "obstetrics_2nd",

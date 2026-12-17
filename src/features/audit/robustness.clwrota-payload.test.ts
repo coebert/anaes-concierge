@@ -399,11 +399,15 @@ describe("CLWRota payload field mapping helpers", () => {
     expect(normaliseRole("Trainer")).toBe("supervising");
     expect(normaliseRole("Supervisor")).toBe("supervising");
     expect(normaliseRole("Supervised")).toBe("supervised");
-    expect(normaliseRole("Trainee")).toBe("supervised");
+    expect(normaliseRole("Trainee")).toBe("unconfirmed");
+    for (const role of ["CT1", "ST1", "ST5", "Speciality Doctor", "SAS", "not supervised", "solo/supervised"]) {
+      expect(normaliseRole(role)).toBe("unconfirmed");
+    }
     expect(normaliseRole("On Call")).toBe("on_call");
     expect(normaliseRole("Teaching")).toBe("teaching");
     expect(normaliseRole("Admin")).toBe("admin_session");
-    expect(normaliseRole(null)).toBe("solo");
+    expect(normaliseRole(null)).toBe("unconfirmed");
+    expect(normaliseRole("Consultant", "solo")).toBe("solo");
   });
 
   it("classifyDutyType uses the configured mappings (priority order)", () => {

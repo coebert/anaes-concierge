@@ -385,7 +385,7 @@ function AdminDashboardPage() {
       ] = await Promise.all([
         pagedRows(
           "rota_assignments",
-          "staff_id, role_on_list, session, duty_type, theatre_session_id, session_date",
+          "staff_id, role_on_list, session, duty_type, theatre_session_id, session_date, locally_modified, source",
           {
             filter: (q) => q.in("staff_id", ids).lte("session_date", today),
             order: ["session_date", "id"],
@@ -404,11 +404,7 @@ function AdminDashboardPage() {
         new Set((assignments ?? []).map((a) => a.theatre_session_id).filter(Boolean) as string[]),
       );
       const tsSpecMap = new Map<string, string | null>();
-      // Sessions where a consultant/SAS doctor is ALSO rostered — used to
-      // reclassify trainee "solo" rows on the same session as "supervised".
-      // Without this, the dashboard's solo counts are inflated by import-time
-      // defaults (clwrota sets role_on_list='solo' when it can't pin a
-      // supervisor) and disagree with the /trainees overview + detail pages.
+      // Flag legacy solo defaults on shared sessions as unconfirmed in the dashboard.
       const supervisorSessionIds = new Set<string>();
       if (tsIds.length) {
         // Chunked `.in()` lookup — see src/lib/supabase-chunked.ts. Across all

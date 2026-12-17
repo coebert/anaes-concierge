@@ -1,14 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { computeTraineeMetrics, type MetricAssignment } from "./trainee-metrics";
 
-/**
- * Regression: senior trainee (not in JUNIOR_TRAINEE_LEVELS) marked "solo" on
- * a theatre session that ALSO has a consultant/SAS doctor rostered should be
- * counted as supervised — the import defaults role_on_list to "solo" when it
- * can't pin a supervisor on the row. The /trainees detail page already does
- * this; the overview + admin dashboard must agree.
- */
-describe("computeTraineeMetrics — supervisor-on-same-session reclassification", () => {
+describe("computeTraineeMetrics for unconfirmed supervision", () => {
   const specSession = new Map<string, string | null>();
   const specNames = new Map<string, string>();
 
@@ -21,7 +14,7 @@ describe("computeTraineeMetrics — supervisor-on-same-session reclassification"
     ...overrides,
   });
 
-  it("treats senior 'solo' rows on supervised sessions as supervised", () => {
+  it("counts a shared list as exposure while leaving supervision unconfirmed", () => {
     const assignments = [
       baseAssignment({ theatre_session_id: "ts-with-consultant" }),
       baseAssignment({ theatre_session_id: "ts-genuinely-alone", session_date: "2025-06-03" }),
@@ -41,8 +34,11 @@ describe("computeTraineeMetrics — supervisor-on-same-session reclassification"
     );
 
     expect(m.soloLists).toBe(1);
-    expect(m.supervisedLists).toBe(1);
+    expect(m.supervisedLists).toBe(0);
+    expect(m.unconfirmedDaytimeLists).toBe(1);
     expect(m.soloDaytimeLists).toBe(1);
+    expect(m.confirmedDaytimeLists).toBe(1);
+    expect(m.totalClinical).toBe(2);
   });
 
   it("leaves senior counts unchanged when no supervisor set is supplied", () => {
@@ -66,7 +62,7 @@ describe("computeTraineeMetrics — supervisor-on-same-session reclassification"
     expect(m.supervisedLists).toBe(0);
   });
 
-  it("junior flag still wins even without a supervisor set", () => {
+  it("shows no solo percentage when a junior trainee has only an unconfirmed role", () => {
     const assignments = [baseAssignment()];
     const m = computeTraineeMetrics(
       assignments,
@@ -80,6 +76,34 @@ describe("computeTraineeMetrics — supervisor-on-same-session reclassification"
       null,
     );
     expect(m.soloLists).toBe(0);
-    expect(m.supervisedLists).toBe(1);
+    expect(m.supervisedLists).toBe(0);
+    expect(m.soloDaytimePct).toBeNull();
+    expect(m.totalClinical).toBe(1);
+  });
+
+  it("preserves a locally confirmed role and counts new unconfirmed imports as exposure", () => {
+    const m = computeTraineeMetrics(
+      [
+        baseAssignment({ locally_modified: true }),
+        baseAssignment({ role_on_list: "supervised" }),
+        baseAssignment({ role_on_list: "unconfirmed" }),
+      ],
+      null,
+      specSession,
+      specNames,
+      0,
+      null,
+      false,
+      true,
+      new Set(["ts-1"]),
+    );
+    expect(m).toMatchObject({
+      soloLists: 1,
+      supervisedLists: 1,
+      unconfirmedDaytimeLists: 1,
+      confirmedDaytimeLists: 2,
+      soloDaytimePct: 50,
+      totalClinical: 3,
+    });
   });
 });

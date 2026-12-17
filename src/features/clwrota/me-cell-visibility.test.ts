@@ -52,6 +52,13 @@ describe("Medical examiner AM/PM cell visibility", () => {
     expect(filterAssignmentsForCell(rows, "medical_examiner", day, "pm")).toHaveLength(0);
   });
 
+  it("shows a clinic only in the clinic row for its booked half-day", () => {
+    const rows = [mk("pm", "clinic"), mk("pm", "medical_examiner"), mk("pm", "clinic", other)];
+    expect(filterAssignmentsForCell(rows, "clinic", day, "pm")).toEqual([rows[0]]);
+    expect(filterAssignmentsForCell(rows, "clinic", day, "am")).toEqual([]);
+    expect(filterAssignmentsForCell(rows, "medical_examiner", day, "pm")).toEqual([rows[1]]);
+  });
+
   it("tolerates null/undefined assignment lists", () => {
     expect(filterAssignmentsForCell(null, "medical_examiner", day, "am")).toEqual([]);
     expect(filterAssignmentsForCell(undefined, "medical_examiner", day, "pm")).toEqual([]);

@@ -4531,6 +4531,7 @@ export type Database = {
         | "non_clinical"
         | "nhh_oncall"
         | "medical_examiner"
+        | "clinic"
       leave_status: "pending" | "approved" | "rejected" | "cancelled"
       leave_type:
         | "annual"
@@ -4552,6 +4553,7 @@ export type Database = {
         | "non_clinical"
         | "teaching"
         | "admin_session"
+        | "unconfirmed"
       rota_source: "manual" | "clwrota"
       session_half: "am" | "pm" | "eve" | "night"
       specialty_preference: "preferred" | "willing" | "prefer_not_to" | "none"
@@ -4705,6 +4707,7 @@ export const Constants = {
         "non_clinical",
         "nhh_oncall",
         "medical_examiner",
+        "clinic",
       ],
       leave_status: ["pending", "approved", "rejected", "cancelled"],
       leave_type: [
@@ -4728,6 +4731,7 @@ export const Constants = {
         "non_clinical",
         "teaching",
         "admin_session",
+        "unconfirmed",
       ],
       rota_source: ["manual", "clwrota"],
       session_half: ["am", "pm", "eve", "night"],

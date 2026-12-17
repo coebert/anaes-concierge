@@ -100,3 +100,25 @@ describe("structured CLWRota on-call places", () => {
       expect(countPlacementErrors([row], [{ ...row, ...change }])).toBe(1);
   });
 });
+
+describe("structured Clinic place", () => {
+  it.each(["Consultant", "ST4"])("classifies Clinic for %s separately from theatre", (role) => {
+    expect(resolveImportedDuty(place("Clinic", "Clinic", role), "theatre", false)).toBe("clinic");
+  });
+
+  it("leaves local theatre, HEMS and generic weekend labels on their existing path", () => {
+    for (const [name, category] of [
+      ["Clinic", "Theatre"],
+      ["Pain Clinic", "Clinic"],
+      ["HEMS", "Theatre"],
+      ["Weekend day list 08:00 - 18:00", "Theatre"],
+    ]) {
+      expect(resolveImportedDuty(place(name, category), "theatre", false)).toBe("theatre");
+    }
+    const weekend = place("Weekend day list 08:00 - 18:00", "Theatre");
+    expect(resolveImportedDuty(weekend, "registrar_oncall", false)).toBe("registrar_oncall");
+    const clinic = place("Clinic", "Clinic");
+    expect(resolveImportedDuty(clinic, "spa", false)).toBe("spa");
+    expect(resolveImportedDuty(clinic, "theatre", true)).toBe("teaching");
+  });
+});

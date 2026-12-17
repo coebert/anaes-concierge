@@ -76,11 +76,13 @@ const DUTY_LABEL: Record<string, string> = {
   non_clinical: "Non-clinical",
   nhh_oncall: "NHH on-call",
   medical_examiner: "Medical examiner",
+  clinic: "Clinic",
 };
 const ROLE_LABEL: Record<string, string> = {
   solo: "Solo",
   supervised: "Supervised",
   supervising: "Supervising",
+  unconfirmed: "Supervision unconfirmed",
   on_call: "On-call",
   non_clinical: "Non-clinical",
   teaching: "Teaching",

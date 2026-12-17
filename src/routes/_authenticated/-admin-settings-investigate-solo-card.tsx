@@ -1,86 +1,50 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { QueryErrorNotice } from "@/components/query-state-notice";
 import { Badge } from "@/components/ui/badge";
 import { Loader2 } from "lucide-react";
-import { investigateAndFixTraineeSolo } from "@/features/clwrota/clwrota.functions";
+import { reviewTraineeSupervision } from "@/features/clwrota/clwrota.functions";
 import { Stat } from "./-admin-settings-stat";
 
 export function InvestigateSoloCard() {
-  const qc = useQueryClient();
-  const investigate = useServerFn(investigateAndFixTraineeSolo);
-  const [result, setResult] = useState<null | Awaited<
-    ReturnType<typeof investigateAndFixTraineeSolo>
-  >>(null);
-
-  const previewMut = useMutation({
-    mutationFn: () => investigate({ data: { apply: false } }),
-    onSuccess: (res) => setResult(res),
-    onError: (e: Error) => toast.error(e.message),
-  });
-  const applyMut = useMutation({
-    mutationFn: () => investigate({ data: { apply: true } }),
-    onSuccess: (res) => {
-      setResult(res);
-      toast.success(
-        `Corrected ${res.applied} list(s)` +
-          (res.sync_run_id ? ` · run ${res.sync_run_id.slice(0, 8)}` : ""),
-      );
-      void qc.invalidateQueries({ queryKey: ["reclassification-runs"] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
-  const isPending = previewMut.isPending || applyMut.isPending;
-  const autoCount = result?.counts.consultant_or_sas_on_session ?? 0;
+  const review = useServerFn(reviewTraineeSupervision);
+  const reviewRequest = useMutation({ mutationFn: () => review({ data: {} }) });
+  const result = reviewRequest.data;
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Investigate suspicious solo lists</CardTitle>
+        <CardTitle className="text-base">Review trainee supervision</CardTitle>
         <CardDescription>
-          Re-evaluate every trainee "solo" rota row in the last 60 / next 60 days. Rows where a
-          consultant or SAS doctor is on the same theatre session are corrected automatically;
-          review-only categories (unmatched labels, off-day placeholders) are surfaced for manual
-          cleanup. Locally-modified rows are never touched.
+          Review imported trainee assignments from the past 60 days and next 60 days. Confirm each
+          shared-list role from the supervision record before editing the rota.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={isPending}
-            onClick={() => previewMut.mutate()}
-          >
-            {previewMut.isPending ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : null}
-            Preview findings
-          </Button>
-          <Button
-            size="sm"
-            disabled={isPending || (result !== null && autoCount === 0)}
-            onClick={() => {
-              if (
-                window.confirm(
-                  `Auto-correct ${autoCount || "any"} trainee "solo" list(s) where a consultant/SAS is on the same theatre session?`,
-                )
-              ) {
-                applyMut.mutate();
-              }
-            }}
-          >
-            {applyMut.isPending ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : null}
-            Investigate &amp; fix now
-          </Button>
-        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={reviewRequest.isPending}
+          onClick={() => reviewRequest.mutate()}
+        >
+          {reviewRequest.isPending ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : null}
+          Review assignments
+        </Button>
+        {reviewRequest.isError ? (
+          <QueryErrorNotice
+            error={reviewRequest.error}
+            what="the supervision review"
+            onRetry={() => reviewRequest.mutate()}
+          />
+        ) : null}
 
         {result ? (
           <div className="space-y-2">
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               <Stat
-                label="Auto-correctable (consultant/SAS on session)"
+                label="Shared lists to review"
                 value={result.counts.consultant_or_sas_on_session}
                 tone={result.counts.consultant_or_sas_on_session > 0 ? "info" : undefined}
               />
@@ -95,12 +59,6 @@ export function InvestigateSoloCard() {
                 tone={result.counts.non_training_label > 0 ? "danger" : undefined}
               />
             </div>
-            {result.applied > 0 ? (
-              <p className="text-xs text-success">
-                {result.applied} list(s) reclassified solo → supervised in run{" "}
-                {result.sync_run_id?.slice(0, 8)}.
-              </p>
-            ) : null}
             {result.sample.length > 0 ? (
               <details className="text-xs">
                 <summary className="cursor-pointer text-muted-foreground">
@@ -110,7 +68,11 @@ export function InvestigateSoloCard() {
                   {result.sample.map((s) => (
                     <li key={s.assignment_id}>
                       <Badge variant="outline" className="mr-1">
-                        {s.category}
+                        {s.category === "consultant_or_sas_on_session"
+                          ? "Shared list"
+                          : s.category === "unmatched_theatre_solo"
+                            ? "Theatre unplaced"
+                            : "Non-working label"}
                       </Badge>
                       {s.staff_name} · {s.session_date ?? "—"} · {s.reason}
                     </li>

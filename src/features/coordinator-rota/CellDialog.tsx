@@ -595,10 +595,11 @@ export function CellDialog({
                                   "non_clinical",
                                   "teaching",
                                   "admin_session",
+                                  "unconfirmed",
                                 ] as RotaRole[]
                               ).map((r) => (
                                 <SelectItem key={r} value={r}>
-                                  {r}
+                                  {r === "unconfirmed" ? "Supervision unconfirmed" : r}
                                 </SelectItem>
                               ))}
                             </SelectContent>

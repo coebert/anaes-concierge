@@ -28,6 +28,8 @@ export function TraineeMetricsCard({
     daytimeLists,
     soloLists,
     soloDaytimePct,
+    confirmedDaytimeLists,
+    unconfirmedDaytimeLists,
     supervisedLists,
     onCallLists,
     onCallPct,
@@ -107,13 +109,17 @@ export function TraineeMetricsCard({
             valueAria={
               soloDaytimePct === null
                 ? "no data"
-                : `${soloDaytimePct} percent, ${metrics.soloDaytimeLists} of ${daytimeLists}`
+                : `${soloDaytimePct} percent, ${metrics.soloDaytimeLists} of ${confirmedDaytimeLists} with known roles`
             }
-            sub={`${metrics.soloDaytimeLists} of ${daytimeLists}`}
+            sub={
+              unconfirmedDaytimeLists > 0
+                ? `${unconfirmedDaytimeLists} with supervision unconfirmed`
+                : `${metrics.soloDaytimeLists} of ${daytimeLists}`
+            }
           />
         </dl>
         <dl className="grid grid-cols-2 gap-2 sm:gap-3 sm:grid-cols-4">
-          <Metric label="Directly supervised" value={supervisedLists.toString()} />
+          <Metric label="Recorded as supervised" value={supervisedLists.toString()} />
           <Metric label="Solo lists (all)" value={soloLists.toString()} />
           <Metric
             label="On-call"

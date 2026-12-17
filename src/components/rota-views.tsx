@@ -775,7 +775,7 @@ export function GlobalWeekGrid({
             )
             .or(
               [
-                "duty_type.in.(spa,admin,medical_examiner)",
+                "duty_type.in.(spa,admin,medical_examiner,clinic)",
                 "duty_type.eq.teaching",
                 "and(duty_type.eq.teaching,notes.ilike.%tutorial%)",
                 "and(duty_type.eq.teaching,notes.ilike.%tutor%)",
@@ -798,7 +798,9 @@ export function GlobalWeekGrid({
           // so the calendar row config filter (filterAssignmentsForCell) can
           // find them without leaking generic teaching blocks into the row.
           duty_type:
-            r.duty_type !== "medical_examiner" && isTutorialAuditCandidate(r)
+            r.duty_type !== "medical_examiner" &&
+            r.duty_type !== "clinic" &&
+            isTutorialAuditCandidate(r)
               ? "tutorial"
               : r.duty_type,
         })) as Array<{
@@ -806,7 +808,7 @@ export function GlobalWeekGrid({
         staff_id: string;
         session: SessionHalf;
         session_date: string;
-        duty_type: "spa" | "admin" | "medical_examiner" | "tutorial";
+        duty_type: "spa" | "admin" | "medical_examiner" | "clinic" | "tutorial";
         clwrota_external_id: string | null;
         source: string;
         role_on_list: string;
@@ -1000,6 +1002,7 @@ export function GlobalWeekGrid({
       [
         { key: "spa", label: "SPA", sub: "Supporting prof. activities", tint: "bg-emerald-500/5" },
         { key: "admin", label: "Admin", sub: "Administrative time", tint: "bg-sky-500/5" },
+        { key: "clinic", label: "Clinic", sub: "", tint: "bg-cyan-500/5" },
         {
           key: "medical_examiner",
           label: "Medical examiner",

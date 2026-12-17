@@ -48,6 +48,7 @@ const DUTY_LABELS: Record<string, string> = {
   admin: "Admin",
   teaching: "Teaching",
   medical_examiner: "Medical examiner",
+  clinic: "Clinic",
   non_clinical: "Non-clinical",
 };
 
