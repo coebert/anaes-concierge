@@ -97,9 +97,9 @@ export function AdminSettingsPage() {
     mutationFn: () => testConn({}),
     onSuccess: (res) => {
       if (res.ok) {
-        toast.success(`Connected (${res.status} in ${res.elapsedMs}ms)`);
+        toast.success(`Rota feed verified (${res.elapsedMs} ms)`);
       } else {
-        toast.error(`Connection failed: ${res.status} ${res.statusText}`);
+        toast.error(res.statusText);
       }
     },
     onError: (e: Error) => toast.error(e.message),
@@ -589,10 +589,10 @@ export function AdminSettingsPage() {
               <Button
                 variant="outline"
                 onClick={() => testMut.mutate()}
-                disabled={testMut.isPending || !credsOk}
+                disabled={testMut.isPending || !credsOk || !settings?.rota_report_url}
               >
                 {testMut.isPending && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
-                Test connection
+                Test rota feed
               </Button>
               <Button
                 variant="default"

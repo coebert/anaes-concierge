@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { isoWeekStart } from "@/features/clwrota/week-status-core";
 import {
   loadImportCoverage,
   buildImportCoverageTimeline,
@@ -13,15 +14,25 @@ import { formatDateTimeGB, formatDateGB } from "@/lib/utils";
 import { QueryErrorNotice } from "@/components/query-state-notice";
 
 // Import coverage and feed publication are independent. An unknown state never means time off.
-export function RotaWeekEvidence({ start, end }: { start: string; end: string }) {
+export function RotaWeekEvidence({
+  start,
+  end,
+  previousNight,
+}: {
+  start: string;
+  end: string;
+  previousNight?: string;
+}) {
+  // A Sunday night can continue into the first day of the displayed week.
+  const evidenceStart = previousNight ?? start;
   const query = useQuery({
-    queryKey: ["week-evidence", start, end],
+    queryKey: ["week-evidence", evidenceStart, end],
     queryFn: async () => {
       const [coverage, publication] = await Promise.all([
-        loadImportCoverage(start, end),
-        loadWeekStatus(start, end),
+        loadImportCoverage(evidenceStart, end),
+        loadWeekStatus(evidenceStart, end),
       ]);
-      const range = { rangeStart: start, rangeEnd: end, now: new Date() };
+      const range = { rangeStart: evidenceStart, rangeEnd: end, now: new Date() };
       const imports = buildImportCoverageTimeline({ ...range, ...coverage });
       const statuses = buildWeekStatusTimeline({ ...range, ...publication });
       return imports.weeks.map((week) => {
@@ -52,7 +63,11 @@ export function RotaWeekEvidence({ start, end }: { start: string; end: string })
         Checking CLWRota status…
       </p>
     );
-  const weeks = query.data;
+  const visibleWeekStart = isoWeekStart(start);
+  const weeks = query.data.filter(({ week }) => week.weekStart >= visibleWeekStart);
+  const checkPreviousNight =
+    !!previousNight &&
+    query.data.some(({ week, verify }) => week.weekStart < visibleWeekStart && verify);
   const problems = weeks.filter((entry) => entry.verify);
   const verify = problems.length > 0;
   const details = weeks.map(({ week, source, verify }) => (
@@ -65,7 +80,9 @@ export function RotaWeekEvidence({ start, end }: { start: string; end: string })
         Source ·{" "}
         {!source || source.status === "not_observed"
           ? "Publication unknown"
-          : WEEK_STATUS_LABEL[source.status]}
+          : source.status === "setup"
+            ? "Setup (provisional)"
+            : WEEK_STATUS_LABEL[source.status]}
         {source?.stale ? " (out of date)" : ""}
       </span>
       {week.lastKnownGoodAt && (
@@ -80,7 +97,7 @@ export function RotaWeekEvidence({ start, end }: { start: string; end: string })
     <div
       role="status"
       className={
-        verify
+        verify || checkPreviousNight
           ? "rounded-lg border border-warning/40 bg-warning-muted p-3 text-sm"
           : "rounded-lg border bg-muted/40 p-3 text-sm"
       }
@@ -98,6 +115,12 @@ export function RotaWeekEvidence({ start, end }: { start: string; end: string })
         </details>
       )}
       {verify && <p className="mt-1">Confirm changes and empty dates in CLWRota.</p>}
+      {checkPreviousNight && (
+        <p className="mt-1">
+          Check the night of {formatDateGB(previousNight)} in CLWRota for any duty continuing into
+          this week.
+        </p>
+      )}
     </div>
   );
 }
