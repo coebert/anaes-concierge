@@ -1,5 +1,5 @@
 import { analyzeRota } from "../rota-checker/engine.js";
-import { HOUR } from "../rota-checker/rules.js";
+import { HOUR, MAX_SHIFTS } from "../rota-checker/rules.js";
 import { addDays, daysBetween, dayNumber, weekendKeys } from "../rota-checker/time.js";
 import {
   normalizePlan,
@@ -53,6 +53,7 @@ export function generateRota(input, limits = {}) {
     slots = requiredSlots(plan),
     started = performance.now(),
     budgetMs = Math.min(22000, limits.budgetMs ?? 20000),
+    maxDuties = Math.min(MAX_SHIFTS, limits.maxDuties ?? MAX_SHIFTS),
     maxAttempts = Math.min(6, limits.maxAttempts ?? 3);
   if (slots.length > 800)
     throw Error("The planning period creates too many duty slots; use a shorter period.");
@@ -80,6 +81,7 @@ export function generateRota(input, limits = {}) {
   let best = null,
     evaluated = 0,
     attempts = 0,
+    capacityLimited = false,
     limited = false;
   for (let attempt = 0; attempt < maxAttempts && !inputErrors.length; attempt++) {
     if (performance.now() - started > budgetMs) {
@@ -142,14 +144,16 @@ export function generateRota(input, limits = {}) {
     };
     for (const slot of slots) {
       if (plan.fixed.some((s) => matchesFixed(slot, s))) continue;
+      if (limited) {
+        unfilled.push({ ...slot, reasons: { "Time limit reached before assessment": 1 } });
+        continue;
+      }
       const reasons = {},
         eligible = plan.staff
           .filter((p) => p.cohort === slot.cohort)
-          .sort(
-            (a, b) =>
-              score(plan, a, slot, rows, hours, attempt) -
-              score(plan, b, slot, rows, hours, attempt),
-          );
+          .map((p) => ({ p, rank: score(plan, p, slot, rows, hours, attempt) }))
+          .sort((a, b) => a.rank - b.rank)
+          .map(({ p }) => p);
       let found = false;
       for (const p of eligible) {
         if (tryAssign(p, slot, reasons)) {
@@ -158,6 +162,7 @@ export function generateRota(input, limits = {}) {
         }
         if (limited) break;
       }
+      if (limited) reasons["Time limit reached during assessment"] = 1;
       if (!found)
         unfilled.push({
           id: slot.id,
@@ -168,7 +173,6 @@ export function generateRota(input, limits = {}) {
           endMs: slot.endMs,
           reasons: eligible.length ? reasons : { "No doctors in this rota group": 1 },
         });
-      if (limited) break;
     }
     if (plan.fillNormalDays && !limited)
       for (let date = plan.startDate; date <= plan.endDate; date = addDays(date, 1)) {
@@ -194,23 +198,41 @@ export function generateRota(input, limits = {}) {
               : (slot.endMs - slot.startMs) / HOUR > 5
                 ? 30
                 : 0;
+          // Cover and fixed work take priority. Preserve a reviewable partial
+          // draft instead of throwing away all work at final validation.
+          if (assigned.length >= maxDuties) {
+            capacityLimited = true;
+            break;
+          }
           tryAssign(p, slot, null);
           if (limited) break;
         }
-        if (limited) break;
+        if (limited || capacityLimited) break;
       }
     const gaps = auditCoverage(plan, assigned),
       deficit = plan.staff.reduce((n, p) => n + Math.max(0, p.targetHours - hours.get(p.id)), 0),
       quality = gaps.reduce((n, g) => n + (g.endMs - g.startMs) / HOUR, 0) * 10000 + deficit;
     if (!best || quality < best.quality) best = { assigned, unfilled, gaps, quality };
-    if (!gaps.length || limited) break;
+    if (!gaps.length || limited || capacityLimited) break;
   }
-  if (!best)
+  if (!best) {
+    const blocked = new Set(inputErrors.map((e) => e.dutyId).filter(Boolean));
+    const available = plan.fixed.filter((s) => !blocked.has(s.id));
     best = {
       assigned: [...plan.fixed],
-      unfilled: slots.filter((s) => !plan.fixed.some((f) => matchesFixed(s, f))),
-      gaps: auditCoverage(plan, plan.fixed),
+      unfilled: slots
+        .filter((s) => !available.some((f) => matchesFixed(s, f)))
+        .map((s) => ({
+          ...s,
+          reasons: {
+            [inputErrors.length
+              ? "Correct fixed duties before generation"
+              : "Search stopped before assessment"]: 1,
+          },
+        })),
+      gaps: auditCoverage(plan, available),
     };
+  }
   const report = validateGenerated(plan, best.assigned),
     stats = plan.staff.map((p) => {
       const own = best.assigned.filter((s) => s.personId === p.id),
@@ -228,7 +250,9 @@ export function generateRota(input, limits = {}) {
         nights: own.filter(
           (s) => s.code === "N" && s.endMs > plan.startMs && s.startMs < plan.endMs,
         ).length,
-        longDays: own.filter((s) => s.code === "LD").length,
+        longDays: own.filter(
+          (s) => s.code === "LD" && s.endMs > plan.startMs && s.startMs < plan.endMs,
+        ).length,
         weekends: new Set(
           own
             .filter((s) => s.endMs > plan.startMs && s.startMs < plan.endMs)
@@ -250,6 +274,7 @@ export function generateRota(input, limits = {}) {
     needsReview =
       !!declarations.length ||
       limited ||
+      capacityLimited ||
       report.summary.truncated ||
       !!report.summary.notAssessed ||
       report.summary.warnings > 0 ||
@@ -278,6 +303,7 @@ export function generateRota(input, limits = {}) {
     attempts,
     evaluated,
     searchLimited: limited,
+    capacityLimited,
     elapsedMs: Math.round(performance.now() - started),
     period: { start: plan.startDate, end: plan.endDate },
     basis:

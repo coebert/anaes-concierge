@@ -106,23 +106,21 @@ export default function RotaGenerator() {
         setLoading(false);
       }
       // Preserve explicit review of incomplete templates without dropping support for older exports.
-      if (
+      const warnings = [
         r.input.missingSheets?.length &&
-        !window.confirm(
-          "The following worksheets are missing from this workbook. " +
-            r.input.missingSheets.join(", ") +
-            ". Continuing will leave those tables empty. Import and review these inputs manually?",
-        )
-      )
+          "Missing worksheets will be empty. Review " + r.input.missingSheets.join(", ") + ".",
+        r.input.missingSettings?.length &&
+          "Default values will be used for " + r.input.missingSettings.join(", ") + ".",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      if (warnings && !window.confirm(warnings + " Import and review these inputs manually?"))
         return;
+      if (warnings) await run("clear");
       change(r.input);
       setSourcePeriod(null);
       setNotice(
-        (r.input.missingSheets?.length
-          ? "Missing worksheets — " +
-            r.input.missingSheets.join(", ") +
-            ". Review these inputs manually. "
-          : "") +
+        (warnings ? warnings + " " : "") +
           "Imported generator workbook. Review its current availability and confirm the planning evidence.",
       );
     });
@@ -259,8 +257,9 @@ export default function RotaGenerator() {
           </Link>
         </div>
         <p className="text-xs text-muted-foreground">
-          Up to 200 doctors and 26 weeks. The bounded search is not an exhaustive optimiser. Use
-          Download inputs to keep an editable copy; closing the page discards browser-held inputs.
+          Up to 200 doctors, 26 weeks and 20,000 duties per draft. The bounded search is not an
+          exhaustive optimiser. Use Download inputs to keep an editable copy; closing the page
+          discards browser-held inputs.
         </p>
       </section>
       {error && (

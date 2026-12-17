@@ -89,6 +89,12 @@ export default function GeneratorResults({ result, onExport, busy }) {
           this draft.
         </p>
       )}
+      {result.capacityLimited && (
+        <p role="alert" className="rounded-lg border p-3 text-destructive">
+          Draft incomplete. The 20,000-duty limit stopped normal day allocation. Shorten the
+          planning period and generate again.
+        </p>
+      )}
       {result.searchLimited && (
         <p className="rounded-lg border bg-amber-50 p-3 text-sm text-amber-950">
           The bounded search reached its time limit. Uncovered periods may be solvable with a

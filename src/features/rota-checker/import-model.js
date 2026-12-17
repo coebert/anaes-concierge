@@ -20,6 +20,7 @@ export const FIELDS = {
   handoverMinutes: "NROC handover extension minutes",
   group: "Continuous duty ID",
   covers: "Service cover (yes/no)",
+  onCall: "On call (yes/no)",
   locked: "Fixed / locked duty (yes/no)",
   fte: "FTE / WTE fraction",
   contractedHours: "Personal contracted hours/week",
@@ -37,6 +38,7 @@ const clean = (value) =>
     .trim()
     .replace(/\s+/g, " ");
 const key = (value) => clean(value).toLocaleLowerCase("en-GB");
+export { key as doctorKey };
 export function excelDate(value, date1904 = false) {
   if (typeof value === "number" && Number.isInteger(value) && value >= 35000 && value <= 74000) {
     const base = Date.UTC(date1904 ? 1904 : 1899, date1904 ? 0 : 11, date1904 ? 1 : 30);
@@ -78,6 +80,7 @@ const aliases = {
   episodes: ["episodes", "workepisodes"],
   handoverMinutes: ["handoverminutes"],
   group: ["dutyid", "shiftid", "continuousdutyid"],
+  onCall: ["oncall"],
   covers: ["servicecover", "countstowardscover", "clinicalcover"],
   locked: ["fixed", "locked", "fixedduty", "fixedstudyduty"],
   fte: ["fte", "wte", "ltftfraction"],
@@ -329,8 +332,8 @@ export function normalizeRota(
   }
   function person(value, idValue, grade, rotaCohort) {
     const name = clean(value);
-    if (!name || name.length > 120)
-      throw Error("A doctor name of no more than 120 characters is required.");
+    if (!name || name.length > 150)
+      throw Error("A doctor name of no more than 150 characters is required.");
     const id = key(idValue) || key(name);
     if (people.has(id) && key(people.get(id).name) !== key(name))
       throw Error(
@@ -455,7 +458,10 @@ export function normalizeRota(
         }),
         id = sheet + ":" + r + ":" + c;
       const lockedValue = key(extra.locked),
-        coverValue = key(extra.covers);
+        coverValue = key(extra.covers),
+        onCall = key(extra.onCall);
+      if (!["", "true", "yes", "1", "false", "no", "0"].includes(onCall))
+        throw Error("On call must be yes or no.");
       if (!["", "true", "yes", "1", "false", "no", "0"].includes(coverValue))
         throw Error("Service cover must be yes or no.");
       if (
@@ -479,6 +485,7 @@ export function normalizeRota(
         code: code || "Work",
         kind: study ? "resident" : kind,
         studyAttendance: study,
+        onCall: ["true", "yes", "1"].includes(onCall),
         covers:
           study || kind === "nroc"
             ? false
@@ -544,6 +551,7 @@ export function normalizeRota(
           "group",
           "locked",
           "covers",
+          "onCall",
           "fte",
           "contractedHours",
           "fixedDaysOff",

@@ -112,7 +112,12 @@ export default function RotaChecker() {
         ...initialCheckDates(next.imported, imported, p),
         allClinicalCover: false,
         holidaysConfirmed: false,
-        bankHolidays: "",
+        bankHolidays: (next.imported.draftEvidence?.holidays ?? [])
+          .filter((date) => {
+            const { windowStart, windowEnd } = initialCheckDates(next.imported, imported, p);
+            return date >= windowStart && date <= windowEnd;
+          })
+          .join(", "),
         completeWindow: false,
         fullCycle: false,
         repeats: false,
@@ -248,8 +253,9 @@ export default function RotaChecker() {
         </div>
         {fileName && <p className="break-all text-sm font-medium">{fileName}</p>}
         <p className="text-xs text-muted-foreground">
-          Up to 5 MB, 20 sheets and 100,000 cells. The rules are based on {RULESET.version}; missing
-          evidence is reported as unassessed. The report does not certify full compliance.
+          Up to 5 MB, 20 sheets and 100,000 cells. A complete generator workbook also allows up to
+          20,000 rows on its values-only duty sheet. The rules are based on {RULESET.version};
+          missing evidence is reported as unassessed. The report does not certify full compliance.
         </p>
       </section>
       {error && (

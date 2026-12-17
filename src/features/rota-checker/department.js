@@ -25,6 +25,16 @@ export function reviewDepartment(imported, report, options = {}) {
   if ([...holidays].some((d) => d < start || d > end))
     throw Error("Choose bank holidays within the checked dates.");
   const people = new Map(imported.people.map((p) => [p.id, { cohort: doctorCohort(p, options) }]));
+  // Preserve recorded duties for rest and hours, but do not promise cover
+  // from a doctor who is unavailable for the duty.
+  const unavailable = new Set(
+    report.issues
+      .filter(
+        (issue) =>
+          issue.severity === "error" && ["fixed_days", "leave_conflict"].includes(issue.rule),
+      )
+      .flatMap((issue) => issue.shiftIds ?? []),
+  );
   const clinical = imported.shifts.filter(
     (s) => s.kind === "resident" && !s.studyAttendance && s.covers !== false,
   );
@@ -43,10 +53,11 @@ export function reviewDepartment(imported, report, options = {}) {
     missing.push("confirm which resident duties provide cover");
   const gaps = [];
   if (!missing.length) {
-    const shifts = clinical.map((s) => ({ ...s, covers: true }));
+    const available = clinical.filter((s) => !unavailable.has(s.id));
+    const shifts = available.map((s) => ({ ...s, covers: true }));
     if (options.repeats) {
       const offset = -(daysBetween(start, end) + 1);
-      for (const s of clinical)
+      for (const s of available)
         if (localDate(s.endMs) > end)
           shifts.push({
             ...s,
@@ -58,13 +69,19 @@ export function reviewDepartment(imported, report, options = {}) {
     gaps.push(...auditCoverage({ startDate: start, endDate: end, holidays, people }, shifts));
   }
   const status = missing.length ? "not_assessed" : gaps.length ? "issues_found" : "checked";
-  const detail = missing.length
-    ? "To check departmental cover, " + missing.join(", ") + "."
-    : gaps.length
-      ? gaps.length +
-        (gaps.length === 1 ? " uncovered interval." : " uncovered intervals.") +
-        " Include the night before the first date."
-      : "Every required interval has at least one recorded SHO and registrar. Check eligibility, handovers and break relief locally.";
+  const exclusion =
+    !missing.length && clinical.some((s) => unavailable.has(s.id))
+      ? " Duties conflicting with recorded availability were excluded from cover."
+      : "";
+  const detail =
+    (missing.length
+      ? "To check departmental cover, " + missing.join(", ") + "."
+      : gaps.length
+        ? gaps.length +
+          (gaps.length === 1 ? " uncovered interval." : " uncovered intervals.") +
+          " Include the night before the first date."
+        : "Every required interval has at least one recorded SHO and registrar. Check eligibility, handovers and break relief locally.") +
+    exclusion;
   const extra = gaps.map((gap, i) => {
     const group = gap.cohort === "sho" ? "SHO" : "registrar";
     return {

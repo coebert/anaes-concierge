@@ -1,5 +1,28 @@
 import { Temporal } from "@js-temporal/polyfill";
 export const ZONE = "Europe/London";
+// The solver revisits the same instants and calendar boundaries for each
+// candidate. Cache only scalar calendar conversions, never people, duties
+// or result arrays. Keep Temporal as the authority for UK clock changes.
+function cachedConversion(convert) {
+  const values = new Map();
+  return (first, second) => {
+    if (typeof first !== "number" && (typeof first !== "string" || first.length > 24))
+      return convert(first, second);
+    if (
+      second !== undefined &&
+      typeof second !== "number" &&
+      (typeof second !== "string" || second.length > 24)
+    )
+      return convert(first, second);
+    const key = second === undefined ? first : JSON.stringify([first, second]);
+    if (values.has(key)) return values.get(key);
+    const value = convert(first, second);
+    if (values.size >= 4096) values.clear();
+    values.set(key, value);
+    return value;
+  };
+}
+
 export function plainDate(value) {
   if (value instanceof Date) {
     if (!Number.isFinite(value.getTime())) throw Error("Invalid Excel date");
@@ -16,10 +39,14 @@ export function plainDate(value) {
     throw Error("Rota dates must be between 2000 and 2100.");
   return date.toString();
 }
-export const addDays = (date, days) => Temporal.PlainDate.from(date).add({ days }).toString();
-export const dayNumber = (date) => Temporal.PlainDate.from(date).dayOfWeek;
-export const daysBetween = (a, b) =>
-  Temporal.PlainDate.from(a).until(Temporal.PlainDate.from(b), { largestUnit: "days" }).days;
+export const addDays = cachedConversion((date, days) =>
+  Temporal.PlainDate.from(date).add({ days }).toString(),
+);
+export const dayNumber = cachedConversion((date) => Temporal.PlainDate.from(date).dayOfWeek);
+export const daysBetween = cachedConversion(
+  (a, b) =>
+    Temporal.PlainDate.from(a).until(Temporal.PlainDate.from(b), { largestUnit: "days" }).days,
+);
 export function clock(value) {
   if (value instanceof Date) {
     if (!Number.isFinite(value.getTime()) || value.getUTCSeconds() || value.getUTCMilliseconds())
@@ -43,7 +70,7 @@ export function clock(value) {
   if (!match || +match[1] > 23 || +match[2] > 59) throw Error("Use a 24-hour time such as 08:00.");
   return match[1].padStart(2, "0") + ":" + match[2];
 }
-export function localMs(date, time) {
+export const localMs = cachedConversion((date, time) => {
   const d = Temporal.PlainDate.from(date),
     t = Temporal.PlainTime.from(clock(time));
   try {
@@ -56,7 +83,7 @@ export function localMs(date, time) {
       "This local time is ambiguous or does not exist when UK clocks change. Use an explicit-offset timestamp.",
     );
   }
-}
+});
 export function timestamp(date, time) {
   if (
     typeof time === "string" &&
@@ -97,24 +124,26 @@ export function shiftTimes({ date, start, end, endDate }) {
     throw Error("Finish must follow start, with a duty period of no more than 48 hours.");
   return { startMs, endMs, date: first };
 }
-export const localDate = (ms) =>
-  Temporal.Instant.fromEpochMilliseconds(ms).toZonedDateTimeISO(ZONE).toPlainDate().toString();
-export const localTime = (ms) =>
+export const localDate = cachedConversion((ms) =>
+  Temporal.Instant.fromEpochMilliseconds(ms).toZonedDateTimeISO(ZONE).toPlainDate().toString(),
+);
+export const localTime = cachedConversion((ms) =>
   Temporal.Instant.fromEpochMilliseconds(ms)
     .toZonedDateTimeISO(ZONE)
     .toPlainTime()
-    .toString({ smallestUnit: "minute" });
-export const formatTime = (ms) =>
-  new Intl.DateTimeFormat("en-GB", {
-    timeZone: ZONE,
-    weekday: "short",
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZoneName: "short",
-  }).format(new Date(ms));
+    .toString({ smallestUnit: "minute" }),
+);
+const formatter = new Intl.DateTimeFormat("en-GB", {
+  timeZone: ZONE,
+  weekday: "short",
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZoneName: "short",
+});
+export const formatTime = (ms) => formatter.format(new Date(ms));
 export function datesTouched(start, end) {
   const dates = [];
   for (let date = localDate(start); localMs(date, "00:00") < end; date = addDays(date, 1)) {

@@ -1,3 +1,4 @@
+import { draftRestriction } from "../rota-generator/model.js";
 import { analyzeRota } from "./engine.js";
 import { datesTouched, formatTime, dayNumber } from "./time.js";
 const hardKey = (p) =>
@@ -79,6 +80,7 @@ export function checkCandidate(imported, report, changes, options = {}) {
       !from ||
       !to ||
       !canSwapDoctors(from, to, options) ||
+      draftRestriction(to, source) ||
       unavailable(imported, to.id, [source], options)
     )
       return null;

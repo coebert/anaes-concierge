@@ -12,6 +12,7 @@ import { reviewDepartment } from "../features/rota-checker/department.js";
 import { analyzeRota } from "../features/rota-checker/engine.js";
 import { suggestRotaChanges } from "../features/rota-checker/solver.js";
 import { addDays, dayNumber } from "../features/rota-checker/time.js";
+import { attachDraftConstraints } from "../features/rota-checker/draft-constraints.js";
 import { draftPeriod } from "../features/rota-checker/draft-period.js";
 import { combineRotaSheets } from "../features/rota-checker/combine.js";
 let book = null,
@@ -19,7 +20,10 @@ let book = null,
 const included = new Map();
 const combined = () => {
   const data = combineRotaSheets([...included.values()].map((p) => p.imported));
-  if (data) data.draftPeriod = draftPeriod(book, data);
+  if (data) {
+    data.draftPeriod = draftPeriod(book, data);
+    attachDraftConstraints(book, data);
+  }
   return data;
 };
 const sourceGrids = () => [...included.keys()].map((name) => ({ name, grid: selected(name).grid }));
@@ -116,6 +120,7 @@ self.onmessage = async (event) => {
           sheet: sheet.name,
           formulaErrors: book.metadata.uncachedFormulas[sheet.name] ?? [],
         });
+        last = null;
         included.set(sheet.name, {
           imported: parsed,
           config: payload.config,

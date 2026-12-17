@@ -12,7 +12,9 @@ self.onmessage = async (event) => {
     let result;
     if (kind === "load") {
       result = { input: await importGeneratorWorkbook(payload.buffer) };
-      last = null;
+      // An incomplete replacement can still be declined in the browser.
+      // Keep the previous export until the user accepts it and sends clear.
+      if (!result.input.missingSheets?.length && !result.input.missingSettings?.length) last = null;
     } else if (kind === "demo") {
       last = null;
       result = { input: demonstrationPlan(payload.startDate) };
