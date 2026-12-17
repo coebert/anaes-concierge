@@ -2180,7 +2180,10 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
       }
     }
     if (suspectByStaff.size > 0) {
-      const total = Array.from(suspectByStaff.values()).reduce((n, sessions) => n + sessions.size, 0);
+      const total = Array.from(suspectByStaff.values()).reduce(
+        (n, sessions) => n + sessions.size,
+        0,
+      );
       warnings.push({
         label: "Review trainee supervision on shared lists",
         reason: `${total} trainee assignment(s) need supervision review on lists shared with a consultant or SAS doctor (${requested.from} to ${requested.to}). Check the supervision record in Admin settings.`,

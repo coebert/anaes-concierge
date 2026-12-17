@@ -400,7 +400,15 @@ describe("CLWRota payload field mapping helpers", () => {
     expect(normaliseRole("Supervisor")).toBe("supervising");
     expect(normaliseRole("Supervised")).toBe("supervised");
     expect(normaliseRole("Trainee")).toBe("unconfirmed");
-    for (const role of ["CT1", "ST1", "ST5", "Speciality Doctor", "SAS", "not supervised", "solo/supervised"]) {
+    for (const role of [
+      "CT1",
+      "ST1",
+      "ST5",
+      "Speciality Doctor",
+      "SAS",
+      "not supervised",
+      "solo/supervised",
+    ]) {
       expect(normaliseRole(role)).toBe("unconfirmed");
     }
     expect(normaliseRole("On Call")).toBe("on_call");

@@ -22,7 +22,7 @@ export type TraineeMetricsWarning = {
   message: string;
 };
 
-/** Minimum matched daytime lists below which a solo% is statistically unreliable. */
+/** Minimum daytime lists with a recorded role for a reliable solo percentage. */
 export const LOW_REAL_LIST_THRESHOLD = 5;
 /** Unmatched theatre rows / total theatre rows above which import quality is poor. */
 export const HIGH_UNMATCHED_RATIO = 0.5;
@@ -249,11 +249,11 @@ export function computeTraineeMetrics(
       message:
         "No matched theatre lists — solo / supervised percentages cannot be calculated reliably.",
     });
-  } else if (daytimeLists < LOW_REAL_LIST_THRESHOLD) {
+  } else if (confirmedDaytimeLists > 0 && confirmedDaytimeLists < LOW_REAL_LIST_THRESHOLD) {
     warnings.push({
       level: "warn",
       code: "low_real_list_count",
-      message: `Only ${daytimeLists} matched daytime list${daytimeLists === 1 ? "" : "s"} — solo% is based on a very small sample.`,
+      message: `Only ${confirmedDaytimeLists} daytime list${confirmedDaytimeLists === 1 ? "" : "s"} with a recorded role — solo% is based on a small sample.`,
     });
   }
   if (suppressTheatreWarnings) {
@@ -271,6 +271,7 @@ export function computeTraineeMetrics(
     //      rotation includes theatre work but whose recent past is all
     //      ICU/on-call would otherwise still trip the import-quality alarm.
     const NON_THEATRE_CLINICAL = new Set([
+      "clinic",
       "icu_trainee",
       "icu_ct2_plus",
       "icu_consultant_oncall",
@@ -289,7 +290,7 @@ export function computeTraineeMetrics(
         level: "info",
         code: "no_theatre_rows_non_theatre_block",
         message:
-          "No daytime theatre lists in this window — trainee has been on ICU / on-call / obstetrics duties.",
+          "No daytime theatre lists in this window. The rota includes ICU, on-call, obstetrics or clinic work.",
       });
     } else {
       warnings.push({

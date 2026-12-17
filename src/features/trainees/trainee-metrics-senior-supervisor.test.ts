@@ -38,6 +38,12 @@ describe("computeTraineeMetrics for unconfirmed supervision", () => {
     expect(m.unconfirmedDaytimeLists).toBe(1);
     expect(m.soloDaytimeLists).toBe(1);
     expect(m.confirmedDaytimeLists).toBe(1);
+    expect(m.warnings).toContainEqual(
+      expect.objectContaining({
+        code: "low_real_list_count",
+        message: expect.stringMatching(/Only 1 daytime list/),
+      }),
+    );
     expect(m.totalClinical).toBe(2);
   });
 

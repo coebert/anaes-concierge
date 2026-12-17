@@ -63,7 +63,6 @@ export function AdminSettingsPage() {
       setStaffUrl(data.settings.staff_report_url ?? "");
       setDaysBack(String(data.settings.sync_days_back ?? 30));
       setDaysAhead(String(data.settings.sync_days_ahead ?? 120));
-
     }
   }, [data?.settings]);
 

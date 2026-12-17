@@ -153,7 +153,10 @@ function TraineeDetailPage() {
         ),
       );
       const sharedSessionIds = new Set(
-        sharedSessions.flat().map((row) => row.theatre_session_id).filter((id): id is string => id != null),
+        sharedSessions
+          .flat()
+          .map((row) => row.theatre_session_id)
+          .filter((id): id is string => id != null),
       );
       const junior = isJuniorTraineeLevel(profile?.training_level);
       const normalisedAssignments = (assignments ?? []).map((a) => ({
@@ -436,7 +439,9 @@ function AuditLenses({ audit }: { audit: ReturnType<typeof computeFullAudit> }) 
         <CardHeader>
           <CardTitle className="text-base">Solo vs supervised mix</CardTitle>
           <CardDescription className="text-xs">
-            {soloPct == null ? "No confirmed roles" : `${soloPct}% solo among known roles · target ${targetSoloPct}%`}
+            {soloPct == null
+              ? "No confirmed roles"
+              : `${soloPct}% solo among known roles · target ${targetSoloPct}%`}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-2">
