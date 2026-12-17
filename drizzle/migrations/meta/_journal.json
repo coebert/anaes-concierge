@@ -120,6 +120,13 @@
       "when": 1797501600000,
       "tag": "0016_clinic_and_unconfirmed_supervision",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797511226577,
+      "tag": "0017_apply_pending_0016_companion",
+      "breakpoints": true
     }
   ]
 }
