@@ -16,7 +16,10 @@ export function runSummary(
   };
   if (run.last_error?.trim() || !run.last_status || !Object.hasOwn(labels, run.last_status))
     return {
-      label: run.last_status === "rota_success_with_warnings" ? "Warnings" : "Check import",
+      label:
+        run.last_status === "rota_success_with_warnings"
+          ? "Rota imported with warnings"
+          : "Check import",
       ok: false,
     };
   return { label: labels[run.last_status], ok: true };

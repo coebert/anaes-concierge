@@ -119,8 +119,8 @@ function RotaGapsPage() {
   const testConnMut = useMutation({
     mutationFn: () => testConn({}),
     onSuccess: (res) => {
-      if (res.ok) toast.success(`Connected (${res.status} in ${res.elapsedMs}ms)`);
-      else toast.error(`Connection failed: ${res.status} ${res.statusText || ""}`);
+      if (res.ok) toast.success(`Rota feed verified (${res.elapsedMs} ms)`);
+      else toast.error(res.statusText);
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -606,9 +606,9 @@ function RotaGapsPage() {
                     size="sm"
                     variant="outline"
                     onClick={() => testConnMut.mutate()}
-                    disabled={testConnMut.isPending || !hasApiKey || !hasBaseUrl}
+                    disabled={testConnMut.isPending || !hasApiKey || !hasBaseUrl || !currentRotaUrl}
                   >
-                    {testConnMut.isPending ? "Testing…" : "Test connection"}
+                    {testConnMut.isPending ? "Testing…" : "Test rota feed"}
                   </Button>
                   <Link
                     to="/admin/settings"

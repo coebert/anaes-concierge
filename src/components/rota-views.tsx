@@ -1746,7 +1746,7 @@ export function StaffWeekView({
           )}
         </div>
       )}
-      <RotaWeekEvidence start={iso(addDays(weekStart, -1))} end={endIso} />
+      <RotaWeekEvidence start={startIso} end={endIso} previousNight={iso(addDays(weekStart, -1))} />
       <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {week.map(({ day: d, date: dayIso, entries }) => {
           const dayLeave = (leave ?? []).filter(

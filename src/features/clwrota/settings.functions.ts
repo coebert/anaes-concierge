@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/require-admin";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { checkRotaFeed } from "./connection-check.server";
 
 /** Shared env accessor used by every CLWRota server function. */
 export function getEnv() {
@@ -12,44 +13,18 @@ export function getEnv() {
   return { apiKey, baseUrl: baseUrl.replace(/\/+$/, "") };
 }
 
-/** Verify the API key + base URL work by hitting a real Central API endpoint. */
+/** Check the saved rota report without triggering an import. */
 export const testClwRotaConnection = createServerFn({ method: "POST" })
   .middleware([requireAdmin])
-  .handler(async ({ context }) => {
+  .handler(async () => {
     const { apiKey, baseUrl } = getEnv();
-
-    // Hit a real Central API endpoint — the bare base URL returns the login
-    // HTML page even without auth, which would be a false positive.
-    const probeUrl = `${baseUrl}/central_api/query/services?fields=id_name`;
-    const started = Date.now();
-    try {
-      const res = await fetch(probeUrl, {
-        method: "GET",
-        headers: {
-          "X-Auth": apiKey,
-          Accept: "application/json",
-        },
-      });
-      const elapsed = Date.now() - started;
-      const bodyPreview = (await res.text()).slice(0, 500);
-      return {
-        ok: res.ok,
-        status: res.status,
-        statusText: res.statusText,
-        elapsedMs: elapsed,
-        bodyPreview,
-        baseUrl: probeUrl,
-      };
-    } catch (err) {
-      return {
-        ok: false,
-        status: 0,
-        statusText: err instanceof Error ? err.message : "Network error",
-        elapsedMs: Date.now() - started,
-        bodyPreview: "",
-        baseUrl: probeUrl,
-      };
-    }
+    const { data, error } = await supabaseAdmin
+      .from("clwrota_sync_state")
+      .select("rota_report_url")
+      .eq("id", 1)
+      .maybeSingle();
+    if (error) throw new Error("Could not load the saved CLWRota report. Try again.");
+    return checkRotaFeed({ apiKey, baseUrl, reportUrl: data?.rota_report_url ?? null });
   });
 
 /** Load the current sync state row (settings + last run). */
