@@ -118,7 +118,7 @@ const DEFAULT_UNAVAILABLE_DUTY_TYPES = new Set<string>([
   "admin",
 ]);
 const DEFAULT_FLEX_DUTY_TYPES = new Set<string>(["spa"]);
-const DEFAULT_CLINICAL_LIST_DUTY_TYPES = new Set<string>(["theatre"]);
+const DEFAULT_CLINICAL_LIST_DUTY_TYPES = new Set<string>(["theatre", "clinic"]);
 
 export interface DutyPoolSets {
   /** Duty types treated as "covering a clinical list" — excluded from pool. */
@@ -160,6 +160,8 @@ export async function loadDutyPoolSets(): Promise<DutyPoolSets & { source: PoolR
     unavailable: new Set(),
     flex: new Set(),
   };
+  // A scheduled clinic occupies this half-day even before a coordinator saves a pool rule.
+  if (!rows.some((row) => row.duty_type === "clinic")) sets.clinicalList.add("clinic");
   for (const r of rows) {
     if (r.category === "clinical_list") sets.clinicalList.add(r.duty_type);
     else if (r.category === "excluded") sets.unavailable.add(r.duty_type);
@@ -1168,6 +1170,7 @@ export async function loadDayDetail(date: string): Promise<DayDetail> {
 
   type HalfAssn =
     | { kind: "theatre"; theatreSessionId: string | null; role: string | null }
+    | { kind: "clinic" }
     | { kind: "spa" }
     | undefined;
   const halfAssn: Record<SessionHalf, Map<string, HalfAssn>> = {
@@ -1188,7 +1191,9 @@ export async function loadDayDetail(date: string): Promise<DayDetail> {
     const half = sess as SessionHalf;
     // Same as computeRobustness: a clinical-list duty this half removes the
     // person from the pool whether or not it is linked to a theatre session.
-    if (poolSets.clinicalList.has(dt)) {
+    if (dt === "clinic" && poolSets.clinicalList.has(dt)) {
+      halfAssn[half].set(sid, { kind: "clinic" });
+    } else if (poolSets.clinicalList.has(dt)) {
       halfAssn[half].set(sid, {
         kind: "theatre",
         theatreSessionId: (a.theatre_session_id as string | null) ?? null,
@@ -1339,6 +1344,15 @@ export async function loadDayDetail(date: string): Promise<DayDetail> {
         continue;
       }
       const ha = halfAssn[half].get(id);
+      if (ha?.kind === "clinic") {
+        entries.push({
+          ...ref,
+          category: "on_clinical_list",
+          reason: `Covering a clinic — ${half.toUpperCase()}`,
+          countsToSolo: false,
+        });
+        continue;
+      }
       if (ha?.kind === "theatre") {
         const info = ha.theatreSessionId ? tsInfoById.get(ha.theatreSessionId) : undefined;
         const sessionLabel = half.toUpperCase(); // AM / PM
@@ -1448,6 +1462,7 @@ function formatDutyLabel(dt: string): string {
     teaching: "Teaching",
     non_clinical: "Non-clinical",
     medical_examiner: "Medical examiner",
+    clinic: "Clinic",
     admin: "Admin",
   };
   return map[dt] ?? dt.replace(/_/g, " ");

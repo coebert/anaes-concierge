@@ -61,7 +61,7 @@ export function computeBreadth(args: {
 
   const doneBySpec = new Map<string, number>();
   for (const a of assignments) {
-    if (!["solo", "supervised"].includes(a.role_on_list)) continue;
+    if (!["solo", "supervised", "unconfirmed"].includes(a.role_on_list)) continue;
     const ts = a.theatre_session_id ? tsById.get(a.theatre_session_id) : null;
     const specId = ts?.specialty_id ?? null;
     if (!specId) continue;

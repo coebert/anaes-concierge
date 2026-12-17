@@ -54,6 +54,7 @@ function assignmentPriority(assignment: SyncAssignmentForDedupe): number {
     registrar_oncall: 75,
     sho_oncall: 75,
     nhh_oncall: 75,
+    clinic: 70,
     spa: 65,
     admin: 65,
     teaching_session: 65,

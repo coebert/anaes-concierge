@@ -1,14 +1,8 @@
 import { AlertTriangle, Info, ShieldAlert } from "lucide-react";
+import type { Database } from "@/integrations/supabase/types";
 
 export type SessionHalf = "am" | "pm";
-export type RotaRole =
-  | "solo"
-  | "supervised"
-  | "supervising"
-  | "on_call"
-  | "non_clinical"
-  | "teaching"
-  | "admin_session";
+export type RotaRole = Database["public"]["Enums"]["rota_role"];
 
 export type WeekAssignment = {
   id: string;

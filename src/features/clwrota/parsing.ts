@@ -1,6 +1,7 @@
 // Auto-carved from clwrota.functions.ts (Phase 4a.ii split).
 // Pure helpers: URL/window rewriters, CLWRota payload fetch/parse, and
 // classifier/normaliser utilities. NO Supabase / secret dependencies.
+import type { Database } from "@/integrations/supabase/types";
 import { RowsWrapperSchema, RotamapCentralApiSchema } from "./schemas";
 import { normaliseRotaLabelText } from "@/lib/clwrota-labels";
 export { RotamapCentralApiSchema };
@@ -700,44 +701,31 @@ export function normaliseDate(raw: string | null): string | null {
   return null;
 }
 
+type RotaRole = Database["public"]["Enums"]["rota_role"];
+
 export function normaliseRole(
   raw: string | null,
-):
-  | "solo"
-  | "supervised"
-  | "supervising"
-  | "on_call"
-  | "non_clinical"
-  | "teaching"
-  | "admin_session" {
-  const s = (raw ?? "").trim().toLowerCase();
-  if (s.includes("trainer") || (s.includes("supervis") && (s.includes("ing") || s.includes("or"))))
-    return "supervising";
-  if (s.includes("supervised") || s.includes("trainee")) return "supervised";
-  if (s.includes("on call") || s.includes("on-call") || s.includes("oncall")) return "on_call";
-  if (s.includes("teach")) return "teaching";
-  if (s.includes("admin")) return "admin_session";
-  if (s.includes("non") && s.includes("clin")) return "non_clinical";
-  return "solo";
+  fallback: "unconfirmed" | "solo" = "unconfirmed",
+): RotaRole {
+  const label = normaliseRotaLabelText(raw ?? "");
+  const supervising = /\b(?:trainer|supervising|supervisor)\b/.test(label);
+  const supervised = /\bsupervised\b/.test(label);
+  const solo = /\bsolo\b/.test(label);
+  const hasNegation = /\b(?:no|not|unsure|unknown|unconfirmed)\b/.test(label);
+  if (Number(supervising) + Number(supervised) + Number(solo) > 1 || hasNegation) {
+    return "unconfirmed";
+  }
+  if (supervising) return "supervising";
+  if (supervised) return "supervised";
+  if (solo) return "solo";
+  if (/\bon ?call\b/.test(label)) return "on_call";
+  if (/\bteach(?:er|ing)?\b/.test(label)) return "teaching";
+  if (/\badmin(?:istration)?\b/.test(label)) return "admin_session";
+  if (/\bnon ?clinical\b/.test(label)) return "non_clinical";
+  return fallback;
 }
 
-export type ResolvedDutyType =
-  | "theatre"
-  | "consultant_in_charge"
-  | "obstetrics"
-  | "obstetrics_2nd"
-  | "icu_trainee"
-  | "icu_ct2_plus"
-  | "icu_consultant_oncall"
-  | "general_consultant_oncall"
-  | "registrar_oncall"
-  | "sho_oncall"
-  | "nhh_oncall"
-  | "spa"
-  | "admin"
-  | "teaching"
-  | "non_clinical"
-  | "medical_examiner";
+export type ResolvedDutyType = Database["public"]["Enums"]["duty_type"];
 
 export const NON_PATIENT_FACING_DUTY_TYPES: ReadonlySet<ResolvedDutyType> = new Set([
   "spa",

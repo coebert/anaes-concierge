@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,6 +25,8 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { PageLoading } from "@/components/loading";
+import { QueryErrorNotice } from "@/components/query-state-notice";
+import { drainPages } from "@/lib/paged-fetch-core";
 
 export const Route = createFileRoute("/_authenticated/admin/duty-categories")({
   head: () => ({ meta: [{ title: "Duty categories — Salisbury Anaesthetics Rota" }] }),
@@ -34,6 +37,7 @@ export const Route = createFileRoute("/_authenticated/admin/duty-categories")({
 // duty_type_pool_rules.category.
 const DUTY_TYPES = [
   "theatre",
+  "clinic",
   "consultant_in_charge",
   "obstetrics",
   "obstetrics_2nd",
@@ -81,28 +85,39 @@ const CATEGORIES = [
   },
 ] as const;
 type Category = (typeof CATEGORIES)[number]["value"];
+const defaultCategory = (duty: DutyType): Category =>
+  duty === "clinic" ? "clinical_list" : "ignored";
 
 interface RuleRow {
-  duty_type: DutyType;
+  duty_type: Database["public"]["Enums"]["duty_type"];
   category: Category;
   notes: string | null;
 }
 
 function DutyCategoriesPage() {
   const qc = useQueryClient();
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["duty-type-pool-rules"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("duty_type_pool_rules")
-        .select("duty_type, category, notes");
-      if (error) throw error;
-      return (data ?? []) as RuleRow[];
+    queryFn: async (): Promise<RuleRow[]> => {
+      const rows = await drainPages<Omit<RuleRow, "category"> & { category: string }>(
+        (from, to) =>
+          supabase
+            .from("duty_type_pool_rules")
+            .select("duty_type, category, notes")
+            .order("duty_type")
+            .range(from, to),
+        { label: "Duty category settings" },
+      );
+      return rows.map((row) => {
+        const category = CATEGORIES.find(({ value }) => value === row.category);
+        if (!category) throw new Error("Unknown category in the duty settings.");
+        return { ...row, category: category.value };
+      });
     },
   });
 
   const byDuty = useMemo(() => {
-    const m = new Map<DutyType, RuleRow>();
+    const m = new Map<RuleRow["duty_type"], RuleRow>();
     for (const r of data ?? []) m.set(r.duty_type, r);
     return m;
   }, [data]);
@@ -110,7 +125,7 @@ function DutyCategoriesPage() {
   const [draft, setDraft] = useState<Record<DutyType, { category: Category; notes: string }>>(
     () =>
       Object.fromEntries(
-        DUTY_TYPES.map((d) => [d, { category: "ignored" as Category, notes: "" }]),
+        DUTY_TYPES.map((d) => [d, { category: defaultCategory(d), notes: "" }]),
       ) as Record<DutyType, { category: Category; notes: string }>,
   );
 
@@ -122,7 +137,7 @@ function DutyCategoriesPage() {
       for (const d of DUTY_TYPES) {
         const row = byDuty.get(d);
         next[d] = {
-          category: row?.category ?? "ignored",
+          category: row?.category ?? defaultCategory(d),
           notes: row?.notes ?? "",
         };
       }
@@ -159,8 +174,9 @@ function DutyCategoriesPage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
-  if (isLoading) {
-    return <PageLoading />;
+  if (isLoading) return <PageLoading />;
+  if (error) {
+    return <QueryErrorNotice error={error} what="duty categories" onRetry={() => void refetch()} />;
   }
 
   return (
@@ -209,7 +225,7 @@ function DutyCategoriesPage() {
                 const current = byDuty.get(d);
                 const row = draft[d];
                 const dirty =
-                  (current?.category ?? "ignored") !== row.category ||
+                  (current?.category ?? defaultCategory(d)) !== row.category ||
                   (current?.notes ?? "") !== row.notes;
                 return (
                   <TableRow key={d}>

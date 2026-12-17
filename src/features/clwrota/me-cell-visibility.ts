@@ -1,5 +1,5 @@
 /**
- * AM/PM visibility filter for Medical examiner (and SPA/Admin) assignments
+ * AM/PM visibility filter for clinic, medical examiner, SPA and other duty assignments
  * rendered on the global calendar.
  *
  * A Medical examiner assignment must appear ONLY on the day and half-day
@@ -11,7 +11,7 @@
 export type SessionHalf = "am" | "pm";
 
 export interface CalendarSpaAdminAssignment {
-  duty_type: "spa" | "admin" | "medical_examiner" | "tutorial";
+  duty_type: "spa" | "admin" | "medical_examiner" | "clinic" | "tutorial";
   session_date: string;
   session: SessionHalf;
 }

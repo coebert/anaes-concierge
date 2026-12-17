@@ -20,6 +20,7 @@ const names: Record<Duty, string> = {
   non_clinical: "Non-clinical",
   nhh_oncall: "New Hall on call",
   medical_examiner: "Medical examiner",
+  clinic: "Clinic",
 };
 export const slotNames: Record<Slot, string> = {
   am: "AM",

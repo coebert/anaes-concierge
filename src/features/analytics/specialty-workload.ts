@@ -50,6 +50,7 @@ export const DUTY_AREA_LABELS: Record<string, string> = {
   teaching: "Teaching",
   non_clinical: "Non-clinical",
   medical_examiner: "Medical examiner",
+  clinic: "Clinic",
 };
 
 /**

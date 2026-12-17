@@ -7,6 +7,8 @@ export type MetricAssignment = {
   duty_type?: string | null;
   theatre_session_id: string | null;
   session_date?: string | null;
+  locally_modified?: boolean | null;
+  source?: string | null;
 };
 
 export type TraineeMetricsWarning = {
@@ -20,7 +22,7 @@ export type TraineeMetricsWarning = {
   message: string;
 };
 
-/** Minimum matched daytime lists below which a solo% is statistically unreliable. */
+/** Minimum daytime lists with a recorded role for a reliable solo percentage. */
 export const LOW_REAL_LIST_THRESHOLD = 5;
 /** Unmatched theatre rows / total theatre rows above which import quality is poor. */
 export const HIGH_UNMATCHED_RATIO = 0.5;
@@ -31,6 +33,8 @@ export type TraineeMetrics = {
   daytimeLists: number;
   soloLists: number;
   soloDaytimeLists: number;
+  confirmedDaytimeLists: number;
+  unconfirmedDaytimeLists: number;
   soloDaytimePct: number | null;
   supervisedLists: number;
   totalClinical: number;
@@ -51,14 +55,7 @@ export type TraineeMetrics = {
   specialtyBreakdown: Array<{ name: string; count: number; percent: number }>;
 };
 
-/**
- * Training levels at which a trainee is too junior to ever run a theatre list
- * solo. Any imported `role_on_list='solo'` row for a doctor at one of these
- * levels is treated as `supervised` for metric purposes — the clwrota import
- * defaults to "solo" when it can't determine a supervisor, and a missing
- * consultant row on a junior trainee's list is a data-quality artefact, not
- * a clinical reality.
- */
+// These training levels also flag legacy imported solo labels for review.
 export const JUNIOR_TRAINEE_LEVELS: ReadonlySet<string> = new Set([
   "FY2",
   "ACCS",
@@ -72,6 +69,33 @@ export function isJuniorTraineeLevel(level: string | null | undefined): boolean 
   if (!level) return false;
   const norm = level.trim().toUpperCase().replace(/\s+/g, "");
   return JUNIOR_TRAINEE_LEVELS.has(norm);
+}
+
+/** Older imports used "solo" as a default. Shared staffing and grade are review
+ * signals even when the original role label is unavailable to the dashboard. */
+export function traineeListRole<Role extends string | null>(
+  assignment: {
+    role_on_list: Role;
+    duty_type?: string | null;
+    theatre_session_id: string | null;
+    locally_modified?: boolean | null;
+    source?: string | null;
+  },
+  junior: boolean,
+  sharedSessionIds: ReadonlySet<string> | null,
+): Role | "unconfirmed" {
+  const { role_on_list, duty_type, theatre_session_id, locally_modified, source } = assignment;
+  if (
+    role_on_list === "solo" &&
+    duty_type === "theatre" &&
+    theatre_session_id &&
+    !locally_modified &&
+    (source == null || source === "clwrota") &&
+    (junior || sharedSessionIds?.has(theatre_session_id))
+  ) {
+    return "unconfirmed";
+  }
+  return role_on_list;
 }
 
 export function computeTraineeMetrics(
@@ -94,31 +118,10 @@ export function computeTraineeMetrics(
     ? Math.max(0, Math.ceil((end.getTime() - now) / (1000 * 60 * 60 * 24 * 7)))
     : null;
 
-  // Treat a row's effective role as 'supervised' when:
-  //   - the trainee is too junior to ever run a list solo, OR
-  //   - the same theatre session has a consultant/SAS doctor rostered
-  //     (the trainee is marked "solo" only because the clwrota import
-  //     defaults role_on_list to "solo" when it can't pin a supervisor on
-  //     the row). Without this, the overview's solo counts disagree with
-  //     the per-trainee detail page, which already applies the same rule.
-  const effectiveRole = (a: MetricAssignment): string => {
-    if (a.role_on_list !== "solo" || a.duty_type !== "theatre" || a.theatre_session_id == null) {
-      return a.role_on_list;
-    }
-    if (juniorTrainee) return "supervised";
-    if (supervisorSessionIds && supervisorSessionIds.has(a.theatre_session_id)) {
-      return "supervised";
-    }
-    return a.role_on_list;
-  };
+  const effectiveRole = (a: MetricAssignment) =>
+    traineeListRole(a, juniorTrainee, supervisorSessionIds);
 
-  // A real anaesthetic list requires a theatre_session_id (i.e. it was matched
-  // to a known theatre booking on import). Rows with duty_type='theatre' but
-  // no theatre_session_id are unmatched CLWRota labels like "Off Day",
-  // "Available", "Emergency Theatre", surgeon-name shorthand, etc. They
-  // default to role_on_list='solo' on import, which previously inflated the
-  // solo-daytime percentage to near 100% — particularly for junior trainees
-  // whose CLWRota entries often lack a parsable theatre name.
+  // Count theatre exposure for matched sessions, including those without a confirmed role.
   const daytimeAssignments = assignments.filter(
     (a) =>
       a.duty_type === "theatre" &&
@@ -130,8 +133,14 @@ export function computeTraineeMetrics(
     (a) => effectiveRole(a) === "solo" && a.duty_type === "theatre" && a.theatre_session_id != null,
   ).length;
   const soloDaytimeLists = daytimeAssignments.filter((a) => effectiveRole(a) === "solo").length;
+  const unconfirmedDaytimeLists = daytimeAssignments.filter(
+    (a) => effectiveRole(a) === "unconfirmed",
+  ).length;
+  const confirmedDaytimeLists = daytimeLists - unconfirmedDaytimeLists;
   const soloDaytimePct =
-    daytimeLists > 0 ? Math.round((soloDaytimeLists / daytimeLists) * 1000) / 10 : null;
+    confirmedDaytimeLists > 0
+      ? Math.round((soloDaytimeLists / confirmedDaytimeLists) * 1000) / 10
+      : null;
   const supervisedLists = assignments.filter((a) => effectiveRole(a) === "supervised").length;
   // On-call = any duty type that represents an on-call/resident-on-call
   // commitment. The previous "anything that isn't theatre" rule wrongly
@@ -198,8 +207,8 @@ export function computeTraineeMetrics(
   // as "Unknown".
   const clinical = assignments.filter(
     (a) =>
-      ["solo", "supervised", "supervising"].includes(a.role_on_list) &&
-      a.theatre_session_id != null,
+      a.theatre_session_id != null &&
+      ["solo", "supervised", "supervising", "unconfirmed"].includes(a.role_on_list),
   );
   const counts = new Map<string, number>();
   for (const a of clinical) {
@@ -240,11 +249,11 @@ export function computeTraineeMetrics(
       message:
         "No matched theatre lists — solo / supervised percentages cannot be calculated reliably.",
     });
-  } else if (daytimeLists < LOW_REAL_LIST_THRESHOLD) {
+  } else if (confirmedDaytimeLists > 0 && confirmedDaytimeLists < LOW_REAL_LIST_THRESHOLD) {
     warnings.push({
       level: "warn",
       code: "low_real_list_count",
-      message: `Only ${daytimeLists} matched daytime list${daytimeLists === 1 ? "" : "s"} — solo% is based on a very small sample.`,
+      message: `Only ${confirmedDaytimeLists} daytime list${confirmedDaytimeLists === 1 ? "" : "s"} with a recorded role — solo% is based on a small sample.`,
     });
   }
   if (suppressTheatreWarnings) {
@@ -262,6 +271,7 @@ export function computeTraineeMetrics(
     //      rotation includes theatre work but whose recent past is all
     //      ICU/on-call would otherwise still trip the import-quality alarm.
     const NON_THEATRE_CLINICAL = new Set([
+      "clinic",
       "icu_trainee",
       "icu_ct2_plus",
       "icu_consultant_oncall",
@@ -280,7 +290,7 @@ export function computeTraineeMetrics(
         level: "info",
         code: "no_theatre_rows_non_theatre_block",
         message:
-          "No daytime theatre lists in this window — trainee has been on ICU / on-call / obstetrics duties.",
+          "No daytime theatre lists in this window. The rota includes ICU, on-call, obstetrics or clinic work.",
       });
     } else {
       warnings.push({
@@ -305,6 +315,8 @@ export function computeTraineeMetrics(
     soloLists,
     soloDaytimeLists,
     soloDaytimePct,
+    confirmedDaytimeLists,
+    unconfirmedDaytimeLists,
     supervisedLists,
     totalClinical,
     onCallLists,

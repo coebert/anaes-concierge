@@ -63,7 +63,7 @@ export interface Profile {
 
 const DAY_LABELS_MON_FIRST = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-const DCC_ROLES: RotaRole[] = ["solo", "supervised", "supervising", "on_call"];
+const DCC_ROLES: RotaRole[] = ["solo", "supervised", "supervising", "on_call", "unconfirmed"];
 
 function dayIndexMonFirst(iso: string): number {
   const js = new Date(iso + "T00:00:00").getDay(); // 0=Sun..6=Sat

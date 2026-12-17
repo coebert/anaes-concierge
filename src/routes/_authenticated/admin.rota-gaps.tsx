@@ -102,10 +102,6 @@ function RotaGapsPage() {
           staff_report_url: s?.staff_report_url ?? null,
           sync_days_back: s?.sync_days_back ?? 30,
           sync_days_ahead: s?.sync_days_ahead ?? 120,
-          auto_reclassify_trainee_solo: Boolean(
-            (s as { auto_reclassify_trainee_solo?: boolean } | null | undefined)
-              ?.auto_reclassify_trainee_solo,
-          ),
         },
       });
     },

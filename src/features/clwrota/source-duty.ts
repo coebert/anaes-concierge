@@ -29,7 +29,19 @@ export function placedOnCallDuty(place: Place): ResolvedDutyType | null {
 }
 
 export function resolveImportedDuty(place: Place, classified: ResolvedDutyType, tutorial: boolean) {
-  return placedOnCallDuty(place) ?? (tutorial ? "teaching" : classified);
+  const onCall = placedOnCallDuty(place);
+  if (onCall) return onCall;
+  if (tutorial) return "teaching";
+  // Apply the confirmed generic clinic mapping. Named locations such as
+  // Pain Clinic keep their existing local theatre or specialty mapping.
+  if (
+    classified === "theatre" &&
+    normaliseRotaLabelText(place.place_category ?? "") === "clinic" &&
+    normaliseRotaLabelText(place.place_name ?? "") === "clinic"
+  ) {
+    return "clinic";
+  }
+  return classified;
 }
 
 type Stored = {

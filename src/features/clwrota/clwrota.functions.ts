@@ -21,7 +21,7 @@ export {
 export {
   listReclassificationRuns,
   undoReclassificationRun,
-  investigateAndFixTraineeSolo,
+  reviewTraineeSupervision,
   listClwRotaSyncMetrics,
   backfillNonSagLabels,
 } from "./status.functions";

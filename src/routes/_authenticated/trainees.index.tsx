@@ -34,6 +34,7 @@ import { fetchAllRowsPaged, idKey } from "@/features/audit/paginate";
 import {
   computeTraineeMetrics,
   isJuniorTraineeLevel,
+  traineeListRole,
   type MetricAssignment,
 } from "@/features/trainees/trainee-metrics";
 import { isIcuBlockOnly } from "@/features/audit/trainee-audit";
@@ -106,6 +107,7 @@ function TraineesPage() {
         theatre_session_id: string | null;
         session_date: string;
         locally_modified: boolean | null;
+        source: string;
       }> = [];
       if (traineeIds.length) {
         // Explicit high range — the default PostgREST cap is 1000 rows, and
@@ -124,7 +126,7 @@ function TraineesPage() {
                 supabase
                   .from("rota_assignments")
                   .select(
-                    "id,staff_id,role_on_list,session,duty_type,theatre_session_id,session_date,locally_modified",
+                    "id,staff_id,role_on_list,session,duty_type,theatre_session_id,session_date,locally_modified,source",
                   )
                   .in("staff_id", ids)
                   .order("staff_id", { ascending: true })
@@ -196,20 +198,19 @@ function TraineesPage() {
         }
       }
 
-      const effectiveRole = (a: { role_on_list: string; theatre_session_id: string | null }) =>
-        a.role_on_list === "solo" &&
-        a.theatre_session_id &&
-        supervisorSessionIds.has(a.theatre_session_id)
-          ? "supervised"
-          : a.role_on_list;
+      const juniorIds = new Set(
+        (trainees ?? []).filter((t) => isJuniorTraineeLevel(t.training_level)).map((t) => t.id),
+      );
+      const effectiveRole = (a: (typeof allAssignments)[number]) =>
+        traineeListRole(a, juniorIds.has(a.staff_id), supervisorSessionIds);
 
       const specMap = new Map((specs ?? []).map((s) => [s.id, s.name]));
 
-      // Competency progress only counts clinical lists (solo/supervised) up to today.
+      // Measure rostered theatre exposure separately from named role counts.
       const clinicalByStaff = allAssignments
         .filter(
           (a) =>
-            (a.role_on_list === "solo" || a.role_on_list === "supervised") &&
+            ["solo", "supervised", "unconfirmed"].includes(a.role_on_list) &&
             a.session_date <= todayIso,
         )
         .reduce<Record<string, Array<{ specialty_id: string | null; role_on_list: string }>>>(
@@ -226,7 +227,9 @@ function TraineesPage() {
       // All assignments grouped per staff for metric cards (date-filtered client-side).
       const allByStaff = allAssignments.reduce<Record<string, MetricAssignment[]>>((acc, a) => {
         (acc[a.staff_id] ||= []).push({
-          role_on_list: effectiveRole(a),
+          role_on_list: a.role_on_list,
+          locally_modified: a.locally_modified,
+          source: a.source,
           session: a.session,
           duty_type: a.duty_type,
           theatre_session_id: a.theatre_session_id,

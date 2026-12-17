@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { fetchAllPaged } from "@/lib/supabase-chunked";
+import { chunkIds, fetchAllPaged } from "@/lib/supabase-chunked";
 import { getTraineeProfileWithSupervisors } from "@/features/staff/staff-directory.functions";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +16,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { isJuniorTraineeLevel, traineeListRole } from "@/features/trainees/trainee-metrics";
 import { computeProgress } from "@/lib/competency-utils";
 import {
   computeFullAudit,
@@ -73,11 +74,12 @@ function TraineeDetailPage() {
             session: string;
             duty_type: string | null;
             locally_modified: boolean | null;
+            source: string;
           }>(() =>
             supabase
               .from("rota_assignments")
               .select(
-                "id,role_on_list,session_date,theatre_session_id,supervisor_id,notes,session,duty_type,locally_modified",
+                "id,role_on_list,session_date,theatre_session_id,supervisor_id,notes,session,duty_type,locally_modified,source",
               )
               .eq("staff_id", staffId)
               .lte("session_date", today)
@@ -136,40 +138,30 @@ function TraineeDetailPage() {
         ? await supabase.from("theatres").select("id,name").in("id", theatreIds)
         : { data: [] as { id: string; name: string }[] };
 
-      // Mirror the overview page: a "solo" entry on a theatre session that
-      // also has a consultant OR SAS doctor rostered is in fact supervised.
-      // Without this reclassification, the detail page disagrees with the
-      // overview's solo/supervised counts and curriculum-progress percentages.
-      const supervisorSessionIds = new Set<string>();
-      if (tsIds.length) {
-        const tsAssigns = await fetchAllPaged<{ theatre_session_id: string | null }>(() =>
-          supabase
-            .from("rota_assignments")
-            .select(
-              "theatre_session_id,staff_id,profiles!rota_assignments_staff_id_fkey!inner(grade)",
-            )
-            .in("theatre_session_id", tsIds)
-            .in("profiles.grade", ["consultant", "sas"])
-            .order("theatre_session_id", { ascending: true }),
-        );
-        for (const r of tsAssigns) {
-          if (r.theatre_session_id) supervisorSessionIds.add(r.theatre_session_id);
-        }
-      }
-
-      const isJuniorTrainee = (() => {
-        const lvl = profile?.training_level?.trim().toUpperCase().replace(/\s+/g, "");
-        return !!lvl && ["FY2", "ACCS", "CT1", "CT2", "ST1", "ST2"].includes(lvl);
-      })();
-
+      const sharedSessions = await Promise.all(
+        chunkIds(tsIds).map((ids) =>
+          fetchAllPaged<{ theatre_session_id: string | null }>(() =>
+            supabase
+              .from("rota_assignments")
+              .select(
+                "theatre_session_id,staff_id,profiles!rota_assignments_staff_id_fkey!inner(grade)",
+              )
+              .in("theatre_session_id", ids)
+              .in("profiles.grade", ["consultant", "sas"])
+              .order("id"),
+          ),
+        ),
+      );
+      const sharedSessionIds = new Set(
+        sharedSessions
+          .flat()
+          .map((row) => row.theatre_session_id)
+          .filter((id): id is string => id != null),
+      );
+      const junior = isJuniorTraineeLevel(profile?.training_level);
       const normalisedAssignments = (assignments ?? []).map((a) => ({
         ...a,
-        role_on_list:
-          a.role_on_list === "solo" &&
-          a.theatre_session_id &&
-          (supervisorSessionIds.has(a.theatre_session_id) || isJuniorTrainee)
-            ? "supervised"
-            : a.role_on_list,
+        role_on_list: traineeListRole(a, junior, sharedSessionIds),
       }));
 
       return {
@@ -202,7 +194,7 @@ function TraineeDetailPage() {
         required_sessions: t.required_sessions,
       })),
       data.assignments
-        .filter((a) => ["solo", "supervised"].includes(a.role_on_list ?? ""))
+        .filter((a) => ["solo", "supervised", "unconfirmed"].includes(a.role_on_list ?? ""))
         .map((a) => ({
           specialty_id: a.theatre_session_id
             ? (data.tsMap.get(a.theatre_session_id)?.specialty_id ?? null)
@@ -252,8 +244,10 @@ function TraineeDetailPage() {
   }
   if (!data?.profile) return <p>Not found.</p>;
 
-  const clinicalAssignments = data.assignments.filter((a) =>
-    ["solo", "supervised", "supervising"].includes(a.role_on_list ?? ""),
+  const clinicalAssignments = data.assignments.filter(
+    (a) =>
+      a.duty_type === "clinic" ||
+      ["solo", "supervised", "supervising", "unconfirmed"].includes(a.role_on_list ?? ""),
   );
 
   const rotationEnd =
@@ -373,7 +367,11 @@ function TraineeDetailPage() {
                       </TableCell>
                       <TableCell>
                         <Badge variant={a.role_on_list === "solo" ? "default" : "secondary"}>
-                          {a.role_on_list}
+                          {a.duty_type === "clinic"
+                            ? "Clinic"
+                            : a.role_on_list === "unconfirmed"
+                              ? "Supervision unconfirmed"
+                              : a.role_on_list}
                         </Badge>
                       </TableCell>
                       <TableCell>
@@ -395,7 +393,7 @@ function AuditLenses({ audit }: { audit: ReturnType<typeof computeFullAudit> }) 
   const { breadth, soloMix, supervisorExposure, displacement } = audit;
   const deficits = breadth.filter((b) => b.status === "deficit");
   const overs = breadth.filter((b) => b.status === "over");
-  const soloPct = Math.round(soloMix.soloRatio * 100);
+  const soloPct = soloMix.totalClinical ? Math.round(soloMix.soloRatio * 100) : null;
   const targetSoloPct = Math.round(soloMix.targetSoloRatio * 100);
 
   return (
@@ -441,11 +439,13 @@ function AuditLenses({ audit }: { audit: ReturnType<typeof computeFullAudit> }) 
         <CardHeader>
           <CardTitle className="text-base">Solo vs supervised mix</CardTitle>
           <CardDescription className="text-xs">
-            Actual {soloPct}% solo · target {targetSoloPct}%
+            {soloPct == null
+              ? "No confirmed roles"
+              : `${soloPct}% solo among known roles · target ${targetSoloPct}%`}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-2">
-          <Progress value={soloPct} className="h-2" />
+          {soloPct == null ? null : <Progress value={soloPct} className="h-2" />}
           <div className="flex justify-between text-xs text-muted-foreground">
             <span>
               Solo: <strong className="text-foreground">{soloMix.solo}</strong>
@@ -458,7 +458,7 @@ function AuditLenses({ audit }: { audit: ReturnType<typeof computeFullAudit> }) 
                 soloMix.gap < -0.1 ? "text-warning" : soloMix.gap > 0.15 ? "text-warning" : ""
               }
             >
-              Gap: {(soloMix.gap * 100).toFixed(0)}%
+              {soloPct == null ? null : `Gap ${(soloMix.gap * 100).toFixed(0)}%`}
             </span>
           </div>
         </CardContent>

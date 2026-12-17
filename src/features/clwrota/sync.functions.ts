@@ -18,6 +18,7 @@ import {
 } from "./source-details";
 import { countPlacementErrors, placedOnCallDuty, resolveImportedDuty } from "./source-duty";
 import { evaluateHistoricalSafeguard } from "@/lib/clwrota-historical-safeguard";
+import { isSeniorRotaGrade } from "@/lib/solo-investigate";
 import {
   fetchReportRaw,
   parsePaCredit,
@@ -672,11 +673,10 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
 
   const { data: settings, error: loadErr } = await supabaseAdmin
     .from("clwrota_sync_state")
-    .select("rota_report_url, sync_days_back, sync_days_ahead, auto_reclassify_trainee_solo")
+    .select("rota_report_url, sync_days_back, sync_days_ahead")
     .eq("id", 1)
     .maybeSingle();
   if (loadErr) throw new Error(loadErr.message);
-  const autoReclassify = settings?.auto_reclassify_trainee_solo ?? false;
 
   const url = settings?.rota_report_url;
   const daysBack = opts.daysBack ?? settings?.sync_days_back ?? 30;
@@ -1300,7 +1300,6 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
     let theatreId: string | undefined;
     if (theatreName) {
       theatreId = theatreByName.get(theatreName.toLowerCase().trim());
-      if (!theatreId) unmatchedTheatres.add(theatreName);
     }
     // CLWRota frequently puts off-site / non-numbered list locations
     // (NHH, Pain, POAU, Endo, MRI, Cardioversions, Laser, …) in the
@@ -1339,6 +1338,7 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
     // Named CLWRota positions take priority over a generic grade match or
     // incidental mentions of other work in the list notes.
     const dutyType = resolveImportedDuty(sourceDetails, classifiedDutyType, tutorialDetected);
+    if (dutyType === "theatre" && !theatreId && theatreName) unmatchedTheatres.add(theatreName);
     const isTutorial = tutorialDetected && dutyType === "teaching";
 
     // PA value recorded by CLWRota for this row (null → the ICU audit
@@ -1436,14 +1436,16 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
 
     const roleOnList =
       dutyType === "theatre"
-        ? normaliseRole(roleRaw)
-        : dutyType === "spa" || dutyType === "admin"
-          ? "admin_session"
-          : dutyType === "teaching"
-            ? "teaching"
-            : dutyType === "non_clinical"
-              ? "non_clinical"
-              : "on_call";
+        ? normaliseRole(roleRaw, isSeniorRotaGrade(prof?.grade) ? "solo" : "unconfirmed")
+        : dutyType === "clinic"
+          ? "unconfirmed"
+          : dutyType === "spa" || dutyType === "admin"
+            ? "admin_session"
+            : dutyType === "teaching"
+              ? "teaching"
+              : dutyType === "non_clinical"
+                ? "non_clinical"
+                : "on_call";
 
     // Trainees assigned to a tutorial slot ("Tutorial/SPA") are attending
     // the tutorial, not delivering it. Only consultants and SAS doctors
@@ -2113,12 +2115,9 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
     }
   }
 
-  // --- Suspicious solo-rate validation ---------------------------------
-  // A trainee marked "solo" on a theatre session that also has a consultant
-  // assigned is almost certainly not actually solo — the clwrota feed
-  // defaults role_on_list to "solo" when it can't determine supervision.
-  // Flag these so coordinators can correct them before they distort
-  // trainee metrics.
+  // --- Trainee supervision on shared lists -----------------------------
+  // A second clinician on the list is a reason to review the assignment.
+  // The rota alone cannot establish who supervised the trainee.
   try {
     const upsertedSessionIds = Array.from(
       new Set(
@@ -2127,17 +2126,14 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
     );
     const SUSPECT_CHUNK = 200;
     const suspectByStaff = new Map<string, Set<string>>();
-    const suspectIds: string[] = [];
-    const suspectSupervisorByAssignment = new Map<string, string | null>();
 
     for (let i = 0; i < upsertedSessionIds.length; i += SUSPECT_CHUNK) {
       const chunk = upsertedSessionIds.slice(i, i + SUSPECT_CHUNK);
       type Row = {
-        id: string;
         staff_id: string;
         role_on_list: string;
         theatre_session_id: string | null;
-        session_date: string | null;
+        source: string | null;
         locally_modified: boolean | null;
         profiles: { grade: string | null } | null;
       };
@@ -2146,9 +2142,10 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
           supabaseAdmin
             .from("rota_assignments")
             .select(
-              "id,staff_id,role_on_list,theatre_session_id,session_date,locally_modified,profiles!rota_assignments_staff_id_fkey(grade)",
+              "staff_id,role_on_list,theatre_session_id,source,locally_modified,profiles!rota_assignments_staff_id_fkey(grade)",
             )
             .in("theatre_session_id", chunk)
+            .eq("duty_type", "theatre")
             .order("id")
             .range(from, to),
         { label: "Shared theatre list validation" },
@@ -2162,90 +2159,39 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
         ).push(r);
       }
       for (const sessionRows of bySession.values()) {
-        const supervisorRows = sessionRows.filter(
-          (r) => r.profiles?.grade === "consultant" || r.profiles?.grade === "sas",
-        );
-        if (supervisorRows.length === 0) continue;
-        const supervisorStaffId = supervisorRows.length === 1 ? supervisorRows[0].staff_id : null;
-        for (const r of sessionRows) {
-          if (r.profiles?.grade === "trainee" && r.role_on_list === "solo") {
-            const key = r.staff_id;
-            const entry = suspectByStaff.get(key) ?? new Set<string>();
-            entry.add(r.theatre_session_id!);
-            suspectByStaff.set(key, entry);
-            // Only auto-reclassify rows that haven't been manually overridden.
-            if (!r.locally_modified) {
-              suspectIds.push(r.id);
-              suspectSupervisorByAssignment.set(r.id, supervisorStaffId);
-            }
+        for (const row of sessionRows) {
+          if (
+            row.profiles?.grade !== "trainee" ||
+            row.source !== "clwrota" ||
+            row.locally_modified ||
+            !row.theatre_session_id ||
+            (row.role_on_list !== "unconfirmed" && row.role_on_list !== "solo")
+          ) {
+            continue;
           }
+          const hasSeniorPeer = sessionRows.some(
+            (peer) => peer.staff_id !== row.staff_id && isSeniorRotaGrade(peer.profiles?.grade),
+          );
+          if (!hasSeniorPeer) continue;
+          const sessions = suspectByStaff.get(row.staff_id) ?? new Set<string>();
+          sessions.add(row.theatre_session_id);
+          suspectByStaff.set(row.staff_id, sessions);
         }
       }
     }
     if (suspectByStaff.size > 0) {
-      const totalSuspect = Array.from(suspectByStaff.values()).reduce((n, e) => n + e.size, 0);
-
-      if (autoReclassify && suspectIds.length > 0) {
-        const syncRunId = crypto.randomUUID();
-        let reclassified = 0;
-        // Group by proposed supervisor so we can update in chunks while still
-        // writing a supervisor_id when one is unambiguous on the session.
-        const groups = new Map<string, string[]>();
-        for (const id of suspectIds) {
-          const sup = suspectSupervisorByAssignment.get(id) ?? "__none__";
-          const list = groups.get(sup) ?? [];
-          list.push(id);
-          groups.set(sup, list);
-        }
-        for (const [sup, ids] of groups) {
-          const UPD_CHUNK = 200;
-          for (let i = 0; i < ids.length; i += UPD_CHUNK) {
-            const idChunk = ids.slice(i, i + UPD_CHUNK);
-            const update: { role_on_list: "supervised"; supervisor_id?: string } = {
-              role_on_list: "supervised",
-            };
-
-            if (sup !== "__none__") update.supervisor_id = sup;
-            const { error: updErr } = await supabaseAdmin
-              .from("rota_assignments")
-              .update(update)
-              .in("id", idChunk);
-            if (updErr) {
-              errors.push({ label: "(auto-reclassify trainee solo)", error: updErr.message });
-              break;
-            }
-            const { error: logErr } = await supabaseAdmin.from("rota_reclassification_log").insert(
-              idChunk.map((id) => ({
-                sync_run_id: syncRunId,
-                assignment_id: id,
-                from_role: "solo",
-                to_role: "supervised",
-                reason:
-                  sup !== "__none__"
-                    ? "consultant/SAS on same theatre_session_id (supervisor set)"
-                    : "consultant/SAS on same theatre_session_id",
-              })),
-            );
-            if (logErr) {
-              errors.push({ label: "(auto-reclassify log)", error: logErr.message });
-            }
-            reclassified += idChunk.length;
-          }
-        }
-        warnings.push({
-          label: "Auto-reclassified trainee solo lists (consultant/SAS also on session)",
-          reason: `${reclassified} of ${totalSuspect} list(s) across ${suspectByStaff.size} trainee(s) set to supervised (sync run ${syncRunId}).`,
-        });
-      } else {
-        warnings.push({
-          label: "Review trainee supervision on shared lists",
-          reason: `${totalSuspect} trainee assignment(s) marked solo share a list with a consultant or SAS doctor (${requested.from} to ${requested.to}). Grade-only records can default to solo. Check supervision in Admin settings before reclassifying. No roles changed by this check.`,
-        });
-      }
+      const total = Array.from(suspectByStaff.values()).reduce(
+        (n, sessions) => n + sessions.size,
+        0,
+      );
+      warnings.push({
+        label: "Review trainee supervision on shared lists",
+        reason: `${total} trainee assignment(s) need supervision review on lists shared with a consultant or SAS doctor (${requested.from} to ${requested.to}). Check the supervision record in Admin settings.`,
+      });
     }
   } catch (e) {
     errors.push({
-      label: "(solo-rate validation)",
+      label: "(trainee supervision validation)",
       error: e instanceof Error ? e.message : String(e),
     });
   }
