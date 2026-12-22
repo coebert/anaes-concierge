@@ -4,6 +4,7 @@ import type { QueryClient } from "@tanstack/react-query";
 export function refreshLeaveViews(qc: QueryClient) {
   for (const prefix of [
     "leave-page",
+    "my-entitlements",
     "leave-queue",
     "leave-impact",
     "staff-leave",

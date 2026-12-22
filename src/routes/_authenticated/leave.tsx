@@ -1,8 +1,10 @@
+import { useLondonToday } from "@/hooks/use-london-today";
+import { RouteIndex } from "@/components/route-index";
 import { refreshLeaveViews } from "@/features/leave/refresh-views";
 import { PageHeader } from "@/components/page-header";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { londonDateISO } from "@/lib/utils";
+
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Plus } from "lucide-react";
@@ -29,7 +31,11 @@ export { MyLeaveTabLabel, MyLeaveDescription };
 
 export const Route = createFileRoute("/_authenticated/leave")({
   head: () => ({ meta: [{ title: "Leave — Salisbury Anaesthetics Rota" }] }),
-  component: LeavePage,
+  component: () => (
+    <RouteIndex>
+      <LeavePage />
+    </RouteIndex>
+  ),
 });
 
 const EMPTY_ROWS: LeaveRow[] = [];
@@ -39,8 +45,10 @@ function LeavePage() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState("mine");
-  const defaultYearStartISO = leaveYearStartFor(londonDateISO(), "2026-04-01");
-  const [selectedYearStartISO, setSelectedYearStartISO] = useState(defaultYearStartISO);
+  const today = useLondonToday();
+  const defaultYearStartISO = leaveYearStartFor(today, "2026-04-01");
+  const [chosenYear, setSelectedYearStartISO] = useState<string>();
+  const selectedYearStartISO = chosenYear ?? defaultYearStartISO;
   const uid = user?.id;
   const scope = ["leave-page", uid] as const;
   const personalKey = [...scope, "mine"];
@@ -178,7 +186,6 @@ function LeavePage() {
     [myLeave, user],
   );
 
-  const today = londonDateISO();
   const allUpcoming = useMemo(() => {
     return activeRows
       .filter((r) => r.end_date >= today)

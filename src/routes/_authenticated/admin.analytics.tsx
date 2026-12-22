@@ -1,3 +1,4 @@
+import { RouteIndex } from "@/components/route-index";
 import { createFileRoute, Link, Navigate } from "@tanstack/react-router";
 import { PageHeader } from "@/components/page-header";
 import { PageLoading } from "@/components/loading";
@@ -63,7 +64,7 @@ const CARDS: Array<{
   {
     to: "/admin/analytics/trainee-exposure",
     title: "4. Trainee educational exposure",
-    blurb: "Sessions delivered vs curriculum target per trainee — ARCP under-exposure alerts.",
+    blurb: "Compare rostered sessions with training targets and identify gaps to review.",
     Icon: GraduationCap,
   },
   {
@@ -74,7 +75,7 @@ const CARDS: Array<{
   },
   {
     to: "/admin/analytics/sickness-seasonality",
-    title: "6. Sickness seasonality",
+    title: "6. Sickness by month",
     blurb: "Absence-days by month; Pearson correlation vs rota session density.",
     Icon: Thermometer,
   },
@@ -86,7 +87,7 @@ const CARDS: Array<{
   },
   {
     to: "/admin/analytics/new-starters",
-    title: "8. New-starter early warning",
+    title: "8. New starters",
     blurb: "First-90-days sickness, exception reports and short-notice changes.",
     Icon: AlertTriangle,
   },
@@ -97,24 +98,26 @@ function AnalyticsIndex() {
   if (loading) return <PageLoading />;
   if (!hasRole("admin")) return <Navigate to="/" />;
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="HR analytics pack"
-        description="Analyses HR is likely to ask for tomorrow — computed over data the app already holds. Click any card for the detailed report."
-      />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {CARDS.map(({ to, title, blurb, Icon }) => (
-          <Link key={to} to={to} className="block">
-            <Card className="h-full transition hover:border-primary">
-              <CardHeader className="flex flex-row items-center gap-3 space-y-0">
-                <Icon className="h-5 w-5 text-primary" />
-                <CardTitle className="text-base">{title}</CardTitle>
-              </CardHeader>
-              <CardContent className="text-sm text-muted-foreground">{blurb}</CardContent>
-            </Card>
-          </Link>
-        ))}
+    <RouteIndex>
+      <div className="space-y-6">
+        <PageHeader
+          title="HR analytics pack"
+          description="Choose a report to review staffing, leave or training. Dates follow the UK calendar. Rota entries show planned work and cannot confirm attendance."
+        />
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {CARDS.map(({ to, title, blurb, Icon }) => (
+            <Link key={to} to={to} className="block">
+              <Card className="h-full transition hover:border-primary">
+                <CardHeader className="flex flex-row items-center gap-3 space-y-0">
+                  <Icon className="h-5 w-5 text-primary" />
+                  <CardTitle className="text-base">{title}</CardTitle>
+                </CardHeader>
+                <CardContent className="text-sm text-muted-foreground">{blurb}</CardContent>
+              </Card>
+            </Link>
+          ))}
+        </div>
       </div>
-    </div>
+    </RouteIndex>
   );
 }

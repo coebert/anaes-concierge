@@ -1,7 +1,9 @@
+import { useLondonToday } from "@/hooks/use-london-today";
+import { RouteIndex } from "@/components/route-index";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { calendarDate } from "@/features/calendar/navigation";
-import { londonDateISO, toISODateLocal } from "@/lib/utils";
+import { toISODateLocal } from "@/lib/utils";
 import { useServerFn } from "@tanstack/react-start";
 import { useAuth } from "@/lib/auth-context";
 import { useQueryClient } from "@tanstack/react-query";
@@ -28,7 +30,11 @@ import {
 
 export const Route = createFileRoute("/_authenticated/me")({
   head: () => ({ meta: [{ title: "My rota — Salisbury Anaesthetics Rota" }] }),
-  component: MyRotaPage,
+  component: () => (
+    <RouteIndex>
+      <MyRotaPage />
+    </RouteIndex>
+  ),
   validateSearch: (raw: Record<string, unknown>): { date?: string } => ({
     date: calendarDate(raw.date),
   }),
@@ -37,6 +43,7 @@ export const Route = createFileRoute("/_authenticated/me")({
 function MyRotaPage() {
   const { user } = useAuth();
   const { date } = Route.useSearch();
+  const today = useLondonToday();
   const navigate = Route.useNavigate();
   const qc = useQueryClient();
   const [requestDate, setRequestDate] = useState<string>();
@@ -58,7 +65,7 @@ function MyRotaPage() {
       <StaffWeekView
         key={user.id}
         staffId={user.id}
-        focusDate={date ?? londonDateISO()}
+        focusDate={date ?? today}
         onWeekChange={(day) =>
           void navigate({ search: { date: toISODateLocal(day) }, resetScroll: false })
         }
