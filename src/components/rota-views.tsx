@@ -1,7 +1,12 @@
 import CalendarJump from "@/features/calendar/CalendarJump";
 import { outOfHoursRows } from "@/features/calendar/out-of-hours";
 import { rotaDay, type ViewMode } from "@/features/calendar/navigation";
-import { entriesForDate, dutyName, slotNames, approvedOverlapDays } from "@/features/duties/display";
+import {
+  entriesForDate,
+  dutyName,
+  slotNames,
+  approvedOverlapDays,
+} from "@/features/duties/display";
 import { leaveHalvesOn } from "@/features/leave/leave-halves";
 import { RotaWeekEvidence } from "@/components/rota-week-evidence";
 import { drainPages } from "@/lib/paged-fetch-core";
@@ -1812,7 +1817,7 @@ export function StaffWeekView({
                     ? sessionsById.get(a.theatre_session_id)
                     : undefined;
                   const spec = session?.specialty_id ? specsById.get(session.specialty_id) : null;
-              const clashes = approvedOverlapDays(a, leave ?? []);
+                  const clashes = approvedOverlapDays(a, leave ?? []);
                   return (
                     <div
                       key={a.id}
@@ -1832,11 +1837,13 @@ export function StaffWeekView({
                         <p className="text-xs">Continues into {fmt(addDays(d, 1))}</p>
                       )}
                       {clashes.length > 0 && (
-                    <p className="mt-1 rounded-md border border-warning/60 bg-warning-muted p-2 text-xs font-medium text-foreground">
-                      Also on approved leave · {clashes.map((day) => fmt(rotaDay(day))).join(", ")}. Confirm cover with the rota team.
-                    </p>
-                  )}
-                  {session?.is_non_sag && <Badge variant="outline">Non-SAG</Badge>}
+                        <p className="mt-1 rounded-md border border-warning/60 bg-warning-muted p-2 text-xs font-medium text-foreground">
+                          Also on approved leave ·{" "}
+                          {clashes.map((day) => fmt(rotaDay(day))).join(", ")}. Confirm cover with
+                          the rota team.
+                        </p>
+                      )}
+                      {session?.is_non_sag && <Badge variant="outline">Non-SAG</Badge>}
                       {isExpanded && (
                         <div className="mt-1 border-t pt-1 text-xs">
                           {session?.surgical_consultant && (
