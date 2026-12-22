@@ -1,19 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   ChevronLeft,
   AlertTriangle,
@@ -60,10 +49,7 @@ function DayDetailPage() {
     // A failed read must never look like an empty or fully-covered day.
     return (
       <div className="space-y-3">
-        <Link
-          to="/robustness"
-          className="text-xs text-muted-foreground hover:underline"
-        >
+        <Link to="/robustness" className="text-xs text-muted-foreground hover:underline">
           <ChevronLeft className="mr-1 inline h-3 w-3" />
           Back to robustness report
         </Link>
@@ -76,34 +62,25 @@ function DayDetailPage() {
     );
   }
   if (isLoading || !data) {
-    return (
-      <div className="text-sm text-muted-foreground">Loading day detail…</div>
-    );
+    return <div className="text-sm text-muted-foreground">Loading day detail…</div>;
   }
 
   const amSessions = data.sessions.filter((s) => s.session === "am");
   const pmSessions = data.sessions.filter((s) => s.session === "pm");
   // Emergency / CEPOD lists are on-call cover, not planned demand.
-  const totalUnfilled = data.sessions.filter(
-    (s) => s.unfilled && !s.emergency,
-  ).length;
+  const totalUnfilled = data.sessions.filter((s) => s.unfilled && !s.emergency).length;
 
   return (
     <TooltipProvider>
       <div className="space-y-6">
         <header className="space-y-1">
           <div className="text-xs">
-            <Link
-              to="/robustness"
-              className="text-muted-foreground hover:underline"
-            >
+            <Link to="/robustness" className="text-muted-foreground hover:underline">
               <ChevronLeft className="mr-1 inline h-3 w-3" />
               Back to robustness report
             </Link>
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight">
-            {formatDateGB(data.date)}
-          </h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{formatDateGB(data.date)}</h1>
           <p className="text-sm text-muted-foreground">
             Per-session coverage. {COVER_TEXT.soloCapable} {COVER_TEXT.spa}
           </p>
@@ -126,16 +103,8 @@ function DayDetailPage() {
         </div>
 
         <div className="grid gap-4 lg:grid-cols-2">
-          <BreakdownCard
-            label="AM staff breakdown"
-            breakdown={data.amBreakdown}
-            h={data.am}
-          />
-          <BreakdownCard
-            label="PM staff breakdown"
-            breakdown={data.pmBreakdown}
-            h={data.pm}
-          />
+          <BreakdownCard label="AM staff breakdown" breakdown={data.amBreakdown} h={data.am} />
+          <BreakdownCard label="PM staff breakdown" breakdown={data.pmBreakdown} h={data.pm} />
         </div>
 
         <div className="grid gap-4 lg:grid-cols-2">
@@ -150,8 +119,7 @@ function DayDetailPage() {
           </div>
         )}
 
-        {(data.consultantsOnSpa.am.length > 0 ||
-          data.consultantsOnSpa.pm.length > 0) && (
+        {(data.consultantsOnSpa.am.length > 0 || data.consultantsOnSpa.pm.length > 0) && (
           <Card className="border-orange-500/40">
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
@@ -159,8 +127,8 @@ function DayDetailPage() {
                 Consultants on SPA (flexible cover)
               </CardTitle>
               <CardDescription>
-                Could be redeployed onto a list, but pulling them disrupts their
-                SPA time and should be flagged.
+                Could be redeployed onto a list, but pulling them disrupts their SPA time and should
+                be flagged.
               </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-3 sm:grid-cols-2">
@@ -190,10 +158,7 @@ function DayDetailPage() {
                       <p className="text-xs text-muted-foreground">{l.type}</p>
                     </div>
                     <span className="flex flex-wrap items-center gap-1.5 text-xs">
-                      <GradeBadge
-                        grade={l.grade}
-                        trainingLevel={l.trainingLevel}
-                      />
+                      <GradeBadge grade={l.grade} trainingLevel={l.trainingLevel} />
                       <Badge variant="secondary" className="text-xs">
                         {l.period}
                       </Badge>
@@ -220,14 +185,8 @@ function DayDetailPage() {
                   >
                     <span>{l.staffName}</span>
                     <span className="flex items-center gap-1.5 text-xs">
-                      <GradeBadge
-                        grade={l.grade}
-                        trainingLevel={l.trainingLevel}
-                      />
-                      <Badge
-                        variant="outline"
-                        className="text-[10px] capitalize"
-                      >
+                      <GradeBadge grade={l.grade} trainingLevel={l.trainingLevel} />
+                      <Badge variant="outline" className="text-[10px] capitalize">
                         {formatDuty(l.duty)}
                       </Badge>
                     </span>
@@ -252,10 +211,7 @@ function DayDetailPage() {
                     className="flex flex-wrap items-center justify-between gap-1 rounded border px-2 py-1 [overflow-wrap:anywhere]"
                   >
                     <span>{l.staffName}</span>
-                    <GradeBadge
-                      grade={l.grade}
-                      trainingLevel={l.trainingLevel}
-                    />
+                    <GradeBadge grade={l.grade} trainingLevel={l.trainingLevel} />
                   </li>
                 ))}
               </ul>
@@ -271,13 +227,7 @@ function Empty() {
   return <div className="text-sm text-muted-foreground">Nobody.</div>;
 }
 
-function GradeBadge({
-  grade,
-  trainingLevel,
-}: {
-  grade: string;
-  trainingLevel: string | null;
-}) {
+function GradeBadge({ grade, trainingLevel }: { grade: string; trainingLevel: string | null }) {
   const label = grade === "trainee" && trainingLevel ? trainingLevel : grade;
   return (
     <Badge variant="outline" className="text-[10px] capitalize">
@@ -286,18 +236,10 @@ function GradeBadge({
   );
 }
 
-function SpaList({
-  label,
-  people,
-}: {
-  label: string;
-  people: OtherDutyDetail[];
-}) {
+function SpaList({ label, people }: { label: string; people: OtherDutyDetail[] }) {
   return (
     <div>
-      <div className="mb-1 text-xs font-medium text-muted-foreground">
-        {label}
-      </div>
+      <div className="mb-1 text-xs font-medium text-muted-foreground">{label}</div>
       {people.length === 0 ? (
         <div className="text-sm text-muted-foreground">—</div>
       ) : (
@@ -361,9 +303,8 @@ function HalfSummary({ label, h }: { label: string; h: HalfDayCapacity }) {
             </TooltipTrigger>
             <TooltipContent side="top">
               <p className="max-w-[18rem]">
-                {riskLabel(h.risk)}: {h.soloCapable} solo-capable staff vs{" "}
-                {h.unfilled} list(s) still without anyone assigned (of{" "}
-                {h.required} planned). Tight means headroom 0–
+                {riskLabel(h.risk)}: {h.soloCapable} solo-capable staff vs {h.unfilled} list(s)
+                still without anyone assigned (of {h.required} planned). Tight means headroom 0–
                 {RISK_TIGHT}.
                 {h.consultantsOnSpa > 0 &&
                   ` ${h.consultantsOnSpa} consultant(s) on SPA could be flexed.`}
@@ -389,11 +330,7 @@ function HalfSummary({ label, h }: { label: string; h: HalfDayCapacity }) {
             value={h.soloCapable}
             tooltip={`${COVER_TEXT.soloCapable} Only these can lead a new list alone.`}
           />
-          <Stat
-            label="Unfilled"
-            value={h.unfilled}
-            tooltip="Lists with no staff assigned yet."
-          />
+          <Stat label="Unfilled" value={h.unfilled} tooltip="Lists with no staff assigned yet." />
         </div>
         <div className="grid grid-cols-4 gap-2 text-center text-[11px]">
           <Stat
@@ -425,23 +362,14 @@ function HalfSummary({ label, h }: { label: string; h: HalfDayCapacity }) {
           </div>
         )}
         <div className="text-[11px] text-muted-foreground">
-          {h.onLeave} on leave · {h.onOtherDuty} on other duties (on-call / ICU
-          / obs / teaching)
+          {h.onLeave} on leave · {h.onOtherDuty} on other duties (on-call / ICU / obs / teaching)
         </div>
       </CardContent>
     </Card>
   );
 }
 
-function Stat({
-  label,
-  value,
-  tooltip,
-}: {
-  label: string;
-  value: number;
-  tooltip?: string;
-}) {
+function Stat({ label, value, tooltip }: { label: string; value: number; tooltip?: string }) {
   const content = (
     <div className="rounded bg-muted/40 p-2">
       <div className="text-muted-foreground">{label}</div>
@@ -461,13 +389,7 @@ function Stat({
   );
 }
 
-function SessionsCard({
-  title,
-  sessions,
-}: {
-  title: string;
-  sessions: DayDetailSession[];
-}) {
+function SessionsCard({ title, sessions }: { title: string; sessions: DayDetailSession[] }) {
   return (
     <Card>
       <CardHeader>
@@ -476,9 +398,7 @@ function SessionsCard({
       </CardHeader>
       <CardContent className="space-y-2">
         {sessions.length === 0 ? (
-          <div className="text-sm text-muted-foreground">
-            No lists scheduled.
-          </div>
+          <div className="text-sm text-muted-foreground">No lists scheduled.</div>
         ) : (
           sessions.map((s) => (
             <div
@@ -515,10 +435,7 @@ function SessionsCard({
                       <span>{a.staffName}</span>
                       <span className="flex items-center gap-1.5 text-muted-foreground">
                         <span className="capitalize">{a.role}</span>
-                        <GradeBadge
-                          grade={a.grade}
-                          trainingLevel={a.trainingLevel}
-                        />
+                        <GradeBadge grade={a.grade} trainingLevel={a.trainingLevel} />
                       </span>
                     </li>
                   ))}

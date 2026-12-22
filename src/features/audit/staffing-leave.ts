@@ -11,10 +11,7 @@ type Sessions = Record<Half, Set<string>>;
 type ByDate = Map<string, Map<string, Sessions>>;
 
 // Profiles use Monday=0. Retain Sunday=0 on the report's public dow field.
-export function fixedDayOff(
-  days: readonly number[] | null | undefined,
-  dow: number,
-) {
+export function fixedDayOff(days: readonly number[] | null | undefined, dow: number) {
   return !!days?.includes((dow + 6) % 7);
 }
 
@@ -33,9 +30,7 @@ export function indexStaffingLeave(
       !isValidIsoDate(row.end_date) ||
       row.end_date < row.start_date
     )
-      throw Error(
-        "Check the dates on approved leave before using this staffing estimate.",
-      );
+      throw Error("Check the dates on approved leave before using this staffing estimate.");
     const first = row.start_date < start ? start : row.start_date;
     const last = row.end_date > end ? end : row.end_date;
     for (let date = first; date <= last; date = addDaysIso(date, 1)) {
@@ -49,8 +44,7 @@ export function indexStaffingLeave(
         am: new Set<string>(),
         pm: new Set<string>(),
       };
-      for (const half of halves)
-        entry[half].add((row.type || "approved").replaceAll("_", " "));
+      for (const half of halves) entry[half].add((row.type || "approved").replaceAll("_", " "));
       people.set(row.staff_id, entry);
       result.set(date, people);
     }
@@ -59,20 +53,11 @@ export function indexStaffingLeave(
 }
 export function halfAbsences(index: ByDate, date: string, half: Half) {
   const ids = new Set<string>();
-  for (const [id, parts] of index.get(date) ?? [])
-    if (parts[half].size) ids.add(id);
+  for (const [id, parts] of index.get(date) ?? []) if (parts[half].size) ids.add(id);
   return ids;
 }
-export function conflictingHalf(
-  index: ByDate,
-  date: string,
-  id: string,
-  session: string,
-) {
-  return (
-    (session === "am" || session === "pm") &&
-    !!index.get(date)?.get(id)?.[session].size
-  );
+export function conflictingHalf(index: ByDate, date: string, id: string, session: string) {
+  return (session === "am" || session === "pm") && !!index.get(date)?.get(id)?.[session].size;
 }
 export function leaveDescription(parts: Sessions) {
   const am = [...parts.am].sort().join(", "),

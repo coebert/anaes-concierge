@@ -1,21 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   ShieldAlert,
   AlertTriangle,
@@ -26,19 +15,12 @@ import {
   Coffee,
 } from "lucide-react";
 import { addDaysISO, formatDateGB, cn } from "@/lib/utils";
-import {
-  computeRobustness,
-  riskColor,
-  riskLabel,
-} from "@/features/audit/robustness";
+import { computeRobustness, riskColor, riskLabel } from "@/features/audit/robustness";
 import { COVER_TEXT } from "@/features/audit/cover-rules";
 import { PageLoading } from "@/components/loading";
 import { QueryErrorNotice } from "@/components/query-state-notice";
 import { TheatrePressureCard } from "@/features/audit/TheatrePressureCard";
-import {
-  buildWeekStatusTimeline,
-  loadWeekStatus,
-} from "@/features/audit/rota-week-status";
+import { buildWeekStatusTimeline, loadWeekStatus } from "@/features/audit/rota-week-status";
 import {
   buildImportCoverageTimeline,
   loadImportCoverage,
@@ -139,9 +121,7 @@ function RobustnessPage() {
 
   const days = data?.days ?? [];
   const flagged = days.filter((d) => d.am.risk !== "ok" || d.pm.risk !== "ok");
-  const shortfalls = days.filter(
-    (d) => d.am.risk === "shortfall" || d.pm.risk === "shortfall",
-  );
+  const shortfalls = days.filter((d) => d.am.risk === "shortfall" || d.pm.risk === "shortfall");
   // SPA is a SEPARATE metric — never folded into headroom. Aggregate the
   // number of consultant-half-days spent on SPA across the visible window
   // so it shows up in the audit totals on its own.
@@ -155,19 +135,15 @@ function RobustnessPage() {
       <div className="space-y-6">
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight">
-              Rota robustness
-            </h1>
+            <h1 className="text-2xl font-semibold tracking-tight">Rota robustness</h1>
             <p className="text-sm text-muted-foreground">
-              Forward-looking coverage headroom for the next {WEEKS_VISIBLE}{" "}
-              weeks. {COVER_TEXT.headroom} {COVER_TEXT.soloCapable} On-call,
-              ICU, obstetrics, teaching, admin, leave and LTFT days are
-              excluded.
+              Forward-looking coverage headroom for the next {WEEKS_VISIBLE} weeks.{" "}
+              {COVER_TEXT.headroom} {COVER_TEXT.soloCapable} On-call, ICU, obstetrics, teaching,
+              admin, leave and LTFT days are excluded.
             </p>
             {data?.poolRulesSource === "defaults" ? (
               <p role="status" className="mt-1 text-xs text-muted-foreground">
-                No duty categories are set up in admin, so the built-in
-                categories are being used.
+                No duty categories are set up in admin, so the built-in categories are being used.
               </p>
             ) : null}
           </div>
@@ -196,14 +172,10 @@ function RobustnessPage() {
           </Button>
           <div className="ml-auto flex flex-wrap gap-2">
             <Button asChild variant="outline" size="sm">
-              <Link to="/robustness/list-feasibility">
-                Regular-list feasibility
-              </Link>
+              <Link to="/robustness/list-feasibility">Regular-list feasibility</Link>
             </Button>
             <Button asChild variant="outline" size="sm">
-              <Link to="/robustness/consultant-feasibility">
-                Consultant workforce sizing
-              </Link>
+              <Link to="/robustness/consultant-feasibility">Consultant workforce sizing</Link>
             </Button>
             <Button asChild size="sm">
               <Link to="/robustness/simulate">Run what-if simulation</Link>
@@ -232,14 +204,7 @@ function RobustnessPage() {
           />
           <Stat
             label="Workforce (active)"
-            value={
-              data
-                ? Object.values(data.totalStaffByGrade).reduce(
-                    (a, b) => a + b,
-                    0,
-                  )
-                : "—"
-            }
+            value={data ? Object.values(data.totalStaffByGrade).reduce((a, b) => a + b, 0) : "—"}
             icon={Activity}
             tone="emerald"
           />
@@ -259,9 +224,7 @@ function RobustnessPage() {
             void importCoverageQuery.refetch();
           }}
           isRefreshing={
-            evidenceQuery.isFetching ||
-            weekStatusQuery.isFetching ||
-            importCoverageQuery.isFetching
+            evidenceQuery.isFetching || weekStatusQuery.isFetching || importCoverageQuery.isFetching
           }
           weekStatus={{
             timeline: weekTimeline,
@@ -287,11 +250,7 @@ function RobustnessPage() {
           </CardHeader>
           <CardContent className="space-y-3 text-xs">
             <div className="flex flex-wrap gap-3">
-              <LegendItem
-                color="bg-emerald-300/50"
-                label="OK"
-                description={COVER_TEXT.risk.ok}
-              />
+              <LegendItem color="bg-emerald-300/50" label="OK" description={COVER_TEXT.risk.ok} />
               <LegendItem
                 color="bg-amber-400/80"
                 label="Tight"
@@ -309,17 +268,13 @@ function RobustnessPage() {
               />
             </div>
             <div className="rounded-md bg-muted/40 p-2.5 text-muted-foreground">
-              <strong className="text-foreground">
-                Who is counted as available?
-              </strong>{" "}
-              Consultants and trainees who have at least one rota entry that day
-              (evidence they are actually rostered to work) and who are{" "}
-              <em>not</em> on approved leave, LTFT day off, on-call, ICU,
-              obstetrics, teaching, admin or CIC duties, <em>and</em> who are{" "}
-              <em>not</em> already covering a clinical list (theatre, POAC, pain
-              clinic or any other theatre_session). Staff with no entry on a
-              date are treated as off-duty, not as spare capacity.{" "}
-              {COVER_TEXT.soloCapable} {COVER_TEXT.spa}
+              <strong className="text-foreground">Who is counted as available?</strong> Consultants
+              and trainees who have at least one rota entry that day (evidence they are actually
+              rostered to work) and who are <em>not</em> on approved leave, LTFT day off, on-call,
+              ICU, obstetrics, teaching, admin or CIC duties, <em>and</em> who are <em>not</em>{" "}
+              already covering a clinical list (theatre, POAC, pain clinic or any other
+              theatre_session). Staff with no entry on a date are treated as off-duty, not as spare
+              capacity. {COVER_TEXT.soloCapable} {COVER_TEXT.spa}
             </div>
           </CardContent>
         </Card>
@@ -328,12 +283,11 @@ function RobustnessPage() {
           <CardHeader>
             <CardTitle className="text-base">Daily coverage headroom</CardTitle>
             <CardDescription>
-              Each cell shows the spare solo-capable headroom (SPA NOT
-              included), with a separate SPA count and a breakdown underneath:{" "}
-              <span className="font-mono">consultants · senior trainees</span>{" "}
-              for headroom, then{" "}
-              <span className="font-mono text-orange-700">SPA</span> shown
-              distinctly. Click a date to see the full breakdown.
+              Each cell shows the spare solo-capable headroom (SPA NOT included), with a separate
+              SPA count and a breakdown underneath:{" "}
+              <span className="font-mono">consultants · senior trainees</span> for headroom, then{" "}
+              <span className="font-mono text-orange-700">SPA</span> shown distinctly. Click a date
+              to see the full breakdown.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -348,9 +302,7 @@ function RobustnessPage() {
             {isLoading ? (
               <PageLoading />
             ) : robustnessQuery.isError && !data ? null : days.length === 0 ? (
-              <div className="text-sm text-muted-foreground">
-                No weekdays in range.
-              </div>
+              <div className="text-sm text-muted-foreground">No weekdays in range.</div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">
@@ -365,9 +317,7 @@ function RobustnessPage() {
                         label="Other duties"
                         tooltip="Staff on on-call, ICU, obstetrics, teaching, admin or CIC — excluded from availability."
                       />
-                      <th className="px-2 py-1 text-center font-medium">
-                        AM lists
-                      </th>
+                      <th className="px-2 py-1 text-center font-medium">AM lists</th>
                       <ThTooltip
                         label="AM unfilled"
                         tooltip="Theatre lists with no anaesthetist assigned (AM)."
@@ -380,9 +330,7 @@ function RobustnessPage() {
                         label="AM SPA"
                         tooltip="Consultants on SPA time this half-day. Reported as a separate metric — never added into headroom."
                       />
-                      <th className="px-2 py-1 text-center font-medium">
-                        PM lists
-                      </th>
+                      <th className="px-2 py-1 text-center font-medium">PM lists</th>
                       <ThTooltip
                         label="PM unfilled"
                         tooltip="Theatre lists with no anaesthetist assigned (PM)."
@@ -404,10 +352,7 @@ function RobustnessPage() {
                       const unfilled = d.am.unfilled + d.pm.unfilled;
                       const notes: string[] = [];
                       if (unfilled > 0) notes.push(`${unfilled} unfilled`);
-                      if (
-                        d.am.risk === "spa_required" ||
-                        d.pm.risk === "spa_required"
-                      ) {
+                      if (d.am.risk === "spa_required" || d.pm.risk === "spa_required") {
                         notes.push("SPA cover needed");
                       } else if (spa > 0) {
                         notes.push(`${spa} on SPA (flex)`);
@@ -425,29 +370,24 @@ function RobustnessPage() {
                                 {h.headroom}
                               </span>
                               <span className="text-[10px] leading-none text-muted-foreground tabular-nums">
-                                {h.consultantsAvailable}c ·{" "}
-                                {h.seniorTraineesAvailable}t
+                                {h.consultantsAvailable}c · {h.seniorTraineesAvailable}t
                               </span>
                             </span>
                           </TooltipTrigger>
                           <TooltipContent side="top">
                             <p className="max-w-[18rem]">
-                              {riskLabel(h.risk)} — {h.soloCapable} solo-capable
-                              free vs {h.unfilled} unfilled list(s). SPA is
-                              reported separately and NOT included in this
-                              number.
+                              {riskLabel(h.risk)} — {h.soloCapable} solo-capable free vs{" "}
+                              {h.unfilled} unfilled list(s). SPA is reported separately and NOT
+                              included in this number.
                               <br />
                               <span className="text-muted-foreground">
-                                Free consultants: {h.consultantsAvailable} ·
-                                Free senior trainees:{" "}
+                                Free consultants: {h.consultantsAvailable} · Free senior trainees:{" "}
                                 {h.seniorTraineesAvailable} · Junior trainees:{" "}
-                                {h.juniorTraineesAvailable} · SAS:{" "}
-                                {h.sasAvailable}
+                                {h.juniorTraineesAvailable} · SAS: {h.sasAvailable}
                                 <br />
-                                Staff already covering theatre, POAC, pain
-                                clinic or any other clinical activity — and
-                                anyone on ICU, obstetrics, on-call, teaching,
-                                admin or CIC — are excluded from these counts.
+                                Staff already covering theatre, POAC, pain clinic or any other
+                                clinical activity — and anyone on ICU, obstetrics, on-call,
+                                teaching, admin or CIC — are excluded from these counts.
                               </span>
                             </p>
                           </TooltipContent>
@@ -469,11 +409,9 @@ function RobustnessPage() {
                           </TooltipTrigger>
                           <TooltipContent side="top">
                             <p className="max-w-[18rem]">
-                              {h.consultantsOnSpa} consultant(s) on SPA this
-                              half-day. Separate metric — never folded into
-                              headroom. Pulling someone off SPA to cover a list
-                              disrupts their job-plan time and is flagged
-                              distinctly.
+                              {h.consultantsOnSpa} consultant(s) on SPA this half-day. Separate
+                              metric — never folded into headroom. Pulling someone off SPA to cover
+                              a list disrupts their job-plan time and is flagged distinctly.
                             </p>
                           </TooltipContent>
                         </Tooltip>
@@ -497,30 +435,18 @@ function RobustnessPage() {
                           <td className="px-2 py-1.5 text-center text-muted-foreground">
                             {d.am.onOtherDuty}
                           </td>
-                          <td className="px-2 py-1.5 text-center">
-                            {d.am.required}
-                          </td>
+                          <td className="px-2 py-1.5 text-center">{d.am.required}</td>
                           <td className="px-2 py-1.5 text-center">
                             <UnfilledBadge count={d.am.unfilled} />
                           </td>
-                          <td className="px-2 py-1.5 text-center">
-                            {renderCell(d.am)}
-                          </td>
-                          <td className="px-2 py-1.5 text-center">
-                            {renderSpa(d.am)}
-                          </td>
-                          <td className="px-2 py-1.5 text-center">
-                            {d.pm.required}
-                          </td>
+                          <td className="px-2 py-1.5 text-center">{renderCell(d.am)}</td>
+                          <td className="px-2 py-1.5 text-center">{renderSpa(d.am)}</td>
+                          <td className="px-2 py-1.5 text-center">{d.pm.required}</td>
                           <td className="px-2 py-1.5 text-center">
                             <UnfilledBadge count={d.pm.unfilled} />
                           </td>
-                          <td className="px-2 py-1.5 text-center">
-                            {renderCell(d.pm)}
-                          </td>
-                          <td className="px-2 py-1.5 text-center">
-                            {renderSpa(d.pm)}
-                          </td>
+                          <td className="px-2 py-1.5 text-center">{renderCell(d.pm)}</td>
+                          <td className="px-2 py-1.5 text-center">{renderSpa(d.pm)}</td>
                           <td className="px-2 py-1.5 text-xs text-muted-foreground">
                             {notes.length === 0 ? "—" : notes.join(" · ")}
                           </td>
@@ -535,9 +461,8 @@ function RobustnessPage() {
         </Card>
 
         <p className="text-xs text-muted-foreground">
-          This is a first-pass model: available = active staff minus approved
-          leave and LTFT days off. Fixed commitments, on-call rest, and SPA
-          reallocation will refine future versions.
+          This is a first-pass model: available = active staff minus approved leave and LTFT days
+          off. Fixed commitments, on-call rest, and SPA reallocation will refine future versions.
         </p>
       </div>
     </TooltipProvider>
@@ -610,12 +535,7 @@ function Stat(props: StatProps) {
   return (
     <Card>
       <CardContent className="flex items-center gap-3 p-4">
-        <div
-          className={cn(
-            "flex h-10 w-10 items-center justify-center rounded-md",
-            toneClass,
-          )}
-        >
+        <div className={cn("flex h-10 w-10 items-center justify-center rounded-md", toneClass)}>
           <Icon className="h-5 w-5" />
         </div>
         <div>

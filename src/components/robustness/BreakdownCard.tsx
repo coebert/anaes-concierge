@@ -1,17 +1,6 @@
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   ClipboardList,
   UserMinus,
@@ -23,10 +12,7 @@ import {
   GraduationCap,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import {
-  COVER_TEXT,
-  SOLO_CAPABLE_TRAINING_LEVELS,
-} from "@/features/audit/cover-rules";
+import { COVER_TEXT, SOLO_CAPABLE_TRAINING_LEVELS } from "@/features/audit/cover-rules";
 import type {
   HalfBreakdown,
   HalfDayCapacity,
@@ -34,21 +20,11 @@ import type {
   StaffStatusCategory,
 } from "@/features/audit/robustness";
 
-type IconName =
-  | "check"
-  | "coffee"
-  | "info"
-  | "list"
-  | "ban"
-  | "user-minus"
-  | "x";
+type IconName = "check" | "coffee" | "info" | "list" | "ban" | "user-minus" | "x";
 
 type MetricKey = "headroom" | "spa" | "supervisedOnly" | "excluded";
 
-const METRIC_META: Record<
-  MetricKey,
-  { label: string; chipClass: string; explainer: string }
-> = {
+const METRIC_META: Record<MetricKey, { label: string; chipClass: string; explainer: string }> = {
   headroom: {
     label: "→ headroom",
     chipClass: "bg-success-muted text-success border-success/40",
@@ -56,8 +32,7 @@ const METRIC_META: Record<
   },
   spa: {
     label: "→ SPA (separate)",
-    chipClass:
-      "bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/40",
+    chipClass: "bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/40",
     explainer:
       "Consultants on SPA time. Tracked as a SEPARATE metric — never added into headroom. Pulling a consultant off SPA to cover a list is a disruption flag, not spare capacity.",
   },
@@ -70,8 +45,7 @@ const METRIC_META: Record<
   excluded: {
     label: "→ excluded",
     chipClass: "bg-muted text-muted-foreground border-border",
-    explainer:
-      "Removed from the pool entirely — does not count toward any headroom metric.",
+    explainer: "Removed from the pool entirely — does not count toward any headroom metric.",
   },
 };
 
@@ -183,13 +157,7 @@ function renderIcon(name: IconName) {
   }
 }
 
-function GradeBadge({
-  grade,
-  trainingLevel,
-}: {
-  grade: string;
-  trainingLevel: string | null;
-}) {
+function GradeBadge({ grade, trainingLevel }: { grade: string; trainingLevel: string | null }) {
   const label = grade === "trainee" && trainingLevel ? trainingLevel : grade;
   return (
     <Badge variant="outline" className="text-[10px] capitalize">
@@ -228,10 +196,7 @@ export function BreakdownCard({
   // Excluded = everyone in the breakdown not counted in the three pools above.
   const totalEntries = breakdown.entries.length;
   metricTotals.excluded =
-    totalEntries -
-    metricTotals.headroom -
-    metricTotals.spa -
-    metricTotals.supervisedOnly;
+    totalEntries - metricTotals.headroom - metricTotals.spa - metricTotals.supervisedOnly;
 
   return (
     <TooltipProvider>
@@ -239,8 +204,8 @@ export function BreakdownCard({
         <CardHeader>
           <CardTitle className="text-base">{label}</CardTitle>
           <CardDescription>
-            Every active staff member classified for this half-day, with the
-            exact reason and which headroom metric they feed.
+            Every active staff member classified for this half-day, with the exact reason and which
+            headroom metric they feed.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -256,10 +221,7 @@ export function BreakdownCard({
               count={metricTotals.spa}
               suffix="(separate, not in headroom)"
             />
-            <MetricChip
-              metric="supervisedOnly"
-              count={metricTotals.supervisedOnly}
-            />
+            <MetricChip metric="supervisedOnly" count={metricTotals.supervisedOnly} />
             <MetricChip metric="excluded" count={metricTotals.excluded} />
           </div>
 
@@ -295,9 +257,7 @@ export function BreakdownCard({
                         </span>
                       </TooltipTrigger>
                       <TooltipContent side="top">
-                        <p className="max-w-[20rem] text-xs">
-                          {metric.explainer}
-                        </p>
+                        <p className="max-w-[20rem] text-xs">{metric.explainer}</p>
                       </TooltipContent>
                     </Tooltip>
                   </summary>
@@ -322,21 +282,14 @@ export function BreakdownCard({
                         >
                           <div className="flex min-w-0 flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2">
                             <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-                              <span className="font-medium text-sm">
-                                {p.staffName}
-                              </span>
-                              <GradeBadge
-                                grade={p.grade}
-                                trainingLevel={p.trainingLevel}
-                              />
+                              <span className="font-medium text-sm">{p.staffName}</span>
+                              <GradeBadge grade={p.grade} trainingLevel={p.trainingLevel} />
                             </span>
                             <span className="min-w-0 text-muted-foreground sm:text-right">
                               {p.reason}
                             </span>
                           </div>
-                          {p.trainingNote ? (
-                            <TrainingNoteBadge note={p.trainingNote} />
-                          ) : null}
+                          {p.trainingNote ? <TrainingNoteBadge note={p.trainingNote} /> : null}
                         </li>
                       );
                     })}
@@ -364,12 +317,7 @@ function MetricChip({
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span
-          className={cn(
-            "rounded border px-1.5 py-0.5 cursor-help",
-            m.chipClass,
-          )}
-        >
+        <span className={cn("rounded border px-1.5 py-0.5 cursor-help", m.chipClass)}>
           {m.label}: <strong>{count}</strong>
           {suffix ? ` ${suffix}` : ""}
         </span>
@@ -381,11 +329,7 @@ function MetricChip({
   );
 }
 
-function TrainingNoteBadge({
-  note,
-}: {
-  note: NonNullable<StaffStatusEntry["trainingNote"]>;
-}) {
+function TrainingNoteBadge({ note }: { note: NonNullable<StaffStatusEntry["trainingNote"]> }) {
   const toneClass =
     note.tone === "good"
       ? "bg-success-muted text-success border-success/40"
