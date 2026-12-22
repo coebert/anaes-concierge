@@ -3,7 +3,7 @@ import readXlsxFile from "read-excel-file/universal-single-thread";
 import writeXlsxFile from "write-excel-file/universal";
 import { Unzip, UnzipInflate, strFromU8 } from "fflate";
 import { cellAddress } from "./import-model.js";
-import { presentFindings, isInput, displayDate } from "./findings.js";
+import { presentFindings, isInput, displayDate, missingChecks } from "./findings.js";
 import { RULESET, RULES, MAX_SHIFTS } from "./rules.js";
 import { formatTime, addDays } from "./time.js";
 const MAX_FILE = 5 * 1024 * 1024,
@@ -27,6 +27,54 @@ const attrs = (text) =>
       decodeXml(m[3]),
     ]),
   );
+// Preserve solid colours for the browser and the values-only export. The
+// duty parser continues to match the key by fill ID, never by a display tint.
+function fillPalette(styles, theme) {
+  const scheme =
+    /<(?:\w+:)?clrScheme\b[^>]*>([\s\S]*?)<\/(?:\w+:)?clrScheme>/.exec(theme)?.[1] ?? "";
+  const colours = [
+    "lt1",
+    "dk1",
+    "lt2",
+    "dk2",
+    "accent1",
+    "accent2",
+    "accent3",
+    "accent4",
+    "accent5",
+    "accent6",
+    "hlink",
+    "folHlink",
+  ].map((key) => {
+    const tag = new RegExp(
+      "<(?:\\w+:)?" + key + "\\b[^>]*>\\s*<(?:\\w+:)?(?:srgbClr|sysClr)\\b([^>]*)>",
+    ).exec(scheme);
+    const value = attrs(tag?.[1] ?? "");
+    return value.lastClr || value.val;
+  });
+  const fills = /<fills\b[^>]*>([\s\S]*?)<\/fills>/.exec(styles)?.[1] ?? "";
+  return [...fills.matchAll(/<fill\b[^>]*?(?:\/>|>([\s\S]*?)<\/fill>)/g)].map((m) => {
+    const raw = m[1] ?? "";
+    if (!/patternType=["']solid["']/.test(raw)) return null;
+    const fg = attrs(/<fgColor\b([^>]*)>/.exec(raw)?.[1] ?? "");
+    const rgb = /^(?:[\da-f]{2})?([\da-f]{6})$/i.exec(
+      fg.rgb ?? colours[Number(fg.theme)] ?? "",
+    )?.[1];
+    if (!rgb) return null;
+    const tint = Math.min(1, Math.max(-1, Number(fg.tint) || 0));
+    return (
+      "#" +
+      rgb
+        .replace(/../g, (hex) => {
+          const v = parseInt(hex, 16);
+          return Math.round(tint < 0 ? v * (1 + tint) : v + (255 - v) * tint)
+            .toString(16)
+            .padStart(2, "0");
+        })
+        .toUpperCase()
+    );
+  });
+}
 function columnIndex(name) {
   let n = 0;
   for (const c of name) n = n * 26 + c.charCodeAt(0) - 64;
@@ -63,6 +111,7 @@ export function inspectXlsxArchive(input, { maxTotal = MAX_TOTAL, maxEntry = MAX
       collect =
         file.name === "xl/workbook.xml" ||
         file.name === "xl/styles.xml" ||
+        file.name === "xl/theme/theme1.xml" ||
         file.name === "xl/_rels/workbook.xml.rels" ||
         file.name === "[Content_Types].xml" ||
         /^xl\/worksheets\/[^/]+\.xml$/.test(file.name);
@@ -213,6 +262,9 @@ export function inspectXlsxArchive(input, { maxTotal = MAX_TOTAL, maxEntry = MAX
       cells++;
       if (cells > (draft ? MAX_DRAFT_CELLS : MAX_CELLS))
         throw Error("There are too many cells in this workbook.");
+      const style = Number(a.s ?? 0);
+      if (redStyles.has(style)) redByCell[sheet.name][a.r] = true;
+      if (fills[style]) fillByCell[sheet.name][a.r] = fills[style];
       if (text[openEnd - 1] === "/") {
         pos = openEnd + 1;
         continue;
@@ -220,9 +272,6 @@ export function inspectXlsxArchive(input, { maxTotal = MAX_TOTAL, maxEntry = MAX
       const close = text.indexOf("</c>", openEnd);
       if (close < 0) throw Error("A worksheet cell is incomplete.");
       const body = text.slice(openEnd + 1, close);
-      const fill = fills[Number(a.s ?? 0)];
-      if (redStyles.has(Number(a.s ?? 0))) redByCell[sheet.name][a.r] = true;
-      if (fill) fillByCell[sheet.name][a.r] = fill;
       // Excel may cache an error such as #N/A. Never count it as time off.
       if (a.t === "e") excelErrors[sheet.name].push(a.r);
       if (/<f(?:\s|>|\/)/.test(body)) {
@@ -247,6 +296,7 @@ export function inspectXlsxArchive(input, { maxTotal = MAX_TOTAL, maxEntry = MAX
     uncachedFormulas,
     excelErrors,
     fillByCell,
+    palette: fillPalette(styles, xml.get("xl/theme/theme1.xml") ?? ""),
     redByCell,
     sheets: sheets.map((s) => s.name),
   };
@@ -287,12 +337,17 @@ const header = (values) =>
 const textCell = (value) => ({ value: String(value ?? ""), type: String, wrap: true });
 export async function exportRotaReport({ grid, sheetName, grids, report, suggestions = [] }) {
   const sources = grids ?? [{ name: sheetName, grid }];
+  const redDuties = new Set(
+    (report.shifts ?? [])
+      .filter((s) => s.shoCover)
+      .flatMap((s) => (s.refs ?? []).map((r) => r.sheet + "!" + r.address)),
+  );
   const originalSheets = sources.map((source, index) => {
     const grid = source.grid,
       sheetName = source.name;
     const marks = new Map();
     for (const issue of report.issues)
-      for (const ref of issue.refs ?? [])
+      for (const ref of issue.highlightRefs ?? issue.refs ?? [])
         if (ref.sheet === sheetName) {
           const prior = marks.get(ref.address);
           if (!prior || issue.severity === "error") marks.set(ref.address, issue.severity);
@@ -301,10 +356,18 @@ export async function exportRotaReport({ grid, sheetName, grids, report, suggest
       if (cell.sheet === sheetName && !marks.has(cell.address)) marks.set(cell.address, "unknown");
     const original = grid.map((row, r) =>
       row.map((value, c) => {
-        const severity = marks.get(cellAddress(r, c)),
+        const address = cellAddress(r, c),
+          fill = source.view?.palette?.[source.view?.fills?.[address]],
+          severity = marks.get(address),
           cell =
             value instanceof Date
-              ? { value, type: Date, format: "dd/mm/yyyy hh:mm" }
+              ? {
+                  value,
+                  type: Date,
+                  format: value.toISOString().endsWith("T00:00:00.000Z")
+                    ? "dd/mm/yyyy"
+                    : "dd/mm/yyyy hh:mm",
+                }
               : typeof value === "number"
                 ? { value, type: Number }
                 : typeof value === "boolean"
@@ -312,6 +375,8 @@ export async function exportRotaReport({ grid, sheetName, grids, report, suggest
                   : textCell(value);
         return {
           ...cell,
+          ...(fill ? { backgroundColor: fill } : {}),
+          ...(redDuties.has(sheetName + "!" + address) ? { textColor: "#FF0000" } : {}),
           ...(severity
             ? {
                 backgroundColor:
@@ -321,7 +386,17 @@ export async function exportRotaReport({ grid, sheetName, grids, report, suggest
         };
       }),
     );
-    return { sheet: "Rota " + (index + 1), data: original };
+    const view = source.view,
+      dateRows = view?.layout === "date-rows";
+    return {
+      sheet: "Rota " + (index + 1),
+      data: original,
+      stickyRowsCount: view?.headerRow === 1 ? 1 : 0,
+      stickyColumnsCount: dateRows && view.dateColumn <= 3 ? view.dateColumn + 1 : 0,
+      columns: Array.from({ length: Math.max(0, ...grid.map((row) => row.length)) }, (_, i) => ({
+        width: dateRows && i >= view.firstStaffColumn && i <= view.lastStaffColumn ? 16 : 22,
+      })),
+    };
   });
   const findings = presentFindings(report);
   const issues = [
@@ -358,10 +433,49 @@ export async function exportRotaReport({ grid, sheetName, grids, report, suggest
       ].map(textCell),
     ),
   ];
+  const incomplete = missingChecks(report.coverage);
+  const hours = [
+    header([
+      "Doctor or rota column",
+      "Duties",
+      "Hours in period",
+      "Hours per week (observed)",
+      "Adjusted average",
+      "Peak hours in 168 h",
+      "Weekends worked",
+      "Individual findings",
+    ]),
+    ...(report.stats ?? []).map((s) => [
+      textCell(s.name),
+      ...[
+        s.shifts,
+        s.totalHours,
+        s.observedAverage,
+        s.adjustedAverage,
+        s.peak168,
+        s.workedWeekends,
+        findings.filter((f) => f.personId === s.personId && !isInput(f)).length,
+      ].map((n, j) =>
+        n == null
+          ? textCell("Not assessed")
+          : {
+              type: Number,
+              value: n,
+              ...(j === 4 && n > 72 ? { backgroundColor: "#FECACA" } : {}),
+            },
+      ),
+    ]),
+  ];
   const coverage = [
     header(["Doctor", "Check", "Status", "Detail", "Rule reference"]),
     ...report.coverage.map((p) =>
-      [p.personName, RULES[p.rule]?.label ?? p.rule, p.status, p.detail, p.source].map(textCell),
+      [
+        p.personName,
+        RULES[p.rule]?.label ?? p.rule,
+        p.status.replaceAll("_", " "),
+        [p.detail, p.recoveryWindow].filter(Boolean).join(" "),
+        p.source,
+      ].map(textCell),
     ),
   ];
   const fixes = [
@@ -398,10 +512,21 @@ export async function exportRotaReport({ grid, sheetName, grids, report, suggest
       outOfHours: report.department?.detail ?? "Additional out-of-hours check was not requested",
       bankHolidays: report.department?.holidays.join(", ") ?? "Unconfirmed",
       basis: report.basis,
+      "Hours in period":
+        "Hours stop at midnight after the final date. The night cover check continues to 08:30. Observed weekly averages are descriptive.",
+      "Checks needing information":
+        incomplete.length +
+        " groups covering " +
+        report.summary.notAssessed +
+        " individual assessments. These are separate from the findings.",
       legend:
-        "Red: error; amber: warning; blue: unresolved cell. Values-only copy: formulas, macros and external links are not exported.",
+        "Red text marks senior staff covering an SHO slot. Pink shading marks a finding, amber a warning and blue a blank cell. This copy contains only values.",
       publication: "This report does not alter or publish the operational rota.",
     }).map(([k, v]) => [textCell(k), textCell(v)]),
+    ...incomplete.map((g) => [
+      textCell(g.label),
+      textCell(g.names.length + " entries. " + g.detail),
+    ]),
   ];
   return writeXlsxFile(
     [
@@ -468,6 +593,11 @@ export async function exportRotaReport({ grid, sheetName, grids, report, suggest
             },
           ]
         : []),
+      {
+        sheet: "Hours summary",
+        data: hours,
+        columns: [32, 14, 20, 22, 22, 20, 18, 19].map((width) => ({ width })),
+      },
       {
         sheet: "Rule coverage",
         data: coverage,

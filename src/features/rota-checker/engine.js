@@ -32,7 +32,7 @@ function integral(intervals) {
     return prefix[lo] + (lo < list.length ? Math.max(0, t - list[lo][0]) : 0);
   };
 }
-export function peakRollingHours(shifts, startMs = -Infinity, endMs = Infinity) {
+export function peakRollingHours(shifts, startMs = -Infinity, endMs = Infinity, onPeriod) {
   const resident = shifts.filter((s) => s.kind !== "nroc"),
     onCall = shifts.filter((s) => s.kind === "nroc" && Number.isFinite(s.expectedWorkHours)),
     intervals = unionIntervals(resident.map((s) => [s.startMs, s.endMs])),
@@ -44,23 +44,43 @@ export function peakRollingHours(shifts, startMs = -Infinity, endMs = Infinity) 
   const selected = shifts.filter((s) => s.endMs > startMs && s.startMs < endMs);
   const inside =
     selected.length === shifts.length ? null : integral(selected.map((s) => [s.startMs, s.endMs]));
-  const points = unique(
-    [...intervals, ...onCall.map((s) => [s.startMs, s.endMs])].flatMap(([a, b]) => [a, b - width]),
+  // The rolling total is piecewise linear. Either edge of the window
+  // crossing either end of a duty can start or end a period above 72h.
+  // Keep the worst window of each continuous excess, plus the overall
+  // maximum used by the hours table. Repeated samples are not extra flags.
+  const edges = [...intervals, ...onCall.map((s) => [s.startMs, s.endMs])];
+  const starts = new Set(edges.map(([a]) => a));
+  const points = unique(edges.flatMap(([a, b]) => [a, b, a - width, b - width])).sort(
+    (a, b) => a - b,
   );
-  let best = { hours: 0, startMs: points[0] ?? 0, endMs: (points[0] ?? 0) + width, shiftIds: [] };
-  for (const t of points) {
-    if (inside && inside(t + width) <= inside(t)) continue;
-    const nroc = onCall.filter((s) => s.startMs >= t && s.endMs <= t + width),
-      total = (f(t + width) - f(t)) / HOUR + nroc.reduce((n, s) => n + s.expectedWorkHours, 0);
-    if (total > best.hours)
-      best = {
-        hours: total,
-        startMs: t,
-        endMs: t + width,
-        shiftIds: shifts.filter((s) => s.startMs < t + width && s.endMs > t).map((s) => s.id),
-      };
+  const evidence = (p) => ({
+    ...p,
+    shiftIds: shifts.filter((s) => s.startMs < p.endMs && s.endMs > p.startMs).map((s) => s.id),
+  });
+  const higher = (value, prior) =>
+    !prior ||
+    value.hours > prior.hours ||
+    (value.hours === prior.hours && starts.has(value.startMs) && !starts.has(prior.startMs));
+  let best = null,
+    period = null;
+  function flush() {
+    if (period && onPeriod) onPeriod(evidence(period));
+    period = null;
   }
-  return best;
+  for (const t of points) {
+    if (inside && inside(t + width) <= inside(t)) {
+      flush();
+      continue;
+    }
+    const nroc = onCall.filter((s) => s.startMs >= t && s.endMs <= t + width);
+    const total = (f(t + width) - f(t)) / HOUR + nroc.reduce((n, s) => n + s.expectedWorkHours, 0);
+    const value = { hours: total, startMs: t, endMs: t + width };
+    if (higher(value, best)) best = value;
+    if (total <= 72 + 1e-7) flush();
+    else if (higher(value, period)) period = value;
+  }
+  flush();
+  return best ? evidence(best) : { hours: 0, startMs: 0, endMs: width, shiftIds: [] };
 }
 const timingCache = new WeakMap();
 function enrich(s) {
@@ -236,15 +256,16 @@ export function analyzeRota(imported, options = {}) {
       ),
       central = all.filter((s) => !s.virtual && s.endMs > startMs && s.startMs < endMs),
       relevant = all.filter(
-        (s) => s.endMs > startMs - 14 * 24 * HOUR && s.startMs < endMs + 3 * 24 * HOUR,
+        (s) => s.endMs > startMs - 14 * 24 * HOUR && s.startMs < endMs + 7 * 24 * HOUR,
       );
-    const setCoverage = (rule, status, detail) =>
+    const setCoverage = (rule, status, detail, recoveryWindow) =>
       coverage.push({
         personId: person.id,
         personName: person.name,
         rule,
         status,
         detail,
+        ...(recoveryWindow ? { recoveryWindow } : {}),
         source: RULES[rule]?.reference ?? "Spreadsheet integrity",
       });
     const checked = (rule, detail) =>
@@ -268,6 +289,19 @@ export function analyzeRota(imported, options = {}) {
       dayLimit = agreementValid(options.eightDaysAgreement, endDate, startDate) ? 8 : 7;
     if (!central.length) {
       unknown("boundaries", "No work duties overlap the analysis period.");
+      // Keep the same roster in the table and the export. No recorded shifts
+      // cannot establish a zero-hour average or a safe maximum.
+      stats.push({
+        personId: person.id,
+        name: person.name,
+        grade: person.grade,
+        shifts: 0,
+        totalHours: null,
+        observedAverage: null,
+        adjustedAverage: null,
+        peak168: null,
+        workedWeekends: null,
+      });
       continue;
     }
     const duplicates = new Map();
@@ -409,20 +443,21 @@ export function analyzeRota(imported, options = {}) {
         );
     }
     checked("daily_rest", "NROC duty periods use their separate rest rules.");
-    const peak = peakRollingHours(distinct, startMs, endMs);
-    if (peak.hours > 72 + 1e-7)
+    const peak = peakRollingHours(distinct, startMs, endMs, (period) => {
+      const ids = new Set(period.shiftIds);
       addIssue(
         "rolling_hours",
         "error",
-        round(peak.hours) + " known working hours fall in a 168-hour window, exceeding 72.",
-        distinct.filter((s) => peak.shiftIds.includes(s.id)),
+        round(period.hours) + " known working hours fall in a 168-hour window, exceeding 72.",
+        distinct.filter((s) => ids.has(s.id)),
         {
-          actualHours: peak.hours,
+          actualHours: period.hours,
           limitHours: 72,
-          windowStartMs: peak.startMs,
-          windowEndMs: peak.endMs,
+          windowStartMs: period.startMs,
+          windowEndMs: period.endMs,
         },
       );
+    });
     if (hasNroc)
       unknown(
         "rolling_hours",
@@ -431,7 +466,7 @@ export function analyzeRota(imported, options = {}) {
     else
       checked(
         "rolling_hours",
-        "Every possible peak 168-hour window is evaluated, not just calendar weeks.",
+        "Each separate period above 72 hours is shown once, using its busiest 168 hours.",
       );
     function recovery(rule, anchor, requiredHours, rows) {
       const index = distinct.findIndex((s) => s.id === anchor.id),
@@ -463,7 +498,14 @@ export function analyzeRota(imported, options = {}) {
         anchor.endMs > startMs &&
         anchor.startMs < endMs
       )
-        unknown(rule, "The file ends before the required recovery period can be confirmed.");
+        setCoverage(
+          rule,
+          "not_assessed",
+          "Check for any other duties during the " +
+            requiredHours +
+            " hours after the last recorded duty in this run.",
+          formatTime(anchor.endMs) + " to " + formatTime(anchor.endMs + requiredHours * HOUR),
+        );
     }
     let nights = [];
     const flushNights = () => {
@@ -916,10 +958,10 @@ export function analyzeRota(imported, options = {}) {
         "checked",
         "The complete declared cycle is repeated before and after the displayed cycle to screen its joins.",
       );
-    else if (!inputComplete || priorDays < 14 || afterDays < 3)
+    else if (!inputComplete || priorDays < 14 || afterDays < 7)
       unknown(
         "boundaries",
-        "Include all duties, at least 14 days before and 3 after the checked period, or confirm a repeating complete cycle. Boundary compliance cannot otherwise be established.",
+        "Include all duties, at least 14 days before and 7 after the checked period, or confirm a repeating complete cycle. Boundary compliance cannot otherwise be established.",
       );
     else
       checked("boundaries", "The supplied file includes the declared complete adjacent context.");
@@ -932,7 +974,7 @@ export function analyzeRota(imported, options = {}) {
       personId: person.id,
       name: person.name,
       grade: person.grade,
-      shifts: central.length,
+      shifts: uniqueCentral.length,
       totalHours: round(totalHours),
       observedAverage: round(observedAverage),
       adjustedAverage: average == null ? null : round(average),

@@ -3,6 +3,7 @@ const defaultWorker = () =>
   new Worker(new URL("../workers/rota-checker.worker.js", import.meta.url), { type: "module" });
 export function useRotaChecker(createWorker = defaultWorker) {
   const worker = useRef(null),
+    closed = useRef(false),
     pending = useRef(new Map()),
     sequence = useRef(0),
     [busy, setBusy] = useState(null),
@@ -17,27 +18,32 @@ export function useRotaChecker(createWorker = defaultWorker) {
     pending.current.clear();
     setBusy(null);
   }, []);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    closed.current = false;
+    return () => {
+      closed.current = true;
       worker.current?.terminate();
+      worker.current = null;
       for (const item of pending.current.values()) {
         clearTimeout(item.timer);
         item.reject(Error("The checker was closed."));
       }
       pending.current.clear();
-    },
-    [],
-  );
+    };
+  }, []);
   const run = useCallback(
     (kind, payload = {}, transfer = []) => {
+      if (closed.current) return Promise.reject(Error("The checker was closed."));
       setError("");
       if (pending.current.size)
         return Promise.reject(Error("Wait for the current operation to finish."));
       if (!worker.current) {
         if (typeof Worker === "undefined")
           return Promise.reject(Error("This browser cannot run the spreadsheet checker."));
-        worker.current = createWorker();
-        worker.current.onmessage = (event) => {
+        const instance = createWorker();
+        worker.current = instance;
+        instance.onmessage = (event) => {
+          if (worker.current !== instance) return;
           const { id, ok, result, error: message } = event.data,
             item = pending.current.get(id);
           if (!item) return;
@@ -50,7 +56,8 @@ export function useRotaChecker(createWorker = defaultWorker) {
             item.reject(Error(message));
           }
         };
-        worker.current.onerror = () => {
+        instance.onerror = instance.onmessageerror = () => {
+          if (worker.current !== instance) return;
           setError("The spreadsheet processor could not start. Reload and try again.");
           stop("The spreadsheet processor could not start.");
         };
@@ -63,7 +70,14 @@ export function useRotaChecker(createWorker = defaultWorker) {
           stop("Processing timed out. Select the workbook again.");
         }, 30000);
         pending.current.set(id, { resolve, reject, timer });
-        worker.current.postMessage({ id, kind, payload }, transfer);
+        try {
+          worker.current.postMessage({ id, kind, payload }, transfer);
+        } catch {
+          clearTimeout(timer);
+          pending.current.delete(id);
+          setBusy(null);
+          reject(Error("The workbook could not be sent to the local checker. Please try again."));
+        }
       });
     },
     [stop, createWorker],

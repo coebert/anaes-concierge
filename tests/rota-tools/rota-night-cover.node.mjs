@@ -112,3 +112,57 @@ test("night-by-night coverage spans 26 weeks, including the clock change and the
   assert.equal(nightCover.missing, 0);
   assert.equal(nightCover.rows.at(-1).date, "2027-08-03");
 });
+
+test("a narrow personal hours range keeps every night restriction on the full calendar", async () => {
+  const { data } = await grids([
+    ["2027-02-03", ["Off", "Off", "Sam (Night)"], [red, "Night"]],
+    ["2027-03-01", ["Night", "Off"], ["Off", "Night"]],
+    ["2027-04-12", ["Night", "Off"], ["Off", "Night"]],
+  ]);
+  const short = { windowStart: "2027-03-01", windowEnd: "2027-03-01" };
+  const early = data.shifts.find((s) => s.shoCover);
+  const late = data.shifts.find((s) => s.sheetCohort === "registrar" && s.date === "2027-04-12");
+  const select = (source, options) =>
+    check(source, options).nightCover.rows.filter((r) =>
+      [data.firstDate, "2027-03-01", data.lastDate].includes(r.date),
+    );
+  const clean = [[], [], []];
+  assert.deepEqual(
+    select(data, short).map((row) => row.missing),
+    clean,
+  );
+  for (const date of ["2027-02-03", "2027-02-04"]) {
+    const request = { personId: early.personId, date, refs: [{ sheet: "Request", address: "A1" }] };
+    const busy = { ...data, notOnCall: [request] };
+    const rows = select(busy, short);
+    assert.deepEqual(
+      rows.map((r) => r.missing),
+      [["SHO"], [], []],
+    );
+    assert.deepEqual(
+      rows.map((r) => r.missing),
+      select(busy, {}).map((r) => r.missing),
+    );
+    assert.match(rows[0].detail, /not.on.call request/i);
+    assert.ok(rows[0].refs.some((r) => r.sheet === "Request"));
+  }
+  const overlap = {
+    ...late,
+    id: "clash",
+    startMs: late.startMs - 60000,
+    endMs: late.endMs - 60000,
+  };
+  const double = { ...data, shifts: [...data.shifts, overlap] };
+  assert.deepEqual(
+    select(double, short).map((row) => row.missing),
+    [[], [], ["SpR"]],
+  );
+  assert.deepEqual(
+    select(double, short).map((r) => r.missing),
+    select(double, {}).map((r) => r.missing),
+  );
+  assert.deepEqual(
+    select(data, short).map((row) => row.missing),
+    clean,
+  );
+});

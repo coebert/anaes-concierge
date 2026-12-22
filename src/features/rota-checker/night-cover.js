@@ -40,6 +40,32 @@ function blocked(s, person, options, unavailable) {
   );
 }
 
+// The personal hours report can cover a smaller date range than the night
+// roster. Check duty clashes across the entire upload even in that case.
+// Duplicate rows with identical times count once, as in the hours check.
+function markClashes(shifts, conflicted) {
+  const byPerson = new Map();
+  for (const s of shifts) {
+    if (!byPerson.has(s.personId)) byPerson.set(s.personId, new Map());
+    const spans = byPerson.get(s.personId);
+    const key = s.startMs + "/" + s.endMs;
+    if (!spans.has(key)) spans.set(key, { start: s.startMs, end: s.endMs, ids: [] });
+    spans.get(key).ids.push(s.id);
+  }
+  for (const spans of byPerson.values()) {
+    let active;
+    for (const span of [...spans.values()].sort((a, b) => a.start - b.start)) {
+      if (active && active.end > span.start) {
+        active.clash = true;
+        span.clash = true;
+      }
+      if (!active || span.end > active.end) active = span;
+    }
+    for (const span of spans.values())
+      if (span.clash) for (const id of span.ids) conflicted.add(id);
+  }
+}
+
 // This check is independent of the optional, wider out-of-hours audit, the
 // holiday declaration and the completeness gate for personal working hours.
 export function reviewNights(imported, report, options = {}) {
@@ -73,6 +99,12 @@ export function reviewNights(imported, report, options = {}) {
       .filter((i) => ["overlap", "leave_conflict", "fixed_days", "not_on_call"].includes(i.rule))
       .flatMap((i) => i.shiftIds ?? []),
   );
+  markClashes(imported.shifts, conflicted);
+  const requests = new Map();
+  for (const entry of imported.notOnCall ?? []) {
+    if (!requests.has(entry.personId)) requests.set(entry.personId, new Map());
+    requests.get(entry.personId).set(entry.date, entry);
+  }
   const ambiguous = new Set(
     report.issues
       .filter((i) => /^cohort-conflict:|^identity-conflict:/.test(i.id))
@@ -89,13 +121,24 @@ export function reviewNights(imported, report, options = {}) {
       continue;
     // Exclude the edges of daytime duties at handover. A night can be
     // covered by successive resident shifts, but even a minute's gap matters.
-    if (!nightHours(s.startMs, s.endMs) && s.covers !== true) continue;
+    const night = nightHours(s.startMs, s.endMs);
+    if (!night && s.covers !== true) continue;
     const person = people.get(s.personId);
     if (!person) continue;
     const group = s.shoCover ? "sho" : (doctorCohort(person, options) ?? s.sheetCohort);
+    const byDate = requests.get(person.id);
+    const request =
+      byDate && (s.onCall || night >= 3)
+        ? datesTouched(s.startMs, s.endMs)
+            .map((day) => byDate.get(day))
+            .find(Boolean)
+        : null;
     const conflict =
-      conflicted.has(s.id) || ambiguous.has(person.id) || blocked(s, person, options, unavailable);
-    candidates.push({ ...s, group, conflict });
+      !!request ||
+      conflicted.has(s.id) ||
+      ambiguous.has(person.id) ||
+      blocked(s, person, options, unavailable);
+    candidates.push({ ...s, group, conflict, request });
   }
   const issues = [];
   for (let date = start; date <= end; date = addDays(date, 1)) {
@@ -155,7 +198,12 @@ export function reviewNights(imported, report, options = {}) {
       if (samePerson.size) detail.push("One doctor cannot fill both roles");
       if (duties.some((d) => !d.group))
         detail.push("Confirm the rota group of the unassigned night duty");
-      if (duties.some((d) => d.conflict))
+      const pending = duties.filter((d) => d.request && missing.includes(roles[d.group]));
+      if (pending.length) {
+        detail.push("Confirm the not-on-call request with the trainee before relying on this duty");
+        refs.push(...pending.flatMap((d) => d.request.refs ?? []));
+      }
+      if (duties.some((d) => d.conflict && !d.request))
         detail.push("Check conflicting duties, requests or leave");
       if (missing.includes("SHO") && notes.length && !cross.length)
         detail.push("Check the named note against a timed duty");
@@ -182,6 +230,14 @@ export function reviewNights(imported, report, options = {}) {
         shiftIds: [],
         date,
         refs: row.refs,
+        // Keep every source for the evidence list. A staffed role on the same
+        // night is context, so highlight the date and only the affected slot.
+        highlightRefs: [
+          ...(imported.calendarRefs ?? []).filter((p) => p.date === date).map((p) => p.ref),
+          ...duties
+            .filter((s) => !s.group || missing.includes(roles[s.group]))
+            .flatMap((s) => [...(s.refs ?? []), ...(s.request?.refs ?? [])]),
+        ],
         group: missing.join(" and "),
         message: row.detail,
       });

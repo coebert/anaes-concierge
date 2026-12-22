@@ -28,7 +28,8 @@ test("real xlsx template round-trips, normalizes ten duties and exports highligh
       suggestions: proposals.suggestions,
     }),
     read = await readRotaWorkbook(out);
-  assert.equal(read.sheets.length, 6);
+  assert.equal(read.sheets.length, 7);
+  assert.equal(read.sheets.find((s) => s.name === "Hours summary").grid.length, 3);
   assert.equal(read.sheets[1].grid[0][0], "=not-a-formula");
   assert.equal(read.metadata.formulaCount, 0);
 });
@@ -129,7 +130,7 @@ test("worker protocol loads, maps, checks and exports without server calls; clea
     assert.ok(!proposal.description.includes("Registrar C"));
   }
   const output = await readRotaWorkbook((await send("export")).result.buffer);
-  assert.equal(output.sheets.length, 6);
+  assert.equal(output.sheets.length, 7);
   assert.equal(output.sheets.find((s) => s.name === "Night cover").grid.length, 15);
   await send("clear");
   assert.equal((await send("export")).ok, false);
