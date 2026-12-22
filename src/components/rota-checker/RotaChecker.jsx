@@ -275,7 +275,7 @@ export default function RotaChecker() {
               onClick={() =>
                 perform(async () => {
                   if (!replace()) return;
-                  await run("clear");
+                  cancel();
                   reset();
                 })
               }

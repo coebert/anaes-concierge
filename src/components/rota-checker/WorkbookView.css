@@ -285,6 +285,9 @@
   height: 0.9rem;
   border-radius: 0.2rem;
 }
+.wb-scroll [data-kind="error"] button {
+  padding-right: 0.85rem;
+}
 .wb-scroll em {
   font-size: 0.63rem;
   color: #116455;
@@ -309,6 +312,14 @@
 }
 .wb-scroll [data-weekend] td.wb-pin {
   background: #e3ebf3;
+}
+.wb-scroll [data-kind="blank"] i {
+  min-width: 0.66rem;
+  height: 0.66rem;
+  font-size: 0.57rem;
+  background: #e8f2fa;
+  border-radius: 50%;
+  color: #3d6c90;
 }
 .wb-scroll [data-selected] .wb-row {
   background: #087388;

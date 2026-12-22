@@ -115,7 +115,7 @@ export default function CheckResults({ result, onExport, busy, onReview }) {
   const { report, proposals, sources } = result,
     all = useMemo(() => presentFindings(report), [report]),
     flags = all.filter((p) => !isInput(p)),
-    questions = inputGroups(all, report.unknownCells ?? []),
+    questions = useMemo(() => inputGroups(all, report.unknownCells ?? []), [all, report]),
     gaps = useMemo(() => missingChecks(report.coverage), [report]),
     peopleFlagged = new Set(flags.map((f) => f.personId).filter(Boolean)).size,
     [tab, setTab] = useState(
@@ -175,14 +175,16 @@ export default function CheckResults({ result, onExport, busy, onReview }) {
             {report.ruleset.version} · Europe/London
           </p>
         </div>
-        <button
-          type="button"
-          className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
-          disabled={busy}
-          onClick={onExport}
-        >
-          Download highlighted Excel report
-        </button>
+        {onExport && (
+          <button
+            type="button"
+            className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
+            disabled={busy}
+            onClick={onExport}
+          >
+            Download highlighted Excel report
+          </button>
+        )}
       </div>
       {report.nightCover && <NightCover cover={report.nightCover} jump={jump} />}
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
@@ -204,7 +206,15 @@ export default function CheckResults({ result, onExport, busy, onReview }) {
             }}
           >
             <strong className="block text-xl">{n.toLocaleString("en-GB")}</strong>
-            <span className="text-sm">{name}</span>
+            <span className="text-sm">
+              {n === 1
+                ? name
+                    .replace("questions", "question")
+                    .replace("findings", "finding")
+                    .replace("Checks", "Check")
+                    .replace("cells", "cell")
+                : name}
+            </span>
           </button>
         ))}
       </div>
@@ -267,6 +277,7 @@ export default function CheckResults({ result, onExport, busy, onReview }) {
               (tab === id ? "bg-primary text-primary-foreground font-semibold" : "")
             }
             onClick={() => {
+              if (id === "sheet") setCursor((prev) => (prev ? { ...prev, scroll: false } : null));
               setTab(id);
               setReturnTab(null);
               setUnassessedOnly(false);
@@ -297,16 +308,20 @@ export default function CheckResults({ result, onExport, busy, onReview }) {
           </select>
         </label>
       )}
-      {(tab === "issues" || tab === "input") && (
-        <FindingList
-          key={tab + person}
-          items={filtered.filter((p) => !isInput(p))}
-          review={tab === "input"}
-          groups={groups}
-          jump={jump}
-          onReview={onReview}
-          sources={sources}
-        />
+      {(tab === "issues" ||
+        tab === "input" ||
+        (tab === "sheet" && ["issues", "input"].includes(returnTab))) && (
+        <div hidden={tab === "sheet"}>
+          <FindingList
+            key={(tab === "sheet" ? returnTab : tab) + person}
+            items={filtered.filter((p) => !isInput(p))}
+            review={tab === "input" || (tab === "sheet" && returnTab === "input")}
+            groups={groups}
+            jump={jump}
+            onReview={onReview}
+            sources={sources}
+          />
+        </div>
       )}
       {tab === "suggestions" && (
         <div className="space-y-4">

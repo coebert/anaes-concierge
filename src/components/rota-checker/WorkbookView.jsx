@@ -167,8 +167,7 @@ export default function WorkbookView({ sources, report, items, cursor, onMove, b
     [expanded, setExpanded] = useState(false);
   const scroll = useRef(null),
     root = useRef(null),
-    keyboard = useRef(false),
-    panel = useRef(null);
+    keyboard = useRef(false);
   const first = flags.find((i) => targets(i).some((ref) => index.bySheet.has(ref.sheet)));
   const focus = cursor
     ? cursor.ref
@@ -203,12 +202,13 @@ export default function WorkbookView({ sources, report, items, cursor, onMove, b
     if (dest?.compact && !dest.compact.includes(ref.column)) setFull(true);
     if (only && !index.bySheet.get(ref?.sheet)?.rows.has(ref?.row)) setOnly(false);
     keyboard.current = viaKey;
-    onMove({ ref, item });
+    onMove({ ref, item, center: !!item && !viaKey });
   };
   const pick = (item) => move(targets(item).find((r) => index.bySheet.has(r.sheet)) ?? null, item);
   const selectCell = (ref, viaKey = false) =>
     move(ref, ref.sheet === name && connected.has(ref.address) ? active : undefined, viaKey);
   const otherSheet = (s) => {
+    if (s.name === name) return;
     setOnly(false);
     setFull(false);
     move(sheetTarget(index, s, date));
@@ -222,29 +222,43 @@ export default function WorkbookView({ sources, report, items, cursor, onMove, b
       node = box.querySelector('[aria-current="true"]');
     if (cursor?.scroll) root.current?.scrollIntoView({ block: "start" });
     if (!node) return;
-    const outer = box.getBoundingClientRect(),
-      target = node.getBoundingClientRect();
-    const freeze =
-      box.querySelector("thead .wb-pin")?.getBoundingClientRect().right ?? outer.left + 37;
-    const top = box.querySelector("thead").getBoundingClientRect().bottom;
-    if (
-      node.closest("tbody") &&
-      (target.top < top || target.bottom > outer.bottom || !cursor || cursor.center)
-    ) {
-      box.scrollTop += target.top - top - (outer.bottom - top - target.height) / 2;
-    }
-    if (!node.closest(".wb-pin") && (target.left < freeze || target.right > outer.right)) {
-      box.scrollLeft += target.left - freeze - (outer.right - freeze - target.width) / 2;
-    }
+    const reveal = () => {
+      const outer = box.getBoundingClientRect(),
+        target = node.getBoundingClientRect();
+      const pinCell = box.querySelector("thead .wb-pin");
+      const stickyWidth = (pinCell?.offsetWidth ?? 0) + box.querySelector(".wb-row").offsetWidth;
+      const minX = outer.left + (node.closest(".wb-pin") ? 0 : stickyWidth);
+      const top = box.querySelector("thead th").getBoundingClientRect().bottom;
+      const bottom = outer.top + box.clientHeight;
+      const right = outer.left + box.clientWidth;
+      if (
+        node.closest("tbody") &&
+        (target.top < top || target.bottom > bottom || !cursor || cursor.center)
+      ) {
+        // Keep as much of the linked run as fits in the viewport.
+        const linked = [...box.querySelectorAll("tbody [data-related=true]")];
+        const a = linked.at(0)?.getBoundingClientRect().top ?? target.top;
+        const b = linked.at(-1)?.getBoundingClientRect().bottom ?? target.bottom;
+        const fit = a <= target.top + 1 && b >= target.bottom - 1 && b - a <= bottom - top;
+        box.scrollTop += ((fit ? a + b : target.top + target.bottom) - top - bottom) / 2;
+      }
+      if (target.left < minX || target.right > right) {
+        box.scrollLeft += target.left - minX - Math.max(0, (right - minX - target.width) / 2);
+      }
+    };
+    reveal();
     if (keyboard.current) {
       node.focus({ preventScroll: true });
       keyboard.current = false;
     }
+    if (typeof ResizeObserver === "undefined") return;
+    const resize = new ResizeObserver(reveal);
+    resize.observe(box);
+    return () => resize.disconnect();
   }, [cursor, name, start, left, filtered, compact, expanded]);
   const handleKey = (ev) => {
-    if (!selected) return;
-    let r = rows.indexOf(selected.row),
-      c = columns.indexOf(selected.column);
+    let r = rows.indexOf(selected?.row),
+      c = Math.max(0, columns.indexOf(selected?.column));
     switch (ev.key) {
       case "ArrowLeft":
         c--;
@@ -280,7 +294,7 @@ export default function WorkbookView({ sources, report, items, cursor, onMove, b
       iso = isDate ? sheet.dates.get(row) : null,
       night = iso && index.nights.get(iso),
       duty = info?.duties[0],
-      red = duty?.shoCover || view.red?.[ref.address],
+      red = duty?.shoCover,
       raw = grid[row]?.[col],
       value = iso ? shortDay(iso) : showValue(raw),
       count = info?.items.length ?? 0;
@@ -558,7 +572,7 @@ export default function WorkbookView({ sources, report, items, cursor, onMove, b
             view is read-only.
           </p>
         </div>
-        <div ref={panel} className="wb-panel">
+        <div className="wb-panel">
           <Evidence
             selected={selected}
             active={active}
