@@ -111,7 +111,7 @@ function LeaveForecastPage() {
           >
             {grades.map((g) => (
               <option key={g} value={g}>
-                {g === "all" ? "All staff" : gradeLabel(g)}
+                {g === "all" ? "All staff" : g === "other" ? "Other or unknown" : gradeLabel(g)}
               </option>
             ))}
           </select>
@@ -174,7 +174,9 @@ function LeaveForecastPage() {
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               <Metric label="Approved staff-days" value={stats.approved} />
               {includePending && <Metric label="Extra days if approved" value={stats.pending} />}
-              <Metric label="Most off in one session" value={stats.peak} />
+              <div className={includePending ? "col-span-2 sm:col-span-1" : ""}>
+                <Metric label="Most off in one session" value={stats.peak} />
+              </div>
             </div>
             <p className="text-xs text-muted-foreground">
               Weekdays only. AM or PM counts as half a staff-day. Each person counts once per
