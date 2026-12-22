@@ -154,7 +154,7 @@ export function analyzeRota(imported, options = {}) {
         doctors: people.length,
         duties: 0,
         errors: issues.filter((p) => p.severity === "error").length,
-        warnings: 0,
+        warnings: issues.filter(p=>p.severity==="warning").length,
         notAssessed: 1,
         unknownCells: imported.unknownCells?.length ?? 0,
         truncated: false,
@@ -965,6 +965,6 @@ export function analyzeRota(imported, options = {}) {
     unknownCells: imported.unknownCells ?? [],
     shifts: shifts.filter((s) => !s.virtual),
     basis:
-      "Confirmed spreadsheet timings and declared reference/agreements; prospective screening, not a legal certification.",
+      "Screening uses the supplied duty times and declared working arrangements.",
   };
 }

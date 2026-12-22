@@ -61,6 +61,7 @@ export function inspectXlsxArchive(input, { maxTotal = MAX_TOTAL, maxEntry = MAX
     const chunks = [],
       collect =
         file.name === "xl/workbook.xml" ||
+        file.name === "xl/styles.xml" ||
         file.name === "xl/_rels/workbook.xml.rels" ||
         file.name === "[Content_Types].xml" ||
         /^xl\/worksheets\/[^/]+\.xml$/.test(file.name);
@@ -148,7 +149,14 @@ export function inspectXlsxArchive(input, { maxTotal = MAX_TOTAL, maxEntry = MAX
   let rectangles = 0,
     dutyCells = 0,
     formulaCount = 0;
-  const uncachedFormulas = {};
+  // Use the underlying fill, not the style number. Borders and number
+  // formats can give two identical colours different style numbers.
+  const cellFormats = /<cellXfs\b[^>]*>([\s\S]*?)<\/cellXfs>/.exec(xml.get("xl/styles.xml") ?? "")?.[1] ?? "";
+  const fills = [...cellFormats.matchAll(/<xf\b([^>]*)>/g)].map(m => {
+    const xf = attrs(m[1]);
+    return xf.applyFill === "0" ? 0 : Number(xf.fillId) || 0;
+  });
+  const uncachedFormulas = Object.create(null), excelErrors = Object.create(null), fillByCell = Object.create(null);
   for (const sheet of sheets) {
     const draft = draftLayout && sheet.name === "Generated rota";
     const text = xml.get(sheet.path);
@@ -158,6 +166,8 @@ export function inspectXlsxArchive(input, { maxTotal = MAX_TOTAL, maxEntry = MAX
       cells = 0,
       pos = 0;
     uncachedFormulas[sheet.name] = [];
+    excelErrors[sheet.name] = [];
+    fillByCell[sheet.name] = {};
     for (const match of text.matchAll(/<row\b([^>]*?)>/g)) {
       const r = Number(attrs(match[1]).r);
       if (r > 20001)
@@ -192,6 +202,10 @@ export function inspectXlsxArchive(input, { maxTotal = MAX_TOTAL, maxEntry = MAX
       const close = text.indexOf("</c>", openEnd);
       if (close < 0) throw Error("A worksheet cell is incomplete.");
       const body = text.slice(openEnd + 1, close);
+      const fill = fills[Number(a.s ?? 0)];
+      if (fill) fillByCell[sheet.name][a.r] = fill;
+      // Excel may cache an error such as #N/A. Never count it as time off.
+      if (a.t === "e") excelErrors[sheet.name].push(a.r);
       if (/<f(?:\s|>|\/)/.test(body)) {
         formulaCount++;
         if (!/<v(?:\s[^>]*)?>[^<]+<\/v>/.test(body)) uncachedFormulas[sheet.name].push(a.r);
@@ -212,6 +226,8 @@ export function inspectXlsxArchive(input, { maxTotal = MAX_TOTAL, maxEntry = MAX
     date1904: /<workbookPr\b[^>]*date1904=["'](?:1|true)["']/.test(workbook),
     formulaCount,
     uncachedFormulas,
+    excelErrors,
+    fillByCell,
     sheets: sheets.map((s) => s.name),
   };
 }

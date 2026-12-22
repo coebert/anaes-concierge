@@ -3,11 +3,7 @@ import {
   exportRotaReport,
   templateWorkbook,
 } from "../features/rota-checker/xlsx.js";
-import {
-  detectMapping,
-  discoverCodes,
-  normalizeRota,
-} from "../features/rota-checker/import-model.js";
+import {detectRotaGrids, gridConfig, sheetCodes, mapDetectedGrids, readMappedSheet} from "../features/rota-checker/workbook-grids.js";
 import { reviewDepartment } from "../features/rota-checker/department.js";
 import { analyzeRota } from "../features/rota-checker/engine.js";
 import { suggestRotaChanges } from "../features/rota-checker/solver.js";
@@ -16,6 +12,7 @@ import { attachDraftConstraints } from "../features/rota-checker/draft-constrain
 import { draftPeriod } from "../features/rota-checker/draft-period.js";
 import { combineRotaSheets } from "../features/rota-checker/combine.js";
 let book = null,
+  detected = null,
   last = null;
 const included = new Map();
 const combined = () => {
@@ -35,17 +32,14 @@ const selected = (name) => {
 function sheetReply(name, workbook = book, mappings = included) {
   const sheet = workbook?.sheets.find((s) => s.name === name);
   if (!sheet) throw Error("Choose a worksheet.");
-  const config = mappings.get(name)?.config ?? {
-    ...detectMapping(sheet.grid, workbook.metadata.date1904),
-    date1904: workbook.metadata.date1904,
-  };
+  const config = mappings.get(name)?.config ?? gridConfig(sheet,workbook.metadata);
   return {
     sheetNames: workbook.sheets.map((s) => s.name),
-    metadata: workbook.metadata,
+    metadata: {formulaCount:workbook.metadata.formulaCount,date1904:workbook.metadata.date1904},
     sheetName: name,
     grid: sheet.grid,
     config,
-    definitions: mappings.get(name)?.definitions ?? discoverCodes(sheet.grid, config),
+    definitions: mappings.get(name)?.definitions ?? sheetCodes(sheet.grid, config),
   };
 }
 self.onmessage = async (event) => {
@@ -56,15 +50,26 @@ self.onmessage = async (event) => {
       // Stage parsing and mapping first. A failed replacement must keep the
       // original workbook, included sheets and exportable report together.
       const candidate = await readRotaWorkbook(payload.buffer);
+      const grids = detectRotaGrids(candidate);
       result = sheetReply(
-        candidate.sheets.find((s) => /rota/i.test(s.name))?.name ?? candidate.sheets[0]?.name,
+        grids?.grids[0]?.name ?? candidate.sheets.find((s) => /rota/i.test(s.name))?.name ?? candidate.sheets[0]?.name,
         candidate,
         new Map(),
       );
+      detected=grids;
+      result.detected=grids?.summary;
       book = candidate;
       last = null;
       included.clear();
+    } else if (kind === "preview-grids") {
+      const staged = mapDetectedGrids(book,detected,payload);
+      included.clear();
+      for(const [name,data] of staged)included.set(name,data);
+      last=null;
+      const imported=combined();
+      result={imported,sources:sourceGrids(),model:sheetReply(detected.grids[0].name)};
     } else if (kind === "demo") {
+      detected=null;
       const monday = addDays(payload.today, (8 - dayNumber(payload.today)) % 7),
         people = [
           ["SHO A", "SHO"],
@@ -112,20 +117,13 @@ self.onmessage = async (event) => {
       last = null;
       result = { imported: combined(), sources: sourceGrids() };
     } else if (kind === "codes") {
-      result = { definitions: discoverCodes(selected(payload.sheetName).grid, payload.config) };
+      result = { definitions: sheetCodes(selected(payload.sheetName).grid, payload.config) };
     } else if (kind === "preview" || kind === "analyze") {
       const sheet = selected(payload.sheetName);
       if (kind === "preview") {
-        const parsed = normalizeRota(sheet.grid, payload.config, payload.definitions, {
-          sheet: sheet.name,
-          formulaErrors: book.metadata.uncachedFormulas[sheet.name] ?? [],
-        });
-        last = null;
-        included.set(sheet.name, {
-          imported: parsed,
-          config: payload.config,
-          definitions: payload.definitions,
-        });
+        const mapping=readMappedSheet(sheet,book.metadata,payload.config,payload.definitions);
+        last=null;
+        included.set(sheet.name,mapping);
       }
       const imported = combined(),
         sources = sourceGrids();
@@ -157,6 +155,7 @@ self.onmessage = async (event) => {
       };
     else if (kind === "clear") {
       book = null;
+      detected=null;
       last = null;
       included.clear();
       result = { cleared: true };

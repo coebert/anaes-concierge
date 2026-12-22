@@ -257,7 +257,7 @@ export function suggestRotaChanges(imported, report, options = {}, limits = {}) 
     options.completeWindow === true &&
     !report.summary?.truncated &&
     !imported.unknownCells?.length &&
-    !(imported.issues ?? []).some((p) => p.severity === "error" && p.rule !== "leave_conflict");
+    !(imported.issues ?? []).some((p) => p.needsReview || (p.severity === "error" && p.rule !== "leave_conflict"));
   const targetIds = [
     ...new Set(
       report.issues
