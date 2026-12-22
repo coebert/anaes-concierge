@@ -1,9 +1,11 @@
+import { useLondonToday } from "@/hooks/use-london-today";
+import { QueryErrorNotice } from "@/components/query-state-notice";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ChevronLeft, ChevronRight, CalendarDays } from "lucide-react";
-import { cn, toISODateLocal } from "@/lib/utils";
+import { cn, parseDateLocal, toISODateLocal } from "@/lib/utils";
 import { loadCalendarLeave, type CalendarLeaveEntry } from "@/features/audit/leave-pressure";
 
 /**
@@ -70,7 +72,7 @@ const MONTHS = [
 ];
 
 export function LeaveMonthlyCalendar() {
-  const today = new Date();
+  const today = parseDateLocal(useLondonToday())!;
   const [year, setYear] = useState(today.getFullYear());
   const [monthIdx, setMonthIdx] = useState(today.getMonth());
 
@@ -91,7 +93,7 @@ export function LeaveMonthlyCalendar() {
     };
   }, [year, monthIdx]);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["leave-calendar", rangeStart, rangeEnd],
     queryFn: () => loadCalendarLeave(rangeStart, rangeEnd),
   });
@@ -138,11 +140,11 @@ export function LeaveMonthlyCalendar() {
             All approved &amp; pending leave across every staff group for the selected month.
           </CardDescription>
         </div>
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5">
           <Button variant="outline" size="sm" onClick={() => goto(-1)} aria-label="Previous month">
             <ChevronLeft className="h-4 w-4" />
           </Button>
-          <div className="min-w-[140px] text-center text-sm font-medium tabular-nums">
+          <div className="min-w-[114px] text-center text-sm font-medium tabular-nums">
             {MONTHS[monthIdx]} {year}
           </div>
           <Button variant="outline" size="sm" onClick={() => goto(1)} aria-label="Next month">
@@ -161,66 +163,75 @@ export function LeaveMonthlyCalendar() {
         </div>
       </CardHeader>
       <CardContent>
-        <Legend />
-        <div className="mt-3 grid grid-cols-7 gap-1 text-[10px] uppercase tracking-wide text-muted-foreground">
-          {WEEKDAYS.map((w) => (
-            <div key={w} className="text-center">
-              {w}
+        {error ? (
+          <QueryErrorNotice what="monthly leave" error={error} onRetry={() => void refetch()} />
+        ) : isLoading ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            Loading leave…
+          </p>
+        ) : (
+          <>
+            <Legend />
+            <div className="mt-3 grid grid-cols-7 gap-1 text-[10px] uppercase tracking-wide text-muted-foreground">
+              {WEEKDAYS.map((w) => (
+                <div key={w} className="text-center">
+                  {w}
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-        <div className="mt-1 grid grid-cols-7 gap-1">
-          {gridDays.map((d) => {
-            const iso = toISODateLocal(d);
-            const inMonth = d.getMonth() === firstOfMonth.getMonth();
-            const entries = byDay.get(iso) ?? [];
-            const isToday = iso === todayISO;
-            const visible = entries.slice(0, 4);
-            const extra = entries.length - visible.length;
-            return (
-              <div
-                key={iso}
-                className={cn(
-                  "min-h-[64px] rounded-md border p-1 text-xs sm:min-h-[88px]",
-                  inMonth ? "bg-card" : "bg-muted/30 text-muted-foreground",
-                  isToday && "ring-2 ring-primary",
-                )}
-                title={
-                  entries.length
-                    ? entries.map((e) => `${e.staffName} — ${e.type} (${e.status})`).join("\n")
-                    : undefined
-                }
-              >
-                <div className="flex items-center justify-between">
-                  <span className={cn("font-medium tabular-nums", isToday && "text-primary")}>
-                    {d.getDate()}
-                  </span>
-                  {entries.length > 0 && (
-                    <span className="text-[10px] text-muted-foreground">{entries.length}</span>
-                  )}
-                </div>
-                <div className="mt-1 space-y-0.5">
-                  {visible.map((e, i) => (
-                    <div
-                      key={`${e.staffId}-${e.startDate}-${i}`}
-                      className={cn(
-                        "truncate rounded border px-1 py-px text-[10px] leading-tight",
-                        chipClass(e.type, e.status),
+            <div className="mt-1 grid grid-cols-7 gap-1">
+              {gridDays.map((d) => {
+                const iso = toISODateLocal(d);
+                const inMonth = d.getMonth() === firstOfMonth.getMonth();
+                const entries = byDay.get(iso) ?? [];
+                const isToday = iso === todayISO;
+                const visible = entries.slice(0, 4);
+                const extra = entries.length - visible.length;
+                return (
+                  <div
+                    key={iso}
+                    className={cn(
+                      "min-h-[64px] rounded-md border p-1 text-xs sm:min-h-[88px]",
+                      inMonth ? "bg-card" : "bg-muted/30 text-muted-foreground",
+                      isToday && "ring-2 ring-primary",
+                    )}
+                    title={
+                      entries.length
+                        ? entries.map((e) => `${e.staffName} — ${e.type} (${e.status})`).join("\n")
+                        : undefined
+                    }
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className={cn("font-medium tabular-nums", isToday && "text-primary")}>
+                        {d.getDate()}
+                      </span>
+                      {entries.length > 0 && (
+                        <span className="text-[10px] text-muted-foreground">{entries.length}</span>
                       )}
-                    >
-                      {e.staffName}
-                      {e.status === "pending" ? " ·" : ""}
                     </div>
-                  ))}
-                  {extra > 0 && (
-                    <div className="text-[10px] text-muted-foreground">+{extra} more</div>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-        {isLoading && <div className="mt-3 text-xs text-muted-foreground">Loading leave…</div>}
+                    <div className="mt-1 space-y-0.5">
+                      {visible.map((e, i) => (
+                        <div
+                          key={`${e.staffId}-${e.startDate}-${i}`}
+                          className={cn(
+                            "truncate rounded border px-1 py-px text-[10px] leading-tight",
+                            chipClass(e.type, e.status),
+                          )}
+                        >
+                          {e.staffName}
+                          {e.status === "pending" ? " ·" : ""}
+                        </div>
+                      ))}
+                      {extra > 0 && (
+                        <div className="text-[10px] text-muted-foreground">+{extra} more</div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
       </CardContent>
     </Card>
   );

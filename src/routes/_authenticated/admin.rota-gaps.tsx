@@ -1,6 +1,6 @@
-import {useLondonToday} from "@/hooks/use-london-today";
-import {QueryErrorNotice} from "@/components/query-state-notice";
-import {pagedRows} from "@/lib/paged-select";
+import { useLondonToday } from "@/hooks/use-london-today";
+import { QueryErrorNotice } from "@/components/query-state-notice";
+import { pagedRows } from "@/lib/paged-select";
 import { PageHeader } from "@/components/page-header";
 import { createFileRoute, Link, Navigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
@@ -79,14 +79,15 @@ function RotaGapsPage() {
   const [sourceOpen, setSourceOpen] = useState(false);
   const [rotaUrlDraft, setRotaUrlDraft] = useState("");
 
-  const canRead=!loading&&hasRole("admin");
-const todayKey=useLondonToday();
-const settingsQ = useQuery({enabled:canRead,
+  const canRead = !loading && hasRole("admin");
+  const todayKey = useLondonToday();
+  const settingsQ = useQuery({
+    enabled: canRead,
     queryKey: ["clwrota-settings"],
     queryFn: () => fetchSettings(),
   });
-  const settingsReady=!!settingsQ.data && !settingsQ.error;
-const currentRotaUrl = settingsQ.data?.settings?.rota_report_url ?? "";
+  const settingsReady = !!settingsQ.data && !settingsQ.error;
+  const currentRotaUrl = settingsQ.data?.settings?.rota_report_url ?? "";
   const hasApiKey = settingsQ.data?.hasApiKey ?? false;
   const hasBaseUrl = settingsQ.data?.hasBaseUrl ?? false;
 
@@ -98,8 +99,9 @@ const currentRotaUrl = settingsQ.data?.settings?.rota_report_url ?? "";
 
   const saveSourceMut = useMutation({
     mutationFn: async () => {
-      if(!settingsReady||settingsQ.isFetching) throw new Error("Wait for CLWRota settings to finish loading.");
-const next = rotaUrlDraft.trim();
+      if (!settingsReady || settingsQ.isFetching)
+        throw new Error("Wait for CLWRota settings to finish loading.");
+      const next = rotaUrlDraft.trim();
       // Preserve every other CLWRota setting; only swap the rota URL.
       const s = settingsQ.data?.settings;
       await saveSettings({
@@ -128,13 +130,24 @@ const next = rotaUrlDraft.trim();
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const { data, isLoading,error:gapsError,refetch:retryGaps }=useQuery({enabled:canRead,
-    queryKey: ["rota-gaps", windowChoice,todayKey],
+  const {
+    data,
+    isLoading,
+    error: gapsError,
+    refetch: retryGaps,
+  } = useQuery({
+    enabled: canRead,
+    queryKey: ["rota-gaps", windowChoice, todayKey],
     queryFn: async () => {
       const today = todayKey;
-      const since = windowChoice === "rotation" ? null : addDaysISO(today, 1-parseInt(windowChoice));
+      const since =
+        windowChoice === "rotation" ? null : addDaysISO(today, 1 - parseInt(windowChoice));
 
-      const {data:trainees}=await pagedRows("profiles","id, full_name, grade, training_level, start_date, rotation_end_date, ltft_days_off",{filter:q=>q.eq("active",true),order:["full_name","id"]});
+      const { data: trainees } = await pagedRows(
+        "profiles",
+        "id, full_name, grade, training_level, start_date, rotation_end_date, ltft_days_off",
+        { filter: (q) => q.eq("active", true), order: ["full_name", "id"] },
+      );
 
       const ids = (trainees ?? []).map((t) => t.id);
       if (!ids.length) return { trainees: [], datesByStaff: new Map<string, Set<string>>(), today };
@@ -150,10 +163,12 @@ const next = rotaUrlDraft.trim();
           let q = supabase
             .from("rota_assignments")
             .select("staff_id, session_date, session")
-            .in("staff_id", ids).lte("session_date",today)
+            .in("staff_id", ids)
+            .lte("session_date", today)
             .order("session_date", { ascending: true })
             .order("staff_id", { ascending: true })
-            .order("session", { ascending: true }).order("id")
+            .order("session", { ascending: true })
+            .order("id")
             .range(from, to);
           if (since) q = q.gte("session_date", since);
           return q;
@@ -296,7 +311,11 @@ const next = rotaUrlDraft.trim();
       // we can compute a "gaps filled" delta once the post-sync refetch
       // lands. The current query cache already reflects every prior range
       // in this run because we await the invalidation below.
-      const beforeSnap = queryClient.getQueryData<GapSnapshot>(["rota-gaps", windowChoice,todayKey]);
+      const beforeSnap = queryClient.getQueryData<GapSnapshot>([
+        "rota-gaps",
+        windowChoice,
+        todayKey,
+      ]);
       const gapsBefore = beforeSnap
         ? countSyncMissingInSpan(beforeSnap, startISO, endISO)
         : undefined;
@@ -393,10 +412,14 @@ const next = rotaUrlDraft.trim();
       // `invalidateQueries` alone does not guarantee in every scenario.
       await queryClient.invalidateQueries({ queryKey: ["rota-gaps"] });
       await queryClient.refetchQueries({
-        queryKey: ["rota-gaps", windowChoice,todayKey],
+        queryKey: ["rota-gaps", windowChoice, todayKey],
         type: "active",
       });
-      const afterSnap = queryClient.getQueryData<GapSnapshot>(["rota-gaps", windowChoice,todayKey]);
+      const afterSnap = queryClient.getQueryData<GapSnapshot>([
+        "rota-gaps",
+        windowChoice,
+        todayKey,
+      ]);
       if (afterSnap && gapsBefore != null) {
         const gapsAfter = countSyncMissingInSpan(afterSnap, startISO, endISO);
         entry.gapsAfter = gapsAfter;
@@ -467,7 +490,7 @@ const next = rotaUrlDraft.trim();
     setProgress({ running: false, current: targets.length, total: targets.length, perRange });
     await queryClient.invalidateQueries({ queryKey: ["rota-gaps"] });
     await queryClient.refetchQueries({
-      queryKey: ["rota-gaps", windowChoice,todayKey],
+      queryKey: ["rota-gaps", windowChoice, todayKey],
       type: "active",
     });
   }
@@ -515,7 +538,9 @@ const next = rotaUrlDraft.trim();
         }
       />
 
-      {gapsError?<QueryErrorNotice what="rota gaps" error={gapsError} onRetry={()=>void retryGaps()}/>:isLoading ? (
+      {gapsError ? (
+        <QueryErrorNotice what="rota gaps" error={gapsError} onRetry={() => void retryGaps()} />
+      ) : isLoading ? (
         <div className="text-sm text-muted-foreground">Scanning rotas…</div>
       ) : (
         <>
@@ -542,22 +567,32 @@ const next = rotaUrlDraft.trim();
                   to fill the newly-covered dates.
                 </p>
               </div>
-              {settingsQ.error?<QueryErrorNotice what="CLWRota settings" error={settingsQ.error} onRetry={()=>void settingsQ.refetch()}/>:!settingsReady?<p role="status">Loading CLWRota settings…</p>: <div className="flex flex-wrap items-center gap-2 text-xs">
-                <Badge variant={hasApiKey ? "default" : "destructive"}>
-                  API key {hasApiKey ? "set" : "missing"}
-                </Badge>
-                <Badge variant={hasBaseUrl ? "default" : "destructive"}>
-                  Base URL {hasBaseUrl ? "set" : "missing"}
-                </Badge>
-                <Badge variant={currentRotaUrl ? "default" : "destructive"}>
-                  Rota URL {currentRotaUrl ? "set" : "missing"}
-                </Badge>
-                <Button size="sm" variant="outline" onClick={() => setSourceOpen((v) => !v)}>
-                  {sourceOpen ? "Hide" : "Edit"}
-                </Button>
-              </div>}
-</CardHeader>
-{settingsReady && sourceOpen && (
+              {settingsQ.error ? (
+                <QueryErrorNotice
+                  what="CLWRota settings"
+                  error={settingsQ.error}
+                  onRetry={() => void settingsQ.refetch()}
+                />
+              ) : !settingsReady ? (
+                <p role="status">Loading CLWRota settings…</p>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <Badge variant={hasApiKey ? "default" : "destructive"}>
+                    API key {hasApiKey ? "set" : "missing"}
+                  </Badge>
+                  <Badge variant={hasBaseUrl ? "default" : "destructive"}>
+                    Base URL {hasBaseUrl ? "set" : "missing"}
+                  </Badge>
+                  <Badge variant={currentRotaUrl ? "default" : "destructive"}>
+                    Rota URL {currentRotaUrl ? "set" : "missing"}
+                  </Badge>
+                  <Button size="sm" variant="outline" onClick={() => setSourceOpen((v) => !v)}>
+                    {sourceOpen ? "Hide" : "Edit"}
+                  </Button>
+                </div>
+              )}
+            </CardHeader>
+            {settingsReady && sourceOpen && (
               <CardContent className="space-y-3 border-t pt-3 text-sm">
                 <div className="space-y-1">
                   <label className="text-xs font-medium text-muted-foreground">
@@ -581,7 +616,10 @@ const next = rotaUrlDraft.trim();
                     size="sm"
                     onClick={() => saveSourceMut.mutate()}
                     disabled={
-                      !settingsReady||settingsQ.isFetching||saveSourceMut.isPending || rotaUrlDraft.trim() === currentRotaUrl.trim()
+                      !settingsReady ||
+                      settingsQ.isFetching ||
+                      saveSourceMut.isPending ||
+                      rotaUrlDraft.trim() === currentRotaUrl.trim()
                     }
                   >
                     {saveSourceMut.isPending ? "Saving…" : "Save URL"}
@@ -593,7 +631,10 @@ const next = rotaUrlDraft.trim();
                       setRotaUrlDraft(currentRotaUrl);
                     }}
                     disabled={
-                      !settingsReady||settingsQ.isFetching||saveSourceMut.isPending || rotaUrlDraft.trim() === currentRotaUrl.trim()
+                      !settingsReady ||
+                      settingsQ.isFetching ||
+                      saveSourceMut.isPending ||
+                      rotaUrlDraft.trim() === currentRotaUrl.trim()
                     }
                   >
                     Revert

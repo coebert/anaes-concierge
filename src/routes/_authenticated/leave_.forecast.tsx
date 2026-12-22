@@ -1,3 +1,7 @@
+import { useLondonToday } from "@/hooks/use-london-today";
+import { QueryErrorNotice } from "@/components/query-state-notice";
+import { isoWeekStart } from "@/features/clwrota/week-status-core";
+import { addDaysIso } from "@/features/leave/leave-count";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -5,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ClipboardList, ChevronLeft, ChevronRight, AlertTriangle } from "lucide-react";
-import { todayISO, addDaysISO, formatDateGB, cn } from "@/lib/utils";
+import { formatDateGB, cn } from "@/lib/utils";
 import {
   loadLeavePressure,
   pressureColor,
@@ -22,21 +26,22 @@ export const Route = createFileRoute("/_authenticated/leave_/forecast")({
 const WEEKS_VISIBLE = 16;
 
 function LeaveForecastPage() {
+  const today = useLondonToday();
   const [offsetWeeks, setOffsetWeeks] = useState(0);
 
   // Start window on the Monday of "today + offset weeks".
   const { rangeStart, rangeEnd } = useMemo(() => {
-    const start = addDaysISO(offsetWeeks * 7);
-    const end = addDaysISO(offsetWeeks * 7 + WEEKS_VISIBLE * 7 - 1);
+    const start = addDaysIso(isoWeekStart(today), offsetWeeks * 7);
+    const end = addDaysIso(start, WEEKS_VISIBLE * 7 - 1);
     return { rangeStart: start, rangeEnd: end };
-  }, [offsetWeeks]);
+  }, [offsetWeeks, today]);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["leave-pressure", rangeStart, rangeEnd],
     queryFn: () => loadLeavePressure(rangeStart, rangeEnd),
   });
 
-  const days = data?.days ?? [];
+  const days = useMemo(() => data?.days ?? [], [data]);
   const weeks = data?.weeks ?? [];
 
   // Overall peak for colour scaling.
@@ -80,8 +85,7 @@ function LeaveForecastPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Leave pressure forecast</h1>
           <p className="text-sm text-muted-foreground">
-            Approved + pending leave across the next {WEEKS_VISIBLE} weeks. Use this to spot surge
-            weeks before they bite.
+            Approved and pending leave over {WEEKS_VISIBLE} weeks, starting on Monday.
           </p>
         </div>
         <Badge variant="secondary">
@@ -111,128 +115,134 @@ function LeaveForecastPage() {
 
       <LeaveMonthlyCalendar />
 
-      {/* Heatmap */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Weekly heatmap</CardTitle>
-          <CardDescription>
-            Each cell shows the number of staff on leave that weekday. Hover for names. Peak this
-            window: {peak}.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {isLoading ? (
-            <PageLoading />
-          ) : (
-            <div className="space-y-1.5">
-              <div className="grid grid-cols-[110px_repeat(5,minmax(0,1fr))] gap-1 text-[10px] uppercase tracking-wide text-muted-foreground">
-                <div />
-                <div className="text-center">Mon</div>
-                <div className="text-center">Tue</div>
-                <div className="text-center">Wed</div>
-                <div className="text-center">Thu</div>
-                <div className="text-center">Fri</div>
-              </div>
-              {weekGroups.map(({ wk, ds }) => (
-                <div key={wk} className="grid grid-cols-[110px_repeat(5,minmax(0,1fr))] gap-1">
-                  <div className="flex items-center px-2 text-xs text-muted-foreground">
-                    w/c {formatDateGB(wk)}
+      {error ? (
+        <QueryErrorNotice what="the leave forecast" error={error} onRetry={() => void refetch()} />
+      ) : isLoading ? (
+        <PageLoading />
+      ) : (
+        <>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Weekly heatmap</CardTitle>
+              <CardDescription>
+                Each cell shows the number of staff on leave that weekday. Hover for names. Peak
+                this window: {peak}.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {
+                <div className="space-y-1.5">
+                  <div className="grid grid-cols-[110px_repeat(5,minmax(0,1fr))] gap-1 text-[10px] uppercase tracking-wide text-muted-foreground">
+                    <div />
+                    <div className="text-center">Mon</div>
+                    <div className="text-center">Tue</div>
+                    <div className="text-center">Wed</div>
+                    <div className="text-center">Thu</div>
+                    <div className="text-center">Fri</div>
                   </div>
-                  {[1, 2, 3, 4, 5].map((dow) => {
-                    const cell = ds.find(
-                      (d) => new Date(d.date + "T00:00:00Z").getUTCDay() === dow,
-                    );
-                    if (!cell) return <div key={dow} className="h-9 rounded bg-muted/20" />;
+                  {weekGroups.map(({ wk, ds }) => (
+                    <div key={wk} className="grid grid-cols-[110px_repeat(5,minmax(0,1fr))] gap-1">
+                      <div className="flex items-center px-2 text-xs text-muted-foreground">
+                        w/c {formatDateGB(wk)}
+                      </div>
+                      {[1, 2, 3, 4, 5].map((dow) => {
+                        const cell = ds.find(
+                          (d) => new Date(d.date + "T00:00:00Z").getUTCDay() === dow,
+                        );
+                        if (!cell) return <div key={dow} className="h-9 rounded bg-muted/20" />;
+                        return (
+                          <div
+                            key={dow}
+                            title={`${formatDateGB(cell.date)}\n${cell.total} on leave${cell.names.length ? `\n${cell.names.join(", ")}` : ""}`}
+                            className={cn(
+                              "flex h-9 items-center justify-center rounded text-xs font-medium",
+                              pressureColor(cell.total, peak || 1),
+                            )}
+                          >
+                            {cell.total > 0 ? cell.total : ""}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ))}
+                  <LegendBar peak={peak} />
+                </div>
+              }
+            </CardContent>
+          </Card>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            {/* Top weeks */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4 text-warning" />
+                  Highest-pressure weeks
+                </CardTitle>
+                <CardDescription>Sorted by total weekday-staff-days lost.</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                {topWeeks.length === 0 && (
+                  <div className="text-sm text-muted-foreground">
+                    No leave booked in this window.
+                  </div>
+                )}
+                {topWeeks.map((w) => (
+                  <div
+                    key={w.weekStart}
+                    className="flex items-center justify-between rounded-md border p-2 text-sm"
+                  >
+                    <div>
+                      <div className="font-medium">w/c {formatDateGB(w.weekStart)}</div>
+                      <div className="text-xs text-muted-foreground">
+                        Peak {w.peak} on {formatDateGB(w.peakDay)}
+                      </div>
+                    </div>
+                    <Badge variant={w.peak >= peak * 0.65 ? "destructive" : "secondary"}>
+                      {w.total} off-days
+                    </Badge>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+
+            {/* Grade mix */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <ClipboardList className="h-4 w-4" />
+                  By staff group
+                </CardTitle>
+                <CardDescription>Total off-days across the visible window.</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                {Object.entries(gradeTotals).length === 0 && (
+                  <div className="text-sm text-muted-foreground">No data.</div>
+                )}
+                {Object.entries(gradeTotals)
+                  .sort((a, b) => b[1] - a[1])
+                  .map(([grade, n]) => {
+                    const total = Object.values(gradeTotals).reduce((a, b) => a + b, 0) || 1;
+                    const pct = Math.round((n / total) * 100);
                     return (
-                      <div
-                        key={dow}
-                        title={`${formatDateGB(cell.date)}\n${cell.total} on leave${cell.names.length ? `\n${cell.names.join(", ")}` : ""}`}
-                        className={cn(
-                          "flex h-9 items-center justify-center rounded text-xs font-medium",
-                          pressureColor(cell.total, peak || 1),
-                        )}
-                      >
-                        {cell.total > 0 ? cell.total : ""}
+                      <div key={grade} className="space-y-1">
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="capitalize">{grade}</span>
+                          <span className="text-muted-foreground">
+                            {n} ({pct}%)
+                          </span>
+                        </div>
+                        <div className="h-2 overflow-hidden rounded bg-muted">
+                          <div className="h-full bg-primary" style={{ width: `${pct}%` }} />
+                        </div>
                       </div>
                     );
                   })}
-                </div>
-              ))}
-              <LegendBar peak={peak} />
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        {/* Top weeks */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 text-warning" />
-              Highest-pressure weeks
-            </CardTitle>
-            <CardDescription>Sorted by total weekday-staff-days lost.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {topWeeks.length === 0 && (
-              <div className="text-sm text-muted-foreground">No leave booked in this window.</div>
-            )}
-            {topWeeks.map((w) => (
-              <div
-                key={w.weekStart}
-                className="flex items-center justify-between rounded-md border p-2 text-sm"
-              >
-                <div>
-                  <div className="font-medium">w/c {formatDateGB(w.weekStart)}</div>
-                  <div className="text-xs text-muted-foreground">
-                    Peak {w.peak} on {formatDateGB(w.peakDay)}
-                  </div>
-                </div>
-                <Badge variant={w.peak >= peak * 0.65 ? "destructive" : "secondary"}>
-                  {w.total} off-days
-                </Badge>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-
-        {/* Grade mix */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
-              <ClipboardList className="h-4 w-4" />
-              By staff group
-            </CardTitle>
-            <CardDescription>Total off-days across the visible window.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {Object.entries(gradeTotals).length === 0 && (
-              <div className="text-sm text-muted-foreground">No data.</div>
-            )}
-            {Object.entries(gradeTotals)
-              .sort((a, b) => b[1] - a[1])
-              .map(([grade, n]) => {
-                const total = Object.values(gradeTotals).reduce((a, b) => a + b, 0) || 1;
-                const pct = Math.round((n / total) * 100);
-                return (
-                  <div key={grade} className="space-y-1">
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="capitalize">{grade}</span>
-                      <span className="text-muted-foreground">
-                        {n} ({pct}%)
-                      </span>
-                    </div>
-                    <div className="h-2 overflow-hidden rounded bg-muted">
-                      <div className="h-full bg-primary" style={{ width: `${pct}%` }} />
-                    </div>
-                  </div>
-                );
-              })}
-          </CardContent>
-        </Card>
-      </div>
-
+              </CardContent>
+            </Card>
+          </div>
+        </>
+      )}
       <div className="text-xs text-muted-foreground">
         <Link to="/leave" className="underline">
           Back to leave
