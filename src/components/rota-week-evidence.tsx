@@ -1,15 +1,8 @@
+import { weekEvidence } from "@/features/duties/week-evidence";
 import { useQuery } from "@tanstack/react-query";
 import { isoWeekStart } from "@/features/clwrota/week-status-core";
-import {
-  loadImportCoverage,
-  buildImportCoverageTimeline,
-  importWeekLabel,
-} from "@/features/audit/rota-sync-coverage";
-import {
-  loadWeekStatus,
-  buildWeekStatusTimeline,
-  WEEK_STATUS_LABEL,
-} from "@/features/audit/rota-week-status";
+import { importWeekLabel } from "@/features/audit/rota-sync-coverage";
+import { WEEK_STATUS_LABEL } from "@/features/audit/rota-week-status";
 import { formatDateTimeGB, formatDateGB } from "@/lib/utils";
 import { QueryErrorNotice } from "@/components/query-state-notice";
 
@@ -25,30 +18,7 @@ export function RotaWeekEvidence({
 }) {
   // A Sunday night can continue into the first day of the displayed week.
   const evidenceStart = previousNight ?? start;
-  const query = useQuery({
-    queryKey: ["week-evidence", evidenceStart, end],
-    queryFn: async () => {
-      const [coverage, publication] = await Promise.all([
-        loadImportCoverage(evidenceStart, end),
-        loadWeekStatus(evidenceStart, end),
-      ]);
-      const range = { rangeStart: evidenceStart, rangeEnd: end, now: new Date() };
-      const imports = buildImportCoverageTimeline({ ...range, ...coverage });
-      const statuses = buildWeekStatusTimeline({ ...range, ...publication });
-      return imports.weeks.map((week) => {
-        const source = statuses.byWeek.get(week.weekStart);
-        const verify =
-          week.state !== "current" ||
-          source?.status !== "published" ||
-          source.stale ||
-          !source.observedAt ||
-          !Number.isFinite(Date.parse(source.observedAt));
-        return { week, source, verify };
-      });
-    },
-    retry: false,
-    refetchInterval: 300000,
-  });
+  const query = useQuery(weekEvidence(evidenceStart, end));
   if (query.error)
     return (
       <QueryErrorNotice
