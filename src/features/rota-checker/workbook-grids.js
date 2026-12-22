@@ -154,7 +154,7 @@ export function readMappedSheet(sheet, metadata, config, definitions) {
     }
     for (const ref of config.notes ?? []) {
       const date = dates.get(ref.row);
-      const match = /^\s*([\p{L}][\p{L} .’'\-]{0,99}?)\s*\(\s*night\s*\)\s*$/iu.exec(
+      const match = /^\s*([\p{L}][\p{L} .’'-]{0,99}?)\s*\(\s*night\s*\)\s*$/iu.exec(
         sheet.grid[ref.row]?.[ref.column],
       );
       if (date && match && !invalid.has(ref.address))
