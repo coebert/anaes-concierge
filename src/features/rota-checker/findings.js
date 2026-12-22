@@ -24,6 +24,7 @@ function nextStep(issue) {
     );
   const actions = {
     not_on_call: "Check the request with the trainee before confirming the on-call allocation.",
+    night_cover: "Check both sheets and confirm the duty times. Arrange a separate eligible doctor for each uncovered role, then check again.",
     service_cover:
       "Check the preceding night and any missing duties, then arrange cover from the required group.",
     working_days: "Break up the run of duties and check recovery time before the next shift.",
@@ -116,7 +117,7 @@ export function presentFindings(report) {
         explanation,
         action: nextStep(issue),
         personName:
-          issue.rule === "service_cover"
+          issue.rule === "service_cover" || issue.rule === "night_cover"
             ? "Department"
             : (people.get(issue.personId) ?? "Workbook"),
         title: RULES[issue.rule]?.label ?? "Workbook review",

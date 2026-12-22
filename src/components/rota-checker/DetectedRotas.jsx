@@ -79,6 +79,9 @@ export default function DetectedRotas({
           <>The colour key sets the times for {count("colourDays")} duties.</>
         )}
       </p>
+      <p className="rounded-md bg-muted/60 p-3 text-sm"><strong>Night cover is always checked.</strong>{" "}
+        Each night needs an SHO and a separate SpR from 20:00 to 08:30. Red senior duties and named (Night) entries indicate SHO cover. Repeated entries count once.
+      </p>
       <div className="space-y-2 text-sm">
         <h3 className="font-semibold">Times used for this check</h3>
         {[...times].map(([time, codes]) => (
@@ -201,7 +204,7 @@ export default function DetectedRotas({
             )}
           {checkbox(
             "confirmGroups",
-            "Confirm rota groups for cover and swaps. " +
+            "Confirm rota groups for swaps and the wider out-of-hours check. " +
               sheets
                 .map((s) => s.name + " = " + (s.group === "sho" ? "SHO" : "registrar"))
                 .join(", ") +

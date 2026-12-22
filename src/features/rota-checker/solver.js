@@ -167,7 +167,8 @@ export function practicalRemedy(issue, report) {
       issue.refs?.map((p) => p.sheet + "!" + p.address).join(", ") ??
       "the highlighted duty";
   let description;
-  if (issue.rule === "service_cover")
+  if(issue.rule==="night_cover")description=issue.message+" Verify both sheets, assign separate eligible night staff and recheck the rota.";
+  else if (issue.rule === "service_cover")
     description =
       issue.message +
       " Check the preceding night and any omitted sheets. Arrange eligible " +
