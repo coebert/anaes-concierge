@@ -110,8 +110,12 @@ export function calendarLeaveDays(ranges: readonly LeaveRange[], clip: DateWindo
   const covered = new Set<string>();
   for (const row of ranges) {
     const start = row.start_date > clip.start ? row.start_date : clip.start;
-    for(let day = start; day <= row.end_date && day < clip.endExclusive; day = addDaysIso(day, 1)){
-      for (const half of leaveHalvesOn(row,day)) covered.add(day + half);
+    for (
+      let day = start;
+      day <= row.end_date && day < clip.endExclusive;
+      day = addDaysIso(day, 1)
+    ) {
+      for (const half of leaveHalvesOn(row, day)) covered.add(day + half);
     }
   }
   return covered.size / 2;

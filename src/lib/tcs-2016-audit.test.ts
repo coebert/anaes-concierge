@@ -289,49 +289,70 @@ describe("auditTcs2016 — Phase 1 accuracy improvements", () => {
   });
 });
 
-describe("approved leave reconciliation",()=>{
-  const leave={status:"approved", start_date:"2026-05-20",end_date:"2026-05-29"};
-  const days = [20,21,22,25,26,27,28,29].map(n=>"2026-05-"+n);
-  const theatre=days.flatMap(d=>[mk(d,"am"),mk(d,"pm")]);
-  it("excludes both halves on leave before all rules, even across a weekend",()=>{
-    const r=auditTcs2016(theatre,{leaveRequests:[leave]});
-    expect(r).toMatchObject({overall:"insufficient_data",totalHours:0,totalShifts:0,shifts:[]});
+describe("approved leave reconciliation", () => {
+  const leave = { status: "approved", start_date: "2026-05-20", end_date: "2026-05-29" };
+  const days = [20, 21, 22, 25, 26, 27, 28, 29].map((n) => "2026-05-" + n);
+  const theatre = days.flatMap((d) => [mk(d, "am"), mk(d, "pm")]);
+  it("excludes both halves on leave before all rules, even across a weekend", () => {
+    const r = auditTcs2016(theatre, { leaveRequests: [leave] });
+    expect(r).toMatchObject({
+      overall: "insufficient_data",
+      totalHours: 0,
+      totalShifts: 0,
+      shifts: [],
+    });
     expect(r.leaveOverlaps).toHaveLength(16);
-    expect(r.rules.some(x=>x.status==="fail")).toBe(false);
+    expect(r.rules.some((x) => x.status === "fail")).toBe(false);
     expect(r.rules[0].detail).toContain("approved leave");
-    const mixed=auditTcs2016([...theatre,mk("2026-06-01","am")],{leaveRequests:[leave]});
+    const mixed = auditTcs2016([...theatre, mk("2026-06-01", "am")], { leaveRequests: [leave] });
     expect(mixed.totalHours).toBe(5);
-    for(const rule of mixed.rules)
-      expect(rule.evidence?.shifts.every(s=>s.date==="2026-06-01")??true).toBe(true);
+    for (const rule of mixed.rules)
+      expect(rule.evidence?.shifts.every((s) => s.date === "2026-06-01") ?? true).toBe(true);
   });
-  it("never joins two working weeks through weekend leave alone",()=>{
-    const r=auditTcs2016(theatre,{leaveDates:new Set(["2026-05-23","2026-05-24"])});
+  it("never joins two working weeks through weekend leave alone", () => {
+    const r = auditTcs2016(theatre, { leaveDates: new Set(["2026-05-23", "2026-05-24"]) });
     expect(r.totalHours).toBe(80);
-    const rule=r.rules.find(x=>x.id==="max_7_consec_days");
+    const rule = r.rules.find((x) => x.id === "max_7_consec_days");
     expect(rule?.status).toBe("pass");
-    expect(rule?.evidence?.shifts.map(s=>s.date)).toEqual(days.slice(3));
+    expect(rule?.evidence?.shifts.map((s) => s.date)).toEqual(days.slice(3));
   });
-  it("respects partial boundaries, overlapping approvals and ignores requests that are not approved",()=>{
-    const partial={...leave,half_day_start:"pm",half_day_end:"am"};
-    const r=auditTcs2016(theatre,{leaveRequests:[partial,partial,{...leave,status:"pending"},{...leave,status:"cancelled"}],windowStartISO:"2026-05-01",windowEndISO:"2026-06-30"});
+  it("respects partial boundaries, overlapping approvals and ignores requests that are not approved", () => {
+    const partial = { ...leave, half_day_start: "pm", half_day_end: "am" };
+    const r = auditTcs2016(theatre, {
+      leaveRequests: [
+        partial,
+        partial,
+        { ...leave, status: "pending" },
+        { ...leave, status: "cancelled" },
+      ],
+      windowStartISO: "2026-05-01",
+      windowEndISO: "2026-06-30",
+    });
     expect(r.totalHours).toBe(10);
-    expect(r.shifts.map(s=>[s.date,s.session])).toEqual([[days[0],"am"],[days[7],"pm"]]);
-    expect(r.rules.find(x=>x.id==="avg_48h")?.detail).toContain("excluded 9 leave days");
+    expect(r.shifts.map((s) => [s.date, s.session])).toEqual([
+      [days[0], "am"],
+      [days[7], "pm"],
+    ]);
+    expect(r.rules.find((x) => x.id === "avg_48h")?.detail).toContain("excluded 9 leave days");
   });
-  it("keeps a night starting before leave for review and excludes a night starting during it",()=>{
-    const r=auditTcs2016([mk("2026-05-19","night"),mk("2026-05-20","night")],{leaveRequests:[leave]});
+  it("keeps a night starting before leave for review and excludes a night starting during it", () => {
+    const r = auditTcs2016([mk("2026-05-19", "night"), mk("2026-05-20", "night")], {
+      leaveRequests: [leave],
+    });
     expect(r.totalHours).toBe(11);
-    expect(r.leaveOverlaps.map(a=>a.excluded)).toEqual([false,true]);
+    expect(r.leaveOverlaps.map((a) => a.excluded)).toEqual([false, true]);
   });
-  it("counts genuine work on both sides of midnight once per date and once per shift",()=>{
-    const r=auditTcs2016([20,21,22,23,24,25,26].map(n=>mk("2026-05-"+n,n===26?"night":"am")));
-    const rule=r.rules.find(x=>x.id==="max_7_consec_days");
+  it("counts genuine work on both sides of midnight once per date and once per shift", () => {
+    const r = auditTcs2016(
+      [20, 21, 22, 23, 24, 25, 26].map((n) => mk("2026-05-" + n, n === 26 ? "night" : "am")),
+    );
+    const rule = r.rules.find((x) => x.id === "max_7_consec_days");
     expect(rule?.status).toBe("fail");
     expect(rule?.evidence?.windowEnd).toBe("2026-05-27");
     expect(rule?.evidence?.shifts).toHaveLength(7);
   });
-  it("does not count future sessions beyond the stated window",()=>{
-    expect(auditTcs2016(theatre,{windowEndISO:days[2]}).totalHours).toBe(30);
+  it("does not count future sessions beyond the stated window", () => {
+    expect(auditTcs2016(theatre, { windowEndISO: days[2] }).totalHours).toBe(30);
   });
 });
 

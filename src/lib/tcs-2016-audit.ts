@@ -82,7 +82,7 @@ export type AuditResult = {
   /** Plain-language reasons this result is not definitive. */
   caveats: string[];
   /** Session-level conflicts, kept separate from working-hours findings. */
-  leaveOverlaps: Array<AuditAssignment & {excluded: boolean}>;
+  leaveOverlaps: Array<AuditAssignment & { excluded: boolean }>;
   totalShifts: number;
   totalHours: number;
   /** First / last shift date actually present in the data (may be narrower than the requested window). */
@@ -266,21 +266,24 @@ export function auditTcs2016(
   options: AuditOptions = {},
 ): AuditResult {
   const approved: LeaveRange[] = [
-    ...(options.leaveRequests ?? []).filter(l=>l.status === "approved"),
-    ...Array.from(options.leaveDates ?? [], d=>({start_date:d, end_date:d})),
+    ...(options.leaveRequests ?? []).filter((l) => l.status === "approved"),
+    ...Array.from(options.leaveDates ?? [], (d) => ({ start_date: d, end_date: d })),
   ];
   const ltftFraction = ltftWorkingWeekdays(options.ltftDaysOff) / 5;
   const leaveOverlaps: AuditResult["leaveOverlaps"] = [];
   // Resolve overlaps BEFORE merging AM/PM or deriving any hours, runs or rest.
   // Night duty starting before morning leave remains visible in the estimate.
   const working = assignments.filter((a) => {
-    if (!Object.hasOwn(SESSION_HOURS,a.session) ||
-        (options.windowStartISO && a.session_date < options.windowStartISO) ||
-        (options.windowEndISO && a.session_date > options.windowEndISO)) return false;
-    const start = a.session === "night" ? {...a, session:"pm" as const} : a;
-    const excluded = approved.some(l => touchesLeave(l, start));
-    if(excluded || (a.session==="night" && approved.some(l => touchesLeave(l,a)))) {
-      leaveOverlaps.push({...a,excluded});
+    if (
+      !Object.hasOwn(SESSION_HOURS, a.session) ||
+      (options.windowStartISO && a.session_date < options.windowStartISO) ||
+      (options.windowEndISO && a.session_date > options.windowEndISO)
+    )
+      return false;
+    const start = a.session === "night" ? { ...a, session: "pm" as const } : a;
+    const excluded = approved.some((l) => touchesLeave(l, start));
+    if (excluded || (a.session === "night" && approved.some((l) => touchesLeave(l, a)))) {
+      leaveOverlaps.push({ ...a, excluded });
     }
     return !excluded;
   });
@@ -355,7 +358,10 @@ export function auditTcs2016(
     1,
     Math.round((dateAtHour(refEndISO, 0) - dateAtHour(refStartISO, 0)) / MS_DAY) + 1,
   );
-  const leaveInWindow = calendarLeaveDays(approved, {start:refStartISO, endExclusive:addDaysIso(refEndISO,1)});
+  const leaveInWindow = calendarLeaveDays(approved, {
+    start: refStartISO,
+    endExclusive: addDaysIso(refEndISO, 1),
+  });
   const spanDays = Math.max(1, refSpanDaysRaw - leaveInWindow);
   const spanWeeks = spanDays / 7;
   const avgWeekly = totalHours / spanWeeks;
@@ -572,9 +578,9 @@ export function auditTcs2016(
   // R6 matches the Excel screen. Count every date with work, including
   // post-midnight hours. Never fill a gap from leave or LTFT metadata.
   const worked = new Set<string>();
-  for(const s of shifts) {
+  for (const s of shifts) {
     worked.add(s.date);
-    if (s.isNight) worked.add(addDaysIso(s.date,1));
+    if (s.isNight) worked.add(addDaysIso(s.date, 1));
   }
   const days = [...worked].sort();
   let runDays = 0;
@@ -614,9 +620,7 @@ export function auditTcs2016(
             windowStart: dayRunDates[0],
             windowEnd: dayRunDates[dayRunDates.length - 1],
             shifts: dayRunShifts,
-            notes: [
-              "Each calendar date with work counts once. A night shift can cover two dates.",
-            ],
+            notes: ["Each calendar date with work counts once. A night shift can cover two dates."],
           },
   });
 
@@ -729,7 +733,8 @@ export function auditTcs2016(
   // TCS limit. The contractual limit is max 7 consecutive days — R6.)
 
   const hasFail = rules.some((r) => r.status === "fail");
-  const hasIndeterminate = leaveOverlaps.length > 0 || rules.some((r) => r.status === "indeterminate");
+  const hasIndeterminate =
+    leaveOverlaps.length > 0 || rules.some((r) => r.status === "indeterminate");
   const overall: AuditOverall = hasFail
     ? "possible_breach"
     : hasIndeterminate

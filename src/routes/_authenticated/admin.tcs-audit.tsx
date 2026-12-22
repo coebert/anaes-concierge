@@ -372,7 +372,9 @@ function TcsAuditPage() {
                       </CardTitle>
                       {!audit.totalShifts && audit.leaveOverlaps.length ? (
                         <Badge variant="outline">Approved leave · no shifts to assess</Badge>
-                      ) : <OverallBadge overall={audit.overall} reason={reason} />}
+                      ) : (
+                        <OverallBadge overall={audit.overall} reason={reason} />
+                      )}
                     </div>
                     <p className="text-xs text-muted-foreground">
                       {audit.totalShifts} shift(s) · {audit.totalHours} h ·{" "}
@@ -382,7 +384,9 @@ function TcsAuditPage() {
                           ? `rotation starts ${formatDateGB(startISO)}`
                           : reason === "rotation_ended" && endISO
                             ? `rotation ended ${formatDateGB(endISO)}`
-                            : audit.leaveOverlaps.length ? "all sessions excluded for approved leave" : "no rota data synced for this trainee"}
+                            : audit.leaveOverlaps.length
+                              ? "all sessions excluded for approved leave"
+                              : "no rota data synced for this trainee"}
                       {audit.requestedWindowStart &&
                         audit.requestedWindowEnd &&
                         audit.windowStart &&
@@ -412,11 +416,13 @@ function TcsAuditPage() {
                             ))}
                           </ul>
                         )}
-                        {audit.totalShifts > 0 && <div className="grid gap-2 md:grid-cols-2">
-                          {audit.rules.map((r) => (
-                            <RuleCard key={r.id} rule={r} />
-                          ))}
-                        </div>}
+                        {audit.totalShifts > 0 && (
+                          <div className="grid gap-2 md:grid-cols-2">
+                            {audit.rules.map((r) => (
+                              <RuleCard key={r.id} rule={r} />
+                            ))}
+                          </div>
+                        )}
                         {audit.totalShifts > 0 && <AllSessionsDrilldown audit={audit} />}
                       </>
                     )}
@@ -431,25 +437,42 @@ function TcsAuditPage() {
   );
 }
 
-function LeaveReview({audit}: {audit: AuditResult}) {
-  const excluded = audit.leaveOverlaps.filter(a=>a.excluded).length;
+function LeaveReview({ audit }: { audit: AuditResult }) {
+  const excluded = audit.leaveOverlaps.filter((a) => a.excluded).length;
   const spill = audit.leaveOverlaps.length - excluded;
-  return <section className="rounded-md border bg-muted/30 p-3 text-sm">
-    <h3 className="font-semibold">Rota entries during approved leave</h3>
-    <p className="mt-1">
-      {excluded > 0 && <>Excluded {excluded} {excluded === 1 ? "session" : "sessions"} from all hours and rest checks. </>}
-      {spill > 0 && <>Kept {spill} overnight {spill === 1 ? "shift that started" : "shifts that started"} before leave and ran into the morning. </>}
-      Review any work that actually took place, including keeping-in-touch days.
-    </p>
-    <details className="mt-2">
-      <summary className="cursor-pointer text-primary">Review overlapping sessions ({audit.leaveOverlaps.length})</summary>
-      <ul className="mt-2 max-h-60 overflow-y-auto divide-y text-sm">
-        {audit.leaveOverlaps.map((a)=><li key={a.session_date+a.session} className="py-1">
-          {formatDateGB(a.session_date)} · {slotNames[a.session]} · {dutyName(a.duty_type)} · {a.excluded ? "Excluded" : "Counted · check finish time"}
-        </li>)}
-      </ul>
-    </details>
-  </section>;
+  return (
+    <section className="rounded-md border bg-muted/30 p-3 text-sm">
+      <h3 className="font-semibold">Rota entries during approved leave</h3>
+      <p className="mt-1">
+        {excluded > 0 && (
+          <>
+            Excluded {excluded} {excluded === 1 ? "session" : "sessions"} from all hours and rest
+            checks.{" "}
+          </>
+        )}
+        {spill > 0 && (
+          <>
+            Kept {spill} overnight {spill === 1 ? "shift that started" : "shifts that started"}{" "}
+            before leave and ran into the morning.{" "}
+          </>
+        )}
+        Review any work that actually took place, including keeping-in-touch days.
+      </p>
+      <details className="mt-2">
+        <summary className="cursor-pointer text-primary">
+          Review overlapping sessions ({audit.leaveOverlaps.length})
+        </summary>
+        <ul className="mt-2 max-h-60 overflow-y-auto divide-y text-sm">
+          {audit.leaveOverlaps.map((a) => (
+            <li key={a.session_date + a.session} className="py-1">
+              {formatDateGB(a.session_date)} · {slotNames[a.session]} · {dutyName(a.duty_type)} ·{" "}
+              {a.excluded ? "Excluded" : "Counted · check finish time"}
+            </li>
+          ))}
+        </ul>
+      </details>
+    </section>
+  );
 }
 
 type ReasonCode = "not_started" | "rotation_ended" | "no_sync" | null;
