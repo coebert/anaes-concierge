@@ -400,7 +400,10 @@ export function DashboardBody(props: DashboardBodyProps) {
                 </div>
                 <ul className="divide-y rounded-md border">
                   {summary.traineeSolo.map((p) => (
-                    <li key={p.id} className="flex flex-wrap items-center justify-between gap-1 px-3 py-2 text-sm">
+                    <li
+                      key={p.id}
+                      className="flex flex-wrap items-center justify-between gap-1 px-3 py-2 text-sm"
+                    >
                       <span>{p.full_name || "—"}</span>
                       {p.training_level && <Badge variant="secondary">{p.training_level}</Badge>}
                     </li>
