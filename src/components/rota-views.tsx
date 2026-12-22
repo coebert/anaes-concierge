@@ -1,4 +1,4 @@
-import {NightJumps} from "@/features/calendar/NightJumps";
+import { NightJumps } from "@/features/calendar/NightJumps";
 import CalendarJump from "@/features/calendar/CalendarJump";
 import { outOfHoursRows } from "@/features/calendar/out-of-hours";
 import { rotaDay, type ViewMode } from "@/features/calendar/navigation";
@@ -618,7 +618,11 @@ const LateCellContent = memo(function LateCellContent({ model }: { model: NightC
   }
   return (
     <div className="space-y-1">
-      {!!model.night?.concerns.length&&<p className="rounded border border-warning/50 bg-warning-muted p-1.5 text-xs font-semibold text-foreground">{model.night.concerns.join(" · ")}. Verify in CLWRota.</p>}
+      {!!model.night?.concerns.length && (
+        <p className="rounded border border-warning/50 bg-warning-muted p-1.5 text-xs font-semibold text-foreground">
+          {model.night.concerns.join(" · ")}. Verify in CLWRota.
+        </p>
+      )}
       {model.staff.map((s) => {
         const isConsultant = s.grade === "consultant";
         const isTrainee = s.grade === "trainee";
@@ -876,7 +880,7 @@ export function GlobalWeekGrid({
   // NHH has its own row which includes all slots.
   const lateQuery = useQuery({
     queryKey: ["night-oncall", startIso, endIso, "evening-night"],
-    refetchInterval:300000,
+    refetchInterval: 300000,
     queryFn: () =>
       drainPages(
         (from, to) =>
@@ -1274,7 +1278,12 @@ export function GlobalWeekGrid({
   return (
     <div className="min-w-0 space-y-3">
       <RotaWeekEvidence start={startIso} end={endIso} />
-      {lateOnly&&<NightJumps nights={lateRows.flatMap(row=>row.cells.flatMap(c=>c.night?[c.night]:[]))} grid={grid}/>} 
+      {lateOnly && (
+        <NightJumps
+          nights={lateRows.flatMap((row) => row.cells.flatMap((c) => (c.night ? [c.night] : [])))}
+          grid={grid}
+        />
+      )}
       <Card className="min-w-0 overflow-hidden">
         <CardContent className="p-0">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
@@ -1524,7 +1533,7 @@ export function GlobalWeekGrid({
                         colSpan={2}
                         className="min-w-52 max-w-72 border-b border-t border-r p-2 align-top focus:ring-2 focus:ring-inset focus:ring-ring"
                         data-night={c.night?.date}
-                        tabIndex={c.night?-1:undefined}
+                        tabIndex={c.night ? -1 : undefined}
                       >
                         <LateCellContent model={c} />
                       </td>
