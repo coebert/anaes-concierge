@@ -1,3 +1,6 @@
+import { rangeIssue, reportShortcuts } from "@/lib/report-dates";
+import { useLondonToday } from "@/hooks/use-london-today";
+import { addDaysIso as addDays } from "@/features/leave/leave-count";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
@@ -13,7 +16,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { formatDateWithWeekdayGB, toISODateLocal } from "@/lib/utils";
+import { formatDateWithWeekdayGB, formatDateGB } from "@/lib/utils";
 import { IcuFeedCard } from "./-icu-feed-card";
 
 export const Route = createFileRoute("/_authenticated/admin/icu-dashboard")({
@@ -38,12 +41,6 @@ export const Route = createFileRoute("/_authenticated/admin/icu-dashboard")({
   }),
 });
 
-function addDays(iso: string, days: number): string {
-  const d = new Date(`${iso}T00:00:00`);
-  d.setDate(d.getDate() + days);
-  return toISODateLocal(d);
-}
-
 const SESSION_LABEL: Record<string, string> = {
   am: "AM",
   pm: "PM",
@@ -58,10 +55,11 @@ const DUTY_LABEL: Record<string, string> = {
 };
 
 function IcuDashboardPage() {
-  const today = toISODateLocal(new Date());
-  const [startIso, setStartIso] = useState(addDays(today, -90));
+  const today = useLondonToday();
+  const options = reportShortcuts(today);
+  const [startIso, setStartIso] = useState(options.last90.from);
   const [endIso, setEndIso] = useState(today);
-  const [range, setRange] = useState({ startIso: addDays(today, -90), endIso: today });
+  const [range, setRange] = useState({ startIso: options.last90.from, endIso: today });
 
   const compareFn = useServerFn(compareIcuSessions);
   const compare = useMutation({
@@ -75,7 +73,9 @@ function IcuDashboardPage() {
       tracesFn({ data: r }) as Promise<IcuTraceRow[]>,
   });
 
-  const invalidRange = startIso > endIso;
+  const issue = rangeIssue(startIso, endIso, 120);
+  const invalidRange = !!issue;
+  const changed = range.startIso !== startIso || range.endIso !== endIso;
   const result = compare.data;
 
   const applyRange = (from: string, to: string) => {
@@ -87,7 +87,7 @@ function IcuDashboardPage() {
   };
 
   return (
-    <div className="space-y-6 p-4 md:p-6" data-testid="icu-dashboard">
+    <div className="space-y-5" data-testid="icu-dashboard">
       <header className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">ICU audit vs CLWRota</h1>
         <p className="text-sm text-muted-foreground">
@@ -96,7 +96,7 @@ function IcuDashboardPage() {
         </p>
       </header>
 
-      <IcuFeedCard startIso={range.startIso} endIso={range.endIso} />
+      <IcuFeedCard startIso={range.startIso} endIso={formatDateGB(range.endIso)} />
 
       <Card>
         <CardHeader>
@@ -129,11 +129,7 @@ function IcuDashboardPage() {
             Apply
           </Button>
           <div className="flex flex-wrap gap-2">
-            {[
-              { label: "Last 30 days", from: addDays(today, -30), to: today },
-              { label: "Last 90 days", from: addDays(today, -90), to: today },
-              { label: "Next 60 days", from: today, to: addDays(today, 60) },
-            ].map((p) => (
+            {[options.last30, options.last90, options.next60].map((p) => (
               <Button
                 key={p.label}
                 variant="outline"
@@ -144,20 +140,27 @@ function IcuDashboardPage() {
               </Button>
             ))}
           </div>
-          {invalidRange && (
-            <p className="text-sm text-destructive">
-              The start date must be on or before the end date.
+          {issue ? (
+            <p role="alert" className="text-sm text-destructive">
+              {issue}
             </p>
-          )}
+          ) : changed ? (
+            <p role="status" className="text-sm font-medium">
+              Choose Apply to use your edited dates.
+            </p>
+          ) : null}
         </CardContent>
       </Card>
 
+      <p className="text-sm text-muted-foreground" aria-live="polite">
+        Showing {formatDateGB(range.startIso)} to {formatDateGB(range.endIso)}
+      </p>
       <Card>
-        <CardHeader className="flex-row items-center justify-between gap-3">
+        <CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
           <CardTitle className="text-base">Audit vs CLWRota</CardTitle>
           <Button
             onClick={() => compare.mutate(range)}
-            disabled={compare.isPending}
+            disabled={changed || invalidRange || compare.isPending}
             data-testid="icu-dashboard-compare"
           >
             {compare.isPending ? "Comparing…" : "Compare with CLWRota"}
@@ -169,8 +172,8 @@ function IcuDashboardPage() {
           )}
           {!result && !compare.isPending && (
             <p className="text-sm text-muted-foreground">
-              Run the comparison to fetch the live CLWRota report for {range.startIso} →{" "}
-              {range.endIso} and check it against the ICU audit.
+              Run the comparison to fetch the live CLWRota report for {formatDateGB(range.startIso)}{" "}
+              to {formatDateGB(range.endIso)} and check it against the ICU audit.
             </p>
           )}
           {result && (
@@ -273,12 +276,12 @@ function IcuDashboardPage() {
       </Card>
 
       <Card>
-        <CardHeader className="flex-row items-center justify-between gap-3">
+        <CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
           <CardTitle className="text-base">Source records (traceability)</CardTitle>
           <Button
             variant="outline"
             onClick={() => traces.mutate(range)}
-            disabled={traces.isPending}
+            disabled={changed || invalidRange || traces.isPending}
             data-testid="icu-traces-load"
           >
             {traces.isPending ? "Loading…" : "Show CLWRota source records"}
@@ -291,8 +294,8 @@ function IcuDashboardPage() {
           {!traces.data && !traces.isPending && (
             <p className="text-sm text-muted-foreground">
               Every intensive care session found in CLWRota is saved with the record it came from.
-              Run the comparison first, then load the source records for {range.startIso} →{" "}
-              {range.endIso}.
+              Run the comparison first, then load the source records for{" "}
+              {formatDateGB(range.startIso)} to {formatDateGB(range.endIso)}.
             </p>
           )}
           {traces.data && traces.data.length === 0 && (

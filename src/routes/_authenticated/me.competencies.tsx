@@ -1,4 +1,4 @@
-import { todayISO } from "@/lib/utils";
+import { useLondonToday } from "@/hooks/use-london-today";
 import { drainPages } from "@/lib/paged-fetch-core";
 import { queryProblem } from "@/components/query-problem";
 import { createFileRoute } from "@tanstack/react-router";
@@ -74,7 +74,7 @@ function MyCompetenciesPage() {
 // ------------------------------------------------------------------
 
 function ProgressTab({ staffId }: { staffId: string }) {
-  const TODAY = todayISO();
+  const TODAY = useLondonToday();
   const compsQuery = useQuery({
     queryKey: ["competencies-active"],
     queryFn: async () => {
@@ -323,7 +323,7 @@ interface EligibilityRow {
 }
 
 function EligibilityTab() {
-  const TODAY = todayISO();
+  const TODAY = useLondonToday();
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["competency-eligibility", TODAY],
     queryFn: async () => {

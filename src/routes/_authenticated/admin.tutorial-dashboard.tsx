@@ -1,3 +1,7 @@
+import { QueryErrorNotice } from "@/components/query-state-notice";
+import { rangeIssue, reportShortcuts } from "@/lib/report-dates";
+import { useLondonToday } from "@/hooks/use-london-today";
+import { addDaysIso as addDays } from "@/features/leave/leave-count";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -14,7 +18,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { formatDateWithWeekdayGB, toISODateLocal } from "@/lib/utils";
+import { formatDateWithWeekdayGB, formatDateGB } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/admin/tutorial-dashboard")({
   component: TutorialDashboardPage,
@@ -38,12 +42,6 @@ export const Route = createFileRoute("/_authenticated/admin/tutorial-dashboard")
   }),
 });
 
-function addDays(iso: string, days: number): string {
-  const d = new Date(`${iso}T00:00:00`);
-  d.setDate(d.getDate() + days);
-  return toISODateLocal(d);
-}
-
 const SESSION_LABEL: Record<string, string> = {
   am: "AM",
   pm: "PM",
@@ -52,7 +50,8 @@ const SESSION_LABEL: Record<string, string> = {
 };
 
 function TutorialDashboardPage() {
-  const today = toISODateLocal(new Date());
+  const today = useLondonToday();
+  const options = reportShortcuts(today);
   const [startIso, setStartIso] = useState(addDays(today, -28));
   const [endIso, setEndIso] = useState(addDays(today, 28));
   const [range, setRange] = useState({ startIso: addDays(today, -28), endIso: addDays(today, 28) });
@@ -69,11 +68,11 @@ function TutorialDashboardPage() {
     mutationFn: () => compareFn({ data: range }) as Promise<TutorialCompareResult>,
   });
 
-  const sessions = sessionsQuery.data ?? [];
+  const sessions = useMemo(() => sessionsQuery.data ?? [], [sessionsQuery.data]);
   const byStaff = useMemo(() => {
-    const map = new Map<string, { name: string; count: number }>();
+    const map = new Map<string, { id: string; name: string; count: number }>();
     for (const s of sessions) {
-      const cur = map.get(s.staff_id) ?? { name: s.staffName, count: 0 };
+      const cur = map.get(s.staff_id) ?? { id: s.staff_id, name: s.staffName, count: 0 };
       cur.count += 1;
       map.set(s.staff_id, cur);
     }
@@ -82,10 +81,12 @@ function TutorialDashboardPage() {
     );
   }, [sessions]);
 
-  const invalidRange = startIso > endIso;
+  const issue = rangeIssue(startIso, endIso, undefined);
+  const invalidRange = !!issue;
+  const changed = range.startIso !== startIso || range.endIso !== endIso;
 
   return (
-    <div className="space-y-6 p-4 md:p-6" data-testid="tutorial-dashboard">
+    <div className="space-y-5" data-testid="tutorial-dashboard">
       <header className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">Tutorial deliveries dashboard</h1>
         <p className="text-sm text-muted-foreground">
@@ -127,12 +128,8 @@ function TutorialDashboardPage() {
           >
             Apply
           </Button>
-          <div className="flex gap-2">
-            {[
-              { label: "Last 30 days", from: addDays(today, -30), to: today },
-              { label: "Next 30 days", from: today, to: addDays(today, 30) },
-              { label: "This quarter", from: addDays(today, -45), to: addDays(today, 45) },
-            ].map((p) => (
+          <div className="flex flex-wrap gap-2">
+            {[options.last30, options.next30, options.quarter].map((p) => (
               <Button
                 key={p.label}
                 variant="outline"
@@ -148,20 +145,32 @@ function TutorialDashboardPage() {
               </Button>
             ))}
           </div>
-          {invalidRange && (
-            <p className="text-sm text-destructive">
-              The start date must be on or before the end date.
+          {issue ? (
+            <p role="alert" className="text-sm text-destructive">
+              {issue}
             </p>
-          )}
+          ) : changed ? (
+            <p role="status" className="text-sm font-medium">
+              Choose Apply to use your edited dates.
+            </p>
+          ) : null}
         </CardContent>
       </Card>
 
+      <p className="text-sm text-muted-foreground" aria-live="polite">
+        Showing {formatDateGB(range.startIso)} to {formatDateGB(range.endIso)}
+        {!issue &&
+          rangeIssue(startIso, endIso, 120) &&
+          " · Select at most 120 days for a live comparison."}
+      </p>
       <Card>
-        <CardHeader className="flex-row items-center justify-between gap-3">
+        <CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
           <CardTitle className="text-base">Audit vs CLWRota</CardTitle>
           <Button
             onClick={() => compare.mutate()}
-            disabled={compare.isPending}
+            disabled={
+              changed || invalidRange || compare.isPending || !!rangeIssue(startIso, endIso, 120)
+            }
             data-testid="tutorial-dashboard-compare"
           >
             {compare.isPending ? "Comparing…" : "Compare with CLWRota"}
@@ -173,8 +182,8 @@ function TutorialDashboardPage() {
           )}
           {!compare.data && !compare.isPending && (
             <p className="text-sm text-muted-foreground">
-              Run the comparison to fetch the live CLWRota report for {range.startIso} →{" "}
-              {range.endIso}
+              Run the comparison to fetch the live CLWRota report for {formatDateGB(range.startIso)}{" "}
+              to {formatDateGB(range.endIso)}
               and check it against the audit.
             </p>
           )}
@@ -244,16 +253,22 @@ function TutorialDashboardPage() {
         </CardContent>
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
+      <div className="grid gap-6 grid-cols-1 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Tutorial deliveries ({sessions.length})</CardTitle>
+            <CardTitle className="text-base">
+              Tutorial entries {sessionsQuery.isSuccess && "(" + sessions.length + ")"}
+            </CardTitle>
           </CardHeader>
           <CardContent>
             {sessionsQuery.isLoading ? (
               <p className="text-sm text-muted-foreground">Loading…</p>
             ) : sessionsQuery.isError ? (
-              <p className="text-sm text-destructive">{(sessionsQuery.error as Error).message}</p>
+              <QueryErrorNotice
+                error={sessionsQuery.error}
+                what="tutorials"
+                onRetry={() => void sessionsQuery.refetch()}
+              />
             ) : sessions.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 No tutorial deliveries recorded in this range.
@@ -296,12 +311,18 @@ function TutorialDashboardPage() {
             <CardTitle className="text-base">Deliveries per staff member</CardTitle>
           </CardHeader>
           <CardContent>
-            {byStaff.length === 0 ? (
+            {!sessionsQuery.isSuccess ? (
+              <p className="text-sm">
+                {sessionsQuery.isError
+                  ? "Staff totals unavailable. Retry loading the tutorial entries."
+                  : "Loading…"}
+              </p>
+            ) : byStaff.length === 0 ? (
               <p className="text-sm text-muted-foreground">Nothing to summarise yet.</p>
             ) : (
               <ul className="space-y-1 text-sm" data-testid="tutorial-dashboard-by-staff">
                 {byStaff.map((s) => (
-                  <li key={s.name} className="flex justify-between gap-3">
+                  <li key={s.id} className="flex justify-between gap-3">
                     <span>{s.name}</span>
                     <span className="font-medium tabular-nums">{s.count}</span>
                   </li>

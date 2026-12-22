@@ -96,6 +96,7 @@ function TraineeExposurePage() {
     return <QueryErrorNotice error={error} onRetry={() => void refetch()} what="this analysis" />;
   if (isLoading) return <PageLoading />;
 
+  const assessed = view.filter((r) => r.bySpecialty.some((s) => s.required > 0));
   const totalRed = view.reduce((a, r) => a + r.underexposedCount, 0);
   const specById = data?.specById ?? new Map<string, string>();
 
@@ -109,11 +110,19 @@ function TraineeExposurePage() {
         }
       />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <StatCard label="Trainees" value={view.length} icon={GraduationCap} />
-        <StatCard label="Under-exposure alerts" value={totalRed} icon={GraduationCap} />
         <StatCard
-          label="Trainees with any red flag"
-          value={view.filter((r) => r.underexposedCount > 0).length}
+          label="Trainees with targets"
+          value={assessed.length + " of " + view.length}
+          icon={GraduationCap}
+        />
+        <StatCard
+          label="Specialty gaps below 70%"
+          value={assessed.length ? totalRed : "—"}
+          icon={GraduationCap}
+        />
+        <StatCard
+          label="Trainees below 70%"
+          value={assessed.length ? assessed.filter((r) => r.underexposedCount > 0).length : "—"}
           icon={GraduationCap}
         />
       </div>

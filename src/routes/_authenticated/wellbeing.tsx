@@ -234,10 +234,10 @@ export function WellbeingPage() {
         </div>
       ) : null}
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader className="pb-2">
-            <CardTitle className="flex items-center justify-between text-base">
+            <CardTitle className="flex flex-wrap items-center justify-between gap-2 text-base">
               <span>Rolling 90-day wellbeing score</span>
               <Badge className={WELLBEING_BAND_TONE[wellbeing.band]}>
                 {WELLBEING_BAND_LABEL[wellbeing.band]}
