@@ -54,3 +54,18 @@ export function entriesForDate<T extends Assignment>(assignments: readonly T[], 
     )
     .map((a) => ({ assignment: a, continuation: a.session_date !== date }));
 }
+
+// A matching record calls for a check. It does not establish that the doctor
+// attended, that the assignment is wrong, or that somebody else covers it.
+export type RotaLeave = Leave & { status: string };
+export function approvedOverlapDays(a: Assignment, leave: readonly RotaLeave[]) {
+  const next = addDaysIso(a.session_date, 1);
+  const matches = new Set<string>();
+  for (const row of leave) {
+    if (row.status !== "approved" || !touchesLeave(row, a)) continue;
+    if (leaveHalvesOn(row, a.session_date).has(a.session === "am" ? "am" : "pm"))
+      matches.add(a.session_date);
+    if (a.session === "night" && leaveHalvesOn(row, next).has("am")) matches.add(next);
+  }
+  return [...matches].sort();
+}
