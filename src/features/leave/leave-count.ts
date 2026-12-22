@@ -1,3 +1,5 @@
+import { leaveHalvesOn } from "./leave-halves";
+
 /**
  * Canonical leave counting and leave-year arithmetic.
  *
@@ -99,6 +101,24 @@ export function rangeOverlapsWindow(
   w: DateWindow,
 ): boolean {
   return r.start_date < w.endExclusive && r.end_date >= w.start;
+}
+
+/** Calendar time removed from a working-hours reference period, including
+ * weekends. Count each half once even if imported requests overlap.
+ * Leave entitlement uses countLeaveWorkingDays instead. */
+export function calendarLeaveDays(ranges: readonly LeaveRange[], clip: DateWindow): number {
+  const covered = new Set<string>();
+  for (const row of ranges) {
+    const start = row.start_date > clip.start ? row.start_date : clip.start;
+    for (
+      let day = start;
+      day <= row.end_date && day < clip.endExclusive;
+      day = addDaysIso(day, 1)
+    ) {
+      for (const half of leaveHalvesOn(row, day)) covered.add(day + half);
+    }
+  }
+  return covered.size / 2;
 }
 
 function isWeekday(ms: number): boolean {

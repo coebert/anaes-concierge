@@ -22,6 +22,7 @@ import {
 import {
   auditTcs2016,
   type AuditAssignment,
+  type AuditLeave,
   type AuditOverall,
   type AuditResult,
   type RuleResult,
@@ -29,6 +30,7 @@ import {
   type ShiftSummary,
 } from "@/lib/tcs-2016-audit";
 import { fetchAllRowsPaged, rotaAssignmentKey } from "@/features/audit/paginate";
+import { dutyName, slotNames } from "@/features/duties/display";
 import { formatDateGB } from "@/lib/utils";
 import { compareBySurname } from "@/lib/name-sort";
 import {
@@ -71,7 +73,8 @@ function TcsAuditPage() {
   const [filter, setFilter] = useState("");
 
   const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ["tcs-audit", lookback],
+    queryKey: ["tcs-audit", "session-leave", lookback],
+    enabled: !loading && hasRole("admin"),
     queryFn: async () => {
       const today = new Date();
       const todayISO = today.toISOString().slice(0, 10);
@@ -91,7 +94,7 @@ function TcsAuditPage() {
         return {
           trainees: [],
           assignmentsByStaff: new Map<string, AuditAssignment[]>(),
-          leaveByStaff: new Map<string, Set<string>>(),
+          leaveByStaff: new Map<string, AuditLeave[]>(),
           todayISO,
           sinceISO: since,
         };
@@ -111,6 +114,7 @@ function TcsAuditPage() {
             .from("rota_assignments")
             .select("staff_id, session_date, session, duty_type, role_on_list, theatre_session_id")
             .in("staff_id", ids)
+            .lte("session_date", todayISO)
             .order("session_date", { ascending: true })
             .order("staff_id", { ascending: true })
             .order("session", { ascending: true })
@@ -122,16 +126,14 @@ function TcsAuditPage() {
         { rowKey: rotaAssignmentKey, label: "tcs-audit.rota_assignments" },
       );
 
-      // Pull approved leave so the audit can (a) bridge "consecutive days"
-      // runs across leave days and (b) exclude leave days from the WTD
-      // averaging denominator. Pending / cancelled requests are ignored.
+      // Keep the original boundaries for half-day matching. No leave reasons are needed.
       // Every page of approved leave, per ≤200-id chunk (URL-safe), stable order.
       const leaveRows = (
         await Promise.all(
           chunkIds(ids).map((c) =>
-            pagedSelect<{ staff_id: string; start_date: string; end_date: string; status: string }>(
+            pagedSelect<AuditLeave & { staff_id: string }>(
               "leave_requests",
-              "id, staff_id, start_date, end_date, status",
+              "id, staff_id, start_date, end_date, half_day_start, half_day_end, status",
               {
                 filter: (q) => {
                   const f = q.in("staff_id", c).eq("status", "approved");
@@ -144,19 +146,11 @@ function TcsAuditPage() {
           ),
         )
       ).flat();
-      const leaveByStaff = new Map<string, Set<string>>();
-      for (const lr of leaveRows ?? []) {
-        let set = leaveByStaff.get(lr.staff_id);
-        if (!set) {
-          set = new Set();
-          leaveByStaff.set(lr.staff_id, set);
-        }
-        // Expand inclusive date range to a set of YYYY-MM-DD strings.
-        const start = new Date(lr.start_date + "T00:00:00Z").getTime();
-        const end = new Date(lr.end_date + "T00:00:00Z").getTime();
-        for (let t = start; t <= end; t += 86_400_000) {
-          set.add(new Date(t).toISOString().slice(0, 10));
-        }
+      const leaveByStaff = new Map<string, AuditLeave[]>();
+      for (const lr of leaveRows) {
+        const requests = leaveByStaff.get(lr.staff_id) ?? [];
+        requests.push(lr);
+        leaveByStaff.set(lr.staff_id, requests);
       }
 
       // Reclassify trainee "solo" lists where a consultant OR SAS doctor is
@@ -246,20 +240,19 @@ function TcsAuditPage() {
         // (or rotation start if 'all') clamped to the rotation window and
         // to today. This stops a sparse dataset / leave block from
         // artificially deflating the WTD average.
-        const lookbackStart = data.sinceISO ?? startISO ?? todayISO;
+        const lookbackStart = data.sinceISO ?? startISO ?? inRotation[0]?.session_date ?? todayISO;
         const refStart = [startISO ?? lookbackStart, lookbackStart]
           .filter(Boolean)
           .sort()
           .reverse()[0]; // later of the two
         const refEnd = [endISO ?? todayISO, todayISO].sort()[0]; // earlier of the two
-        const leaveDates = data.leaveByStaff.get(t.id) ?? new Set<string>();
         const ltftDaysOff = Array.isArray(t.ltft_days_off) ? t.ltft_days_off.map(Number) : [];
         return {
           trainee: t,
           audit: auditTcs2016(inRotation, {
             windowStartISO: refStart,
             windowEndISO: refEnd,
-            leaveDates,
+            leaveRequests: data.leaveByStaff.get(t.id),
             ltftDaysOff,
           }),
           reason,
@@ -377,7 +370,11 @@ function TcsAuditPage() {
                           </Badge>
                         )}
                       </CardTitle>
-                      <OverallBadge overall={audit.overall} reason={reason} />
+                      {!audit.totalShifts && audit.leaveOverlaps.length ? (
+                        <Badge variant="outline">Approved leave · no shifts to assess</Badge>
+                      ) : (
+                        <OverallBadge overall={audit.overall} reason={reason} />
+                      )}
                     </div>
                     <p className="text-xs text-muted-foreground">
                       {audit.totalShifts} shift(s) · {audit.totalHours} h ·{" "}
@@ -387,7 +384,9 @@ function TcsAuditPage() {
                           ? `rotation starts ${formatDateGB(startISO)}`
                           : reason === "rotation_ended" && endISO
                             ? `rotation ended ${formatDateGB(endISO)}`
-                            : "no rota data synced for this trainee"}
+                            : audit.leaveOverlaps.length
+                              ? "all sessions excluded for approved leave"
+                              : "no rota data synced for this trainee"}
                       {audit.requestedWindowStart &&
                         audit.requestedWindowEnd &&
                         audit.windowStart &&
@@ -396,7 +395,7 @@ function TcsAuditPage() {
                           audit.requestedWindowEnd !== audit.windowEnd) && (
                           <span className="ml-1 italic">
                             (audit window {formatDateGB(audit.requestedWindowStart)} →{" "}
-                            {formatDateGB(audit.requestedWindowEnd)} — clamped to shift data)
+                            {formatDateGB(audit.requestedWindowEnd)})
                           </span>
                         )}
                     </p>
@@ -406,7 +405,8 @@ function TcsAuditPage() {
                       <ReasonBanner reason={reason} startISO={startISO} endISO={endISO} />
                     ) : (
                       <>
-                        {audit.caveats.length > 0 && (
+                        {audit.leaveOverlaps.length > 0 && <LeaveReview audit={audit} />}
+                        {audit.caveats.length > 0 && audit.totalShifts > 0 && (
                           <ul
                             className="list-disc space-y-0.5 pl-5 text-xs text-muted-foreground"
                             aria-label="Why this is an estimate"
@@ -416,12 +416,14 @@ function TcsAuditPage() {
                             ))}
                           </ul>
                         )}
-                        <div className="grid gap-2 md:grid-cols-2">
-                          {audit.rules.map((r) => (
-                            <RuleCard key={r.id} rule={r} />
-                          ))}
-                        </div>
-                        <AllSessionsDrilldown audit={audit} />
+                        {audit.totalShifts > 0 && (
+                          <div className="grid gap-2 md:grid-cols-2">
+                            {audit.rules.map((r) => (
+                              <RuleCard key={r.id} rule={r} />
+                            ))}
+                          </div>
+                        )}
+                        {audit.totalShifts > 0 && <AllSessionsDrilldown audit={audit} />}
                       </>
                     )}
                   </CardContent>
@@ -432,6 +434,44 @@ function TcsAuditPage() {
         </>
       )}
     </div>
+  );
+}
+
+function LeaveReview({ audit }: { audit: AuditResult }) {
+  const excluded = audit.leaveOverlaps.filter((a) => a.excluded).length;
+  const spill = audit.leaveOverlaps.length - excluded;
+  return (
+    <section className="rounded-md border bg-muted/30 p-3 text-sm">
+      <h3 className="font-semibold">Rota entries during approved leave</h3>
+      <p className="mt-1">
+        {excluded > 0 && (
+          <>
+            Excluded {excluded} {excluded === 1 ? "session" : "sessions"} from all hours and rest
+            checks.{" "}
+          </>
+        )}
+        {spill > 0 && (
+          <>
+            Kept {spill} overnight {spill === 1 ? "shift that started" : "shifts that started"}{" "}
+            before leave and ran into the morning.{" "}
+          </>
+        )}
+        Review any work that actually took place, including keeping-in-touch days.
+      </p>
+      <details className="mt-2">
+        <summary className="cursor-pointer text-primary">
+          Review overlapping sessions ({audit.leaveOverlaps.length})
+        </summary>
+        <ul className="mt-2 max-h-60 overflow-y-auto divide-y text-sm">
+          {audit.leaveOverlaps.map((a) => (
+            <li key={a.session_date + a.session} className="py-1">
+              {formatDateGB(a.session_date)} · {slotNames[a.session]} · {dutyName(a.duty_type)} ·{" "}
+              {a.excluded ? "Excluded" : "Counted · check finish time"}
+            </li>
+          ))}
+        </ul>
+      </details>
+    </section>
   );
 }
 

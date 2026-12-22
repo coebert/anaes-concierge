@@ -154,7 +154,7 @@ export function analyzeRota(imported, options = {}) {
         doctors: people.length,
         duties: 0,
         errors: issues.filter((p) => p.severity === "error").length,
-        warnings: 0,
+        warnings: issues.filter((p) => p.severity === "warning").length,
         notAssessed: 1,
         unknownCells: imported.unknownCells?.length ?? 0,
         truncated: false,
@@ -316,6 +316,19 @@ export function analyzeRota(imported, options = {}) {
           s.days.includes(p.date) &&
           !(s.studyAttendance && p.kind === "study_leave"),
       );
+      const request =
+        (s.onCall || s.kind === "nroc" || s.isNight) &&
+        imported.notOnCall?.find((p) => p.personId === person.id && s.days.includes(p.date));
+      if (request)
+        addIssue(
+          "not_on_call",
+          "warning",
+          "An on-call duty overlaps a request not to be on call on " +
+            request.date +
+            ". Confirm the request with the trainee.",
+          [s],
+          { refs: [...s.refs, ...request.refs] },
+        );
       const restricted = draftRestriction(person, s);
       if (
         (leave.length || restricted) &&
@@ -336,6 +349,14 @@ export function analyzeRota(imported, options = {}) {
         ? "Includes approved and pending requests, availability dates and eligibility in the draft workbook."
         : "Checks supplied leave/unavailability only. No live leave database is accessed.",
     );
+    if (imported.notOnCall?.some((p) => p.personId === person.id))
+      setCoverage(
+        "not_on_call",
+        issues.some((p) => p.personId === person.id && p.rule === "not_on_call")
+          ? "issues_found"
+          : "checked",
+        "Checked requests against night shifts and identified on-call duties, including duties starting the previous evening.",
+      );
     const declaredFixedDays = profile.fixedDaysOff ?? person.fixedDaysOff,
       fixedDays = declaredFixedDays ?? [];
     for (const s of central)
@@ -964,7 +985,6 @@ export function analyzeRota(imported, options = {}) {
     people,
     unknownCells: imported.unknownCells ?? [],
     shifts: shifts.filter((s) => !s.virtual),
-    basis:
-      "Confirmed spreadsheet timings and declared reference/agreements; prospective screening, not a legal certification.",
+    basis: "Screening uses the supplied duty times and declared working arrangements.",
   };
 }

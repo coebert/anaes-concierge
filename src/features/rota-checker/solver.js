@@ -1,6 +1,6 @@
 import { draftRestriction } from "../rota-generator/model.js";
 import { analyzeRota } from "./engine.js";
-import { datesTouched, formatTime, dayNumber } from "./time.js";
+import { datesTouched, formatTime, dayNumber, nightHours } from "./time.js";
 const hardKey = (p) =>
   p.rule + "|" + p.personId + "|" + [...(p.shiftIds ?? [])].sort().join(",") + "|" + p.severity;
 const knownCohort = (value) => (["sho", "registrar"].includes(value) ? value : null);
@@ -20,6 +20,8 @@ function unavailable(imported, personId, rows, options) {
     datesTouched(s.startMs, s.endMs).some(
       (date) =>
         fixed.includes(dayNumber(date)) ||
+        (imported.notOnCall?.some((n) => n.personId === personId && n.date === date) &&
+          (s.onCall || s.kind === "nroc" || nightHours(s.startMs, s.endMs) >= 3)) ||
         (imported.unavailable ?? []).some((u) => u.personId === personId && u.date === date),
     ),
   );
@@ -165,7 +167,11 @@ export function practicalRemedy(issue, report) {
       issue.refs?.map((p) => p.sheet + "!" + p.address).join(", ") ??
       "the highlighted duty";
   let description;
-  if (issue.rule === "service_cover")
+  if (issue.rule === "night_cover")
+    description =
+      issue.message +
+      " Verify both sheets, assign separate eligible night staff and recheck the rota.";
+  else if (issue.rule === "service_cover")
     description =
       issue.message +
       " Check the preceding night and any omitted sheets. Arrange eligible " +
@@ -257,7 +263,9 @@ export function suggestRotaChanges(imported, report, options = {}, limits = {}) 
     options.completeWindow === true &&
     !report.summary?.truncated &&
     !imported.unknownCells?.length &&
-    !(imported.issues ?? []).some((p) => p.severity === "error" && p.rule !== "leave_conflict");
+    !(imported.issues ?? []).some(
+      (p) => p.needsReview || (p.severity === "error" && p.rule !== "leave_conflict"),
+    );
   const targetIds = [
     ...new Set(
       report.issues

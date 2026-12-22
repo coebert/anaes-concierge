@@ -3,6 +3,7 @@ import readXlsxFile from "read-excel-file/universal-single-thread";
 import writeXlsxFile from "write-excel-file/universal";
 import { Unzip, UnzipInflate, strFromU8 } from "fflate";
 import { cellAddress } from "./import-model.js";
+import { presentFindings, isInput, displayDate } from "./findings.js";
 import { RULESET, RULES, MAX_SHIFTS } from "./rules.js";
 import { formatTime, addDays } from "./time.js";
 const MAX_FILE = 5 * 1024 * 1024,
@@ -61,6 +62,7 @@ export function inspectXlsxArchive(input, { maxTotal = MAX_TOTAL, maxEntry = MAX
     const chunks = [],
       collect =
         file.name === "xl/workbook.xml" ||
+        file.name === "xl/styles.xml" ||
         file.name === "xl/_rels/workbook.xml.rels" ||
         file.name === "[Content_Types].xml" ||
         /^xl\/worksheets\/[^/]+\.xml$/.test(file.name);
@@ -148,7 +150,30 @@ export function inspectXlsxArchive(input, { maxTotal = MAX_TOTAL, maxEntry = MAX
   let rectangles = 0,
     dutyCells = 0,
     formulaCount = 0;
-  const uncachedFormulas = {};
+  // Use the underlying fill, not the style number. Borders and number
+  // formats can give two identical colours different style numbers.
+  const styles = xml.get("xl/styles.xml") ?? "";
+  const cellFormats = /<cellXfs\b[^>]*>([\s\S]*?)<\/cellXfs>/.exec(styles)?.[1] ?? "";
+  // Red text in a senior rota indicates a duty covering the SHO slot.
+  // Inspect the actual font rather than assuming a workbook-specific style ID.
+  const fonts = /<fonts\b[^>]*>([\s\S]*?)<\/fonts>/.exec(styles)?.[1] ?? "";
+  const redFonts = [...fonts.matchAll(/<font\b[^>]*?(?:\/>|>([\s\S]*?)<\/font>)/g)].map((m) => {
+    const color = attrs(/<color\b([^>]*)>/.exec(m[1] ?? "")?.[1] ?? "");
+    return (
+      /^(?:[0-9a-f]{2})?(?:ff0000|c00000)$/i.test(color.rgb ?? "") ||
+      ["2", "10"].includes(color.indexed)
+    );
+  });
+  const redStyles = new Set();
+  const fills = [...cellFormats.matchAll(/<xf\b([^>]*)>/g)].map((m, index) => {
+    const xf = attrs(m[1]);
+    if (xf.applyFont !== "0" && redFonts[Number(xf.fontId ?? 0)]) redStyles.add(index);
+    return xf.applyFill === "0" ? 0 : Number(xf.fillId) || 0;
+  });
+  const uncachedFormulas = Object.create(null),
+    excelErrors = Object.create(null),
+    redByCell = Object.create(null),
+    fillByCell = Object.create(null);
   for (const sheet of sheets) {
     const draft = draftLayout && sheet.name === "Generated rota";
     const text = xml.get(sheet.path);
@@ -158,6 +183,9 @@ export function inspectXlsxArchive(input, { maxTotal = MAX_TOTAL, maxEntry = MAX
       cells = 0,
       pos = 0;
     uncachedFormulas[sheet.name] = [];
+    excelErrors[sheet.name] = [];
+    fillByCell[sheet.name] = {};
+    redByCell[sheet.name] = {};
     for (const match of text.matchAll(/<row\b([^>]*?)>/g)) {
       const r = Number(attrs(match[1]).r);
       if (r > 20001)
@@ -192,6 +220,11 @@ export function inspectXlsxArchive(input, { maxTotal = MAX_TOTAL, maxEntry = MAX
       const close = text.indexOf("</c>", openEnd);
       if (close < 0) throw Error("A worksheet cell is incomplete.");
       const body = text.slice(openEnd + 1, close);
+      const fill = fills[Number(a.s ?? 0)];
+      if (redStyles.has(Number(a.s ?? 0))) redByCell[sheet.name][a.r] = true;
+      if (fill) fillByCell[sheet.name][a.r] = fill;
+      // Excel may cache an error such as #N/A. Never count it as time off.
+      if (a.t === "e") excelErrors[sheet.name].push(a.r);
       if (/<f(?:\s|>|\/)/.test(body)) {
         formulaCount++;
         if (!/<v(?:\s[^>]*)?>[^<]+<\/v>/.test(body)) uncachedFormulas[sheet.name].push(a.r);
@@ -212,6 +245,9 @@ export function inspectXlsxArchive(input, { maxTotal = MAX_TOTAL, maxEntry = MAX
     date1904: /<workbookPr\b[^>]*date1904=["'](?:1|true)["']/.test(workbook),
     formulaCount,
     uncachedFormulas,
+    excelErrors,
+    fillByCell,
+    redByCell,
     sheets: sheets.map((s) => s.name),
   };
 }
@@ -287,7 +323,7 @@ export async function exportRotaReport({ grid, sheetName, grids, report, suggest
     );
     return { sheet: "Rota " + (index + 1), data: original };
   });
-  const names = new Map(report.people.map((p) => [p.id, p.name]));
+  const findings = presentFindings(report);
   const issues = [
     header([
       "Doctor",
@@ -297,16 +333,28 @@ export async function exportRotaReport({ grid, sheetName, grids, report, suggest
       "Source cells",
       "Rule reference",
       "Earliest next start",
+      "Date or window",
+      "Next step",
+      "Duties reviewed",
     ]),
-    ...report.issues.map((p) =>
+    ...findings.map((p) =>
       [
-        p.rule === "service_cover" ? "Department" : (names.get(p.personId) ?? "Import"),
-        p.severity,
-        RULES[p.rule]?.label ?? "Spreadsheet import",
-        p.message,
+        p.personName,
+        isInput(p)
+          ? "Workbook review"
+          : p.rule === "night_cover"
+            ? "Check night cover"
+            : p.severity === "error"
+              ? "Potential breach"
+              : "Warning",
+        p.title,
+        p.explanation,
         (p.refs ?? []).map((r) => r.sheet + "!" + r.address).join(", "),
         p.source ?? "",
         p.earliestStartMs ? formatTime(p.earliestStartMs) : "",
+        p.when,
+        p.action,
+        p.dutyLabels.join("\n"),
       ].map(textCell),
     ),
   ];
@@ -338,9 +386,16 @@ export async function exportRotaReport({ grid, sheetName, grids, report, suggest
       checkedPeriod: report.window
         ? report.window.start + " to " + report.window.end
         : "No valid dated duties",
-      result: report.overall,
+      result: report.overall.replaceAll("_", " "),
+      rotaFindings: findings.filter((p) => !isInput(p)).length,
+      workbookReview: findings.filter(isInput).length + " entries to review",
+      blanks: (report.unknownCells ?? []).length + " unresolved cells shown in blue",
+      period: report.window
+        ? displayDate(report.window.start) + " to " + displayDate(report.window.end)
+        : "Unconfirmed",
       reportTruncated: report.summary?.truncated ? "Yes — split and recheck" : "No",
-      outOfHours: report.department?.detail ?? "Departmental cover was not requested",
+      nightCover: report.nightCover?.detail ?? "Night cover was not assessed",
+      outOfHours: report.department?.detail ?? "Additional out-of-hours check was not requested",
       bankHolidays: report.department?.holidays.join(", ") ?? "Unconfirmed",
       basis: report.basis,
       legend:
@@ -356,14 +411,63 @@ export async function exportRotaReport({ grid, sheetName, grids, report, suggest
         data: issues,
         columns: [
           { width: 24 },
-          { width: 12 },
+          { width: 24 },
           { width: 35 },
           { width: 80 },
           { width: 35 },
           { width: 35 },
           { width: 28 },
+          { width: 38 },
+          { width: 65 },
+          { width: 54 },
         ],
       },
+      ...(report.nightCover
+        ? [
+            {
+              sheet: "Night cover",
+              data: [
+                header([
+                  "Night starting",
+                  "20:00 to 08:30 next day",
+                  "SHO slot",
+                  "SpR slot",
+                  "Staffing check",
+                  "Source cells",
+                ]),
+                ...report.nightCover.rows.map((r) =>
+                  [
+                    displayDate(r.date),
+                    r.missing.length ? "Check " + r.missing.join(" and ") : "Both roles shown",
+                    r.sho,
+                    r.registrar,
+                    r.detail,
+                    r.refs.map((ref) => ref.sheet + "!" + ref.address).join(", "),
+                  ].map((v, i) => ({
+                    ...textCell(v),
+                    ...(i === 1
+                      ? {
+                          backgroundColor: r.missing.length
+                            ? "#FECACA"
+                            : r.cross
+                              ? "#DBEAFE"
+                              : "#DCFCE7",
+                        }
+                      : {}),
+                  })),
+                ),
+              ],
+              columns: [
+                { width: 22 },
+                { width: 30 },
+                { width: 39 },
+                { width: 36 },
+                { width: 65 },
+                { width: 52 },
+              ],
+            },
+          ]
+        : []),
       {
         sheet: "Rule coverage",
         data: coverage,
