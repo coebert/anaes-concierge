@@ -1,3 +1,5 @@
+import { loadCoverageRows } from "./coverage-rows";
+import { isValidIsoDate } from "@/features/leave/leave-count";
 import { requireActiveMember } from "@/lib/require-admin";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -37,7 +39,7 @@ export type CalendarCoverageResult = {
   inactiveTotal: number;
 };
 
-const DateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "start/end must be ISO yyyy-mm-dd");
+const DateSchema = z.string().refine(isValidIsoDate, "Choose a valid calendar date");
 
 function eachDate(start: string, end: string): string[] {
   const out: string[] = [];
@@ -59,7 +61,7 @@ export const checkCalendarStaffCoverage = createServerFn({ method: "POST" })
         (v) => {
           const s = new Date(v.start + "T00:00:00Z").getTime();
           const e = new Date(v.end + "T00:00:00Z").getTime();
-          return (e - s) / 86400_000 <= 92;
+          return (e - s) / 86400_000 < 92;
         },
         { message: "range must be <= 92 days" },
       )
@@ -76,23 +78,12 @@ export const checkCalendarStaffCoverage = createServerFn({ method: "POST" })
     if (roleErr) throw new Error(roleErr.message);
     if (!isAdmin) throw new Error("Forbidden: admin role required.");
 
-    const [profilesRes, assignmentsRes] = await Promise.all([
-      supabaseAdmin.rpc("get_profiles_decrypted"),
-      supabaseAdmin
-        .from("rota_assignments")
-        .select("staff_id, session_date")
-        .gte("session_date", data.start)
-        .lte("session_date", data.end)
-        .range(0, 99999),
-    ]);
-    if (profilesRes.error) throw new Error(profilesRes.error.message);
-    if (assignmentsRes.error) throw new Error(assignmentsRes.error.message);
-
-    type ProfileLite = { id: string; full_name: string | null; active: boolean };
+    const { profiles, assignments } = await loadCoverageRows(supabaseAdmin, data.start, data.end);
+    type ProfileLite = (typeof profiles)[number];
     const profileMap = new Map<string, ProfileLite>();
     let activeTotal = 0;
     let activeNamed = 0;
-    for (const p of (profilesRes.data ?? []) as ProfileLite[]) {
+    for (const p of profiles) {
       profileMap.set(p.id, p);
       if (p.active) {
         activeTotal += 1;
@@ -104,10 +95,7 @@ export const checkCalendarStaffCoverage = createServerFn({ method: "POST" })
     for (const iso of eachDate(data.start, data.end)) {
       perDate.set(iso, { staff: new Set(), count: 0 });
     }
-    for (const a of (assignmentsRes.data ?? []) as Array<{
-      staff_id: string | null;
-      session_date: string;
-    }>) {
+    for (const a of assignments) {
       const bucket = perDate.get(a.session_date);
       if (!bucket) continue;
       bucket.count += 1;
