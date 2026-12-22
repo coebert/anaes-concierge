@@ -1,3 +1,5 @@
+import { useLondonToday } from "@/hooks/use-london-today";
+import { reportPeriod, clipToPeriod } from "@/features/analytics/report-period";
 import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { QueryErrorNotice } from "@/components/query-state-notice";
 import { pagedRows } from "@/lib/paged-select";
@@ -27,26 +29,31 @@ export const Route = createFileRoute("/_authenticated/admin/analytics/sickness-s
 
 function SicknessSeasonalityPage() {
   const { hasRole, loading } = useAuth();
+  const today = useLondonToday();
+  const period = useMemo(() => reportPeriod(today, "twoYears"), [today]);
   const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ["admin-analytics-sickness-seasonality"],
+    queryKey: ["admin-analytics-sickness-seasonality", today],
+    enabled: !loading && hasRole("admin"),
     queryFn: async () => {
-      const since = new Date();
-      since.setUTCFullYear(since.getUTCFullYear() - 2);
-      const sinceIso = since.toISOString().slice(0, 10);
       const [sickRes, rotaRes] = await Promise.all([
-        pagedRows("leave_requests", "start_date,end_date", {
-          filter: (q) => q.eq("type", "sick").eq("status", "approved").gte("start_date", sinceIso),
+        pagedRows("leave_requests", "staff_id,start_date,end_date,half_day_start,half_day_end", {
+          filter: (q) =>
+            q
+              .eq("type", "sick")
+              .eq("status", "approved")
+              .gte("end_date", period.start)
+              .lte("start_date", period.end),
           order: ["start_date", "id"],
         }),
         pagedRows("rota_assignments", "session_date", {
-          filter: (q) => q.gte("session_date", sinceIso),
+          filter: (q) => q.gte("session_date", period.start).lte("session_date", period.end),
           order: ["session_date", "id"],
         }),
       ]);
       if (sickRes.error) throw sickRes.error;
       if (rotaRes.error) throw rotaRes.error;
       return {
-        sickRows: sickRes.data ?? [],
+        sickRows: clipToPeriod(sickRes.data ?? [], period),
         rotaRows: rotaRes.data ?? [],
       };
     },
@@ -80,7 +87,10 @@ function SicknessSeasonalityPage() {
     <div className="space-y-6">
       <PageHeader
         title="Sickness seasonality"
-        description="Absence days approved as sick leave grouped by month, over the last 2 years. Pearson r is between monthly absence-days and monthly rota session count."
+        description={
+          period.label +
+          " · Approved sickness days by month. The correlation compares recorded absence with the number of rostered sessions. The first and last months may be partial."
+        }
       />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <StatCard label="Months covered" value={view.cells.length} icon={Thermometer} />
