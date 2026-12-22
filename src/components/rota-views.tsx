@@ -1,7 +1,12 @@
 import CalendarJump from "@/features/calendar/CalendarJump";
 import { outOfHoursRows } from "@/features/calendar/out-of-hours";
 import { rotaDay, type ViewMode } from "@/features/calendar/navigation";
-import { entriesForDate, dutyName, slotNames } from "@/features/duties/display";
+import {
+  entriesForDate,
+  dutyName,
+  slotNames,
+  approvedOverlapDays,
+} from "@/features/duties/display";
 import { leaveHalvesOn } from "@/features/leave/leave-halves";
 import { RotaWeekEvidence } from "@/components/rota-week-evidence";
 import { drainPages } from "@/lib/paged-fetch-core";
@@ -1651,7 +1656,7 @@ export function StaffWeekView({
   const { data: specs } = specsQuery;
 
   const leaveQuery = useQuery({
-    queryKey: ["staff-leave", staffId, startIso, endIso],
+    queryKey: ["staff-leave", staffId, startIso, endIso, "overnight"],
     queryFn: async () => {
       const data = await drainPages(
         (from, to) =>
@@ -1659,8 +1664,9 @@ export function StaffWeekView({
             .from("leave_requests")
             .select("id,type,status,start_date,end_date,half_day_start,half_day_end")
             .eq("staff_id", staffId)
-            .lte("start_date", endIso)
-            .gte("end_date", startIso)
+            .in("status", ["approved", "pending"])
+            .lte("start_date", iso(addDays(days[6], 1)))
+            .gte("end_date", iso(addDays(days[0], -1)))
             .order("id")
             .range(from, to),
         { label: "rota.leave_requests", maxRows: 50000 },
@@ -1811,6 +1817,7 @@ export function StaffWeekView({
                     ? sessionsById.get(a.theatre_session_id)
                     : undefined;
                   const spec = session?.specialty_id ? specsById.get(session.specialty_id) : null;
+                  const clashes = approvedOverlapDays(a, leave ?? []);
                   return (
                     <div
                       key={a.id}
@@ -1828,6 +1835,13 @@ export function StaffWeekView({
                       </div>
                       {a.session === "night" && !continuation && (
                         <p className="text-xs">Continues into {fmt(addDays(d, 1))}</p>
+                      )}
+                      {clashes.length > 0 && (
+                        <p className="mt-1 rounded-md border border-warning/60 bg-warning-muted p-2 text-xs font-medium text-foreground">
+                          Also on approved leave ·{" "}
+                          {clashes.map((day) => fmt(rotaDay(day))).join(", ")}. Confirm cover with
+                          the rota team.
+                        </p>
                       )}
                       {session?.is_non_sag && <Badge variant="outline">Non-SAG</Badge>}
                       {isExpanded && (

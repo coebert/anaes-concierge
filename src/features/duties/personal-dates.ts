@@ -1,5 +1,11 @@
 import { addDaysIso } from "@/features/leave/leave-count";
-import { dutyName, entriesForDate, slotNames } from "./display";
+import {
+  dutyName,
+  entriesForDate,
+  slotNames,
+  approvedOverlapDays,
+  type RotaLeave,
+} from "./display";
 import type { DayAssignment } from "./daily-lists";
 
 export type PersonalAssignment = Pick<
@@ -8,14 +14,11 @@ export type PersonalAssignment = Pick<
 >;
 
 // The feed identifies session slots. Do not infer exact shift times or current attendance.
-export function personalDates(rows: PersonalAssignment[], today: string) {
+export function personalDates(rows: PersonalAssignment[], today: string, showAll = false) {
   const end = addDaysIso(today, 13);
   const starts = rows.filter((r) => r.session_date >= today && r.session_date <= end);
-  const next = starts
-    .map((r) => r.session_date)
-    .filter((d) => d > today)
-    .sort()[0];
-  const dates = [today, ...(next ? [next] : [])].flatMap((date) => {
+  const later = [...new Set(starts.map((r) => r.session_date).filter((d) => d > today))].sort();
+  const dates = [today, ...(showAll ? later : later.slice(0, 1))].flatMap((date) => {
     const slots = entriesForDate(rows, date)
       .filter((e) => !e.continuation || date === today)
       .map(({ assignment: a, continuation }) => {
@@ -28,4 +31,21 @@ export function personalDates(rows: PersonalAssignment[], today: string) {
     return slots.length ? [{ date, today: date === today, slots: [...new Set(slots)] }] : [];
   });
   return { dates, count: starts.length };
+}
+
+export function personalOverlaps(rows: PersonalAssignment[], leave: RotaLeave[], today: string) {
+  const last = addDaysIso(today, 13),
+    yesterday = addDaysIso(today, -1);
+  return rows
+    .flatMap((row) => {
+      if (
+        row.session_date > last ||
+        (row.session_date < today && !(row.session === "night" && row.session_date === yesterday))
+      )
+        return [];
+      const dates = approvedOverlapDays(row, leave).filter((d) => d >= today);
+      if (!dates.length) return [];
+      return [{ id: row.id, date: row.session_date, slot: slotNames[row.session], dates }];
+    })
+    .sort((a, b) => a.date.localeCompare(b.date));
 }

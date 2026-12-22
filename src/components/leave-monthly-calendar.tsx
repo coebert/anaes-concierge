@@ -1,232 +1,297 @@
-import { useLondonToday } from "@/hooks/use-london-today";
-import { QueryErrorNotice } from "@/components/query-state-notice";
-import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { ChevronLeft, ChevronRight, CalendarDays } from "lucide-react";
-import { cn, parseDateLocal, toISODateLocal } from "@/lib/utils";
-import { loadCalendarLeave, type CalendarLeaveEntry } from "@/features/audit/leave-pressure";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { ChevronLeft, ChevronRight, CalendarDays, Search } from "lucide-react";
+import { cn, formatDateWithWeekdayGB, formatMonthYearGB } from "@/lib/utils";
+import { gradeLabel } from "@/features/leave/tabs/shared";
+import { matchesName } from "@/features/leave/department-leave";
+import type { ForecastDay } from "@/features/audit/leave-forecast";
+import { shiftMonth } from "@/features/audit/leave-forecast";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Link } from "@tanstack/react-router";
 
-/**
- * Map a (type, status) pair to a chip style.
- *
- * Categories explicitly requested:
- *  - approved annual → green
- *  - pending annual → yellow
- *  - professional (any status) → blue
- *  - sick (any status) → red
- * Other leave types use neutral styling so the requested categories stay
- * visually distinct.
- */
-function chipClass(type: string, status: string): string {
-  const t = (type ?? "").toLowerCase();
-  if (t === "annual") {
-    return status === "approved"
-      ? "bg-emerald-500/85 text-white border-emerald-600"
-      : "bg-yellow-300 text-yellow-950 border-yellow-500";
+function partLabel(parts: Set<"am" | "pm">) {
+  return parts.size === 2
+    ? "Full day"
+    : parts.has("am")
+      ? "AM only"
+      : parts.has("pm")
+        ? "PM only"
+        : "Check half days";
+}
+function chip(type: string, status: string) {
+  if (status === "pending") return "bg-amber-100 text-amber-950 border-dashed border-amber-500";
+  switch (type) {
+    case "annual":
+      return "bg-emerald-100 text-emerald-950 border-emerald-300";
+    case "sick":
+      return "bg-rose-100 text-rose-950 border-rose-300";
+    case "professional":
+      return "bg-sky-100 text-sky-950 border-sky-300";
+    case "study":
+      return "bg-violet-100 text-violet-950 border-violet-300";
+    default:
+      return "bg-muted text-foreground border-border";
   }
-  if (t === "professional") return "bg-blue-500/85 text-white border-blue-600";
-  if (t === "sick") return "bg-red-500/85 text-white border-red-600";
-  if (t === "study") return "bg-violet-400/80 text-white border-violet-500";
-  if (t === "parental") return "bg-pink-400/80 text-white border-pink-500";
-  if (t === "compassionate") return "bg-slate-500/80 text-white border-slate-600";
-  return "bg-muted text-foreground border-border";
 }
-
-function monthStart(year: number, monthIdx: number): Date {
-  return new Date(year, monthIdx, 1);
-}
-
-function gridStart(d: Date): Date {
-  // Monday-first week: shift back to nearest Monday on/before d.
-  const out = new Date(d);
-  const dow = out.getDay(); // 0 Sun..6 Sat
-  const back = dow === 0 ? 6 : dow - 1;
-  out.setDate(out.getDate() - back);
-  return out;
-}
-
-function gridEnd(d: Date): Date {
-  const out = new Date(d);
-  const dow = out.getDay();
-  const fwd = dow === 0 ? 0 : 7 - dow;
-  out.setDate(out.getDate() + fwd);
-  return out;
-}
-
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const MONTHS = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
-
-export function LeaveMonthlyCalendar() {
-  const today = parseDateLocal(useLondonToday())!;
-  const [year, setYear] = useState(today.getFullYear());
-  const [monthIdx, setMonthIdx] = useState(today.getMonth());
-
-  const { rangeStart, rangeEnd, gridDays, firstOfMonth } = useMemo(() => {
-    const first = monthStart(year, monthIdx);
-    const lastOfMonth = new Date(year, monthIdx + 1, 0);
-    const gs = gridStart(first);
-    const ge = gridEnd(lastOfMonth);
-    const days: Date[] = [];
-    for (let d = new Date(gs); d <= ge; d.setDate(d.getDate() + 1)) {
-      days.push(new Date(d));
-    }
-    return {
-      rangeStart: toISODateLocal(gs),
-      rangeEnd: toISODateLocal(ge),
-      gridDays: days,
-      firstOfMonth: first,
-    };
-  }, [year, monthIdx]);
-
-  const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ["leave-calendar", rangeStart, rangeEnd],
-    queryFn: () => loadCalendarLeave(rangeStart, rangeEnd),
-  });
-
-  const byDay = useMemo(() => {
-    const map = new Map<string, CalendarLeaveEntry[]>();
-    for (const e of data ?? []) {
-      const arr = map.get(e.date) ?? [];
-      arr.push(e);
-      map.set(e.date, arr);
-    }
-    // Sort within day: requested categories first, then by name.
-    const rank = (e: CalendarLeaveEntry) => {
-      const t = e.type.toLowerCase();
-      if (t === "annual" && e.status === "approved") return 0;
-      if (t === "annual") return 1;
-      if (t === "professional") return 2;
-      if (t === "sick") return 3;
-      return 4;
-    };
-    for (const arr of map.values()) {
-      arr.sort((a, b) => rank(a) - rank(b) || a.staffName.localeCompare(b.staffName));
-    }
-    return map;
-  }, [data]);
-
-  const goto = (delta: number) => {
-    const d = new Date(year, monthIdx + delta, 1);
-    setYear(d.getFullYear());
-    setMonthIdx(d.getMonth());
-  };
-
-  const todayISO = toISODateLocal(today);
-
+export function DayBreakdown({
+  day,
+  close,
+  description,
+}: {
+  day: ForecastDay;
+  close: () => void;
+  description: string;
+}) {
+  const [part, setPart] = useState<"am" | "pm" | "all">("all");
+  const [query, setQuery] = useState("");
+  const rows = day.items.filter(
+    (item) => (part === "all" || item.parts.has(part)) && matchesName(item.name, query),
+  );
+  const people = new Set(rows.filter((r) => r.parts.size).map((r) => r.row.staff_id)).size;
   return (
-    <Card>
-      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0">
-        <div>
-          <CardTitle className="text-base flex items-center gap-2">
-            <CalendarDays className="h-4 w-4" />
-            Monthly leave calendar
-          </CardTitle>
-          <CardDescription>
-            All approved &amp; pending leave across every staff group for the selected month.
-          </CardDescription>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) close();
+      }}
+    >
+      <DialogContent className="max-h-[88dvh] w-[calc(100%-1.5rem)] max-w-lg gap-3 overflow-y-auto p-4 sm:p-6">
+        <DialogHeader className="pr-7 text-left">
+          <DialogTitle>{formatDateWithWeekdayGB(day.date)}</DialogTitle>
+          <DialogDescription>
+            {description} · {day.people} {day.people === 1 ? "person" : "people"} · {day.total}{" "}
+            staff-days
+          </DialogDescription>
+        </DialogHeader>
+        <div role="group" aria-label="Leave session" className="grid grid-cols-3 gap-1">
+          {(["all", "am", "pm"] as const).map((p) => (
+            <Button
+              key={p}
+              aria-pressed={p === part}
+              variant={p === part ? "default" : "outline"}
+              className="h-11 px-1"
+              onClick={() => setPart(p)}
+            >
+              {p === "all" ? "All" : p.toUpperCase()} · {p === "all" ? day.people : day[p]}
+            </Button>
+          ))}
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Button variant="outline" size="sm" onClick={() => goto(-1)} aria-label="Previous month">
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
-          <div className="min-w-[114px] text-center text-sm font-medium tabular-nums">
-            {MONTHS[monthIdx]} {year}
+        {day.ambiguous > 0 && (
+          <p role="alert" className="rounded border border-amber-400 p-2 text-sm">
+            Check half days on {day.ambiguous} request(s). These are shown under All and excluded
+            from totals.
+          </p>
+        )}
+        {day.items.length > 0 && (
+          <div className="relative">
+            <Search className="absolute left-3 top-3 size-4 text-muted-foreground" aria-hidden />
+            <Input
+              type="search"
+              aria-label="Find a staff member"
+              placeholder="Find a staff member"
+              value={query}
+              className="h-10 pl-9"
+              onChange={(e) => setQuery(e.target.value)}
+            />
           </div>
-          <Button variant="outline" size="sm" onClick={() => goto(1)} aria-label="Next month">
-            <ChevronRight className="h-4 w-4" />
+        )}
+        <p className="text-sm text-muted-foreground" role="status">
+          {rows.length
+            ? people +
+              (people === 1 ? " person" : " people") +
+              " · " +
+              rows.length +
+              (rows.length === 1 ? " request" : " requests")
+            : day.items.length
+              ? "No requests match these filters."
+              : "No leave recorded for these filters."}
+        </p>
+        {!!rows.length && (
+          <ul aria-label="Leave on this date" className="divide-y">
+            {rows.map(({ row, name, grade, parts }) => (
+              <li
+                key={row.id}
+                className="flex flex-wrap items-start justify-between gap-1.5 py-3 text-sm"
+              >
+                <div className="min-w-0 [overflow-wrap:anywhere]">
+                  <div className="font-semibold">{name}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {gradeLabel(grade)} ·{" "}
+                    <span className="capitalize">{row.type.replaceAll("_", " ")}</span>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span>{partLabel(parts)}</span>
+                  <Badge variant="outline" className={cn("capitalize", chip(row.type, row.status))}>
+                    {row.status}
+                  </Badge>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="text-xs text-muted-foreground">
+          Overlapping requests count once per person and session. Pending requests still await a
+          decision.
+        </p>
+        <Button variant="outline" asChild className="min-h-11">
+          <Link to="/calendar" search={{ view: "day", date: day.date }}>
+            Open this day on the rota
+          </Link>
+        </Button>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+type Props = {
+  month: string;
+  today: string;
+  days: ForecastDay[];
+  onChange: (month: string) => void;
+  show: (date: string) => void;
+  description: string;
+  notice?: React.ReactNode;
+};
+export function LeaveMonthlyCalendar({
+  month,
+  today,
+  days,
+  onChange,
+  show,
+  description,
+  notice,
+}: Props) {
+  const title = formatMonthYearGB(new Date(month + "T12:00:00Z"), "UTC");
+  return (
+    <Card className="min-w-0">
+      <CardHeader className="space-y-2 p-3 sm:p-5">
+        <CardTitle className="flex items-center gap-2 text-base">
+          <CalendarDays className="size-4" aria-hidden />
+          Monthly leave calendar
+        </CardTitle>
+        <CardDescription>
+          {description}. Select a date to see everyone, their sessions and approval status.
+        </CardDescription>
+        <div className="flex flex-wrap items-center gap-1">
+          <Button
+            variant="outline"
+            size="icon"
+            className="size-10"
+            onClick={() => onChange(shiftMonth(month, -1))}
+            aria-label="Previous month"
+          >
+            <ChevronLeft />
+          </Button>
+          <div aria-live="polite" className="min-w-32 text-center text-sm font-semibold">
+            {title}
+          </div>
+          <Button
+            variant="outline"
+            size="icon"
+            className="size-10"
+            onClick={() => onChange(shiftMonth(month, 1))}
+            aria-label="Next month"
+          >
+            <ChevronRight />
           </Button>
           <Button
-            variant="ghost"
             size="sm"
-            onClick={() => {
-              setYear(today.getFullYear());
-              setMonthIdx(today.getMonth());
-            }}
+            variant="ghost"
+            className="min-h-10"
+            onClick={() => onChange(shiftMonth(today, 0))}
           >
-            Today
+            This month
           </Button>
         </div>
       </CardHeader>
-      <CardContent>
-        {error ? (
-          <QueryErrorNotice what="monthly leave" error={error} onRetry={() => void refetch()} />
-        ) : isLoading ? (
-          <p role="status" className="text-sm text-muted-foreground">
-            Loading leave…
-          </p>
-        ) : (
+      <CardContent className="p-2 pt-0 sm:p-5 sm:pt-0">
+        {notice ?? (
           <>
-            <Legend />
-            <div className="mt-3 grid grid-cols-7 gap-1 text-[10px] uppercase tracking-wide text-muted-foreground">
-              {WEEKDAYS.map((w) => (
-                <div key={w} className="text-center">
+            <p className="mb-3 px-1 text-xs text-muted-foreground">
+              Daily totals show people with leave in either session. A dashed amber border marks a
+              pending request.
+            </p>
+            <div className="grid grid-cols-7 gap-0.5 sm:gap-1">
+              {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((w) => (
+                <div key={w} className="pb-1 text-center text-xs text-muted-foreground">
                   {w}
                 </div>
               ))}
-            </div>
-            <div className="mt-1 grid grid-cols-7 gap-1">
-              {gridDays.map((d) => {
-                const iso = toISODateLocal(d);
-                const inMonth = d.getMonth() === firstOfMonth.getMonth();
-                const entries = byDay.get(iso) ?? [];
-                const isToday = iso === todayISO;
-                const visible = entries.slice(0, 4);
-                const extra = entries.length - visible.length;
+              {days.map((d) => {
+                const pending = d.items.some((i) => i.row.status === "pending");
+                const unique = [
+                  ...new Map(
+                    d.items.filter((i) => i.parts.size).map((i) => [i.row.staff_id, i]),
+                  ).values(),
+                ];
+                const label =
+                  formatDateWithWeekdayGB(d.date) +
+                  ", " +
+                  d.people +
+                  " on leave, AM " +
+                  d.am +
+                  ", PM " +
+                  d.pm +
+                  (pending ? ", pending requests" : "") +
+                  (d.ambiguous ? ", check half days" : "");
                 return (
-                  <div
-                    key={iso}
+                  <button
+                    type="button"
+                    key={d.date}
+                    aria-label={label}
+                    aria-current={today === d.date ? "date" : undefined}
+                    onClick={() => show(d.date)}
                     className={cn(
-                      "min-h-[64px] rounded-md border p-1 text-xs sm:min-h-[88px]",
-                      inMonth ? "bg-card" : "bg-muted/30 text-muted-foreground",
-                      isToday && "ring-2 ring-primary",
+                      "flex min-h-16 min-w-0 flex-col items-stretch gap-1 rounded-md border p-0.5 text-left text-xs hover:bg-accent focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring sm:min-h-24 sm:p-1.5",
+                      d.date.slice(0, 7) !== month.slice(0, 7)
+                        ? "bg-muted/40 text-muted-foreground"
+                        : d.people
+                          ? "bg-primary/5"
+                          : "bg-card",
+                      pending && "border-dashed border-amber-500",
+                      today === d.date && "ring-2 ring-inset ring-primary",
                     )}
-                    title={
-                      entries.length
-                        ? entries.map((e) => `${e.staffName} — ${e.type} (${e.status})`).join("\n")
-                        : undefined
-                    }
                   >
-                    <div className="flex items-center justify-between">
-                      <span className={cn("font-medium tabular-nums", isToday && "text-primary")}>
-                        {d.getDate()}
-                      </span>
-                      {entries.length > 0 && (
-                        <span className="text-[10px] text-muted-foreground">{entries.length}</span>
+                    <span className="flex flex-col items-center justify-between gap-1 sm:flex-row">
+                      <span className="font-medium">{Number(d.date.slice(-2))}</span>
+                      {!!d.people && (
+                        <span className="min-w-5 rounded bg-primary px-1 py-0.5 text-center font-semibold text-primary-foreground">
+                          {d.people}
+                        </span>
                       )}
-                    </div>
-                    <div className="mt-1 space-y-0.5">
-                      {visible.map((e, i) => (
-                        <div
-                          key={`${e.staffId}-${e.startDate}-${i}`}
+                    </span>
+                    {d.ambiguous > 0 && (
+                      <span className="text-center font-bold text-destructive">!</span>
+                    )}
+                    <span className="hidden space-y-0.5 lg:block">
+                      {unique.slice(0, 3).map(({ name, row }) => (
+                        <span
+                          key={row.staff_id}
                           className={cn(
-                            "truncate rounded border px-1 py-px text-[10px] leading-tight",
-                            chipClass(e.type, e.status),
+                            "block truncate rounded border px-1 text-[11px] leading-5",
+                            chip(row.type, row.status),
                           )}
                         >
-                          {e.staffName}
-                          {e.status === "pending" ? " ·" : ""}
-                        </div>
+                          {name}
+                        </span>
                       ))}
-                      {extra > 0 && (
-                        <div className="text-[10px] text-muted-foreground">+{extra} more</div>
+                      {unique.length > 3 && (
+                        <span className="block text-xs text-muted-foreground">
+                          +{unique.length - 3} more
+                        </span>
                       )}
-                    </div>
-                  </div>
+                    </span>
+                  </button>
                 );
               })}
             </div>
@@ -234,26 +299,5 @@ export function LeaveMonthlyCalendar() {
         )}
       </CardContent>
     </Card>
-  );
-}
-
-function Legend() {
-  const items: Array<{ label: string; className: string }> = [
-    { label: "Annual (approved)", className: "bg-emerald-500/85 text-white border-emerald-600" },
-    { label: "Annual (pending)", className: "bg-yellow-300 text-yellow-950 border-yellow-500" },
-    { label: "Professional", className: "bg-blue-500/85 text-white border-blue-600" },
-    { label: "Sick", className: "bg-red-500/85 text-white border-red-600" },
-    { label: "Study", className: "bg-violet-400/80 text-white border-violet-500" },
-    { label: "Parental", className: "bg-pink-400/80 text-white border-pink-500" },
-    { label: "Compassionate / other", className: "bg-slate-500/80 text-white border-slate-600" },
-  ];
-  return (
-    <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-      {items.map((i) => (
-        <span key={i.label} className={cn("rounded border px-1.5 py-0.5", i.className)}>
-          {i.label}
-        </span>
-      ))}
-    </div>
   );
 }
