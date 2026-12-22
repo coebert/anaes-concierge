@@ -1,3 +1,5 @@
+import { ConnectionNotice } from "@/components/connection-notice";
+import { commandPaletteFilter } from "@/lib/command-palette-filter";
 import { Link, useLocation, useRouterState } from "@tanstack/react-router";
 import { useMemo, useState, type ReactNode } from "react";
 import { useAuth } from "@/lib/auth-context";
@@ -25,6 +27,9 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { cn } from "@/lib/utils";
 import {
   filterNavForUser,
+  activeTool,
+  detailLabel,
+  toolSearchValue,
   groupNav,
   NAV_GROUPS,
   type NavGroup,
@@ -55,12 +60,15 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <SidebarProvider>
+      <a href="#main-content" className="skip-to-content">
+        Skip to content
+      </a>
       <Sidebar collapsible="icon">
         <SidebarHeader className="border-b pt-[env(safe-area-inset-top)]">
-          <div className="flex items-center gap-2 px-2 py-1">
+          <div className="flex items-center gap-2 px-2 py-1 max-md:pr-10 group-data-[collapsible=icon]:px-0">
             <AppLogo className="h-8 w-8 rounded-md" />
             <div className="min-w-0 group-data-[collapsible=icon]:hidden">
-              <div className="truncate text-sm font-semibold">Anaesthetics Audit</div>
+              <div className="truncate text-sm font-semibold">Anaesthesia Rota Ally</div>
               <div className="truncate text-xs text-muted-foreground">Salisbury DGH</div>
             </div>
           </div>
@@ -77,21 +85,20 @@ export function AppShell({ children }: { children: ReactNode }) {
       </Sidebar>
 
       <SidebarInset className="min-w-0">
-        <a href="#main-content" className="skip-to-content">
-          Skip to content
-        </a>
         <header className="safe-top sticky top-0 z-30 flex items-center gap-2 border-b bg-card/95 px-3 py-2 backdrop-blur supports-[backdrop-filter]:bg-card/70">
           <SidebarTrigger aria-label="Toggle navigation" className="size-11 sm:size-9" />
-          <div className="ml-auto flex items-center gap-1 sm:gap-2">
+          <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-2 max-md:[&>button]:min-h-11 max-md:[&>button]:min-w-11">
             <CommandPalette />
             <ThemeToggle />
             <UserMenu />
           </div>
         </header>
+        <ConnectionNotice />
+        <MobileLinks items={visibleItems} pathname={location.pathname} />
         <main
           id="main-content"
           tabIndex={-1}
-          className="mx-auto min-w-0 w-full max-w-7xl scroll-mt-20 p-3 sm:p-4 md:p-8 focus:outline-none"
+          className="mx-auto min-w-0 w-full max-w-7xl scroll-mt-20 p-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-4 md:p-8 focus:outline-none"
         >
           <Breadcrumbs pathname={location.pathname} items={visibleItems} />
           {children}
@@ -101,30 +108,61 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 }
 
-function normaliseSearch(s: string) {
-  return s.toLowerCase().trim();
-}
-
-function itemMatchesQuery(item: NavItem, q: string) {
-  if (!q) return true;
-  const hay = [item.label, ...(item.keywords ?? [])].join(" ").toLowerCase();
-  return hay.includes(q);
+const shortcuts = [
+  ["/", "Home"],
+  ["/me", "My rota"],
+  ["/calendar", "Calendar"],
+  ["/leave", "Leave"],
+] as const;
+function MobileLinks({ items, pathname }: { items: NavItem[]; pathname: string }) {
+  const current = activeTool(items, pathname);
+  return (
+    <nav aria-label="Quick links" className="flex border-b bg-card md:hidden print:hidden">
+      {shortcuts.map(([to, label]) => {
+        const item = items.find((i) => i.to === to);
+        if (!item) return null;
+        const Icon = item.icon;
+        return (
+          <Link
+            key={to}
+            to={to}
+            activeOptions={{ exact: true, includeSearch: false }}
+            className={cn(
+              "flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 border-b-2 text-xs font-medium",
+              current === item
+                ? "border-primary bg-primary/10 text-foreground"
+                : "border-transparent text-muted-foreground hover:bg-muted",
+            )}
+          >
+            <Icon className="size-4" aria-hidden />
+            {label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
 }
 
 function SidebarNavBody({ visibleItems }: { visibleItems: NavItem[] }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [query, setQuery] = useState("");
-  const q = normaliseSearch(query);
+  const { state, isMobile } = useSidebar();
+  const collapsed = !isMobile && state === "collapsed";
+  const q = collapsed ? "" : query.trim();
+  const active = activeTool(visibleItems, pathname);
 
   const filteredItems = useMemo(
-    () => (q ? visibleItems.filter((i) => itemMatchesQuery(i, q)) : visibleItems),
+    () =>
+      q
+        ? visibleItems.filter((i) => commandPaletteFilter(toolSearchValue(i), q) > 0)
+        : visibleItems,
     [visibleItems, q],
   );
   const grouped = useMemo(() => groupNav(filteredItems), [filteredItems]);
   const hasResults = filteredItems.length > 0;
 
   return (
-    <SidebarContent>
+    <SidebarContent aria-label="All tools" role="navigation">
       {/* Quick search — collapses away when the sidebar is in icon-only mode
           but stays visible on mobile (drawer) and expanded desktop. */}
       <div className="px-2 pt-2 pb-1 group-data-[collapsible=icon]:hidden">
@@ -173,11 +211,11 @@ function SidebarNavBody({ visibleItems }: { visibleItems: NavItem[] }) {
         if (items.length === 0) return null;
         return (
           <NavSectionGroup
-            key={group.id}
+            key={group.id + (active?.group === group.id ? active.id : "")}
             group={group}
             items={items}
-            pathname={pathname}
-            forceOpen={Boolean(q)}
+            pathname={active?.to ?? ""}
+            forceOpen={Boolean(q) || collapsed}
           />
         );
       })}
@@ -186,8 +224,7 @@ function SidebarNavBody({ visibleItems }: { visibleItems: NavItem[] }) {
 }
 
 function isActive(pathname: string, to: string) {
-  if (to === "/") return pathname === "/";
-  return pathname === to || pathname.startsWith(to + "/");
+  return pathname === to;
 }
 
 function NavSectionGroup({
@@ -214,7 +251,7 @@ function NavSectionGroup({
     <Collapsible key={forceOpen ? "open" : "auto"} defaultOpen={open} className="group/collapsible">
       <SidebarGroup>
         <SidebarGroupLabel asChild>
-          <CollapsibleTrigger className="flex w-full items-center justify-between">
+          <CollapsibleTrigger className="flex w-full items-center justify-between max-md:min-h-11">
             <span>{group.label}</span>
             <ChevronRight className="h-3.5 w-3.5 transition-transform group-data-[state=open]/collapsible:rotate-90" />
           </CollapsibleTrigger>
@@ -250,20 +287,22 @@ function RareItems({
   expandedByDefault: boolean;
 }) {
   return (
-    <Collapsible defaultOpen={expandedByDefault} className="group/rare">
+    <Collapsible asChild defaultOpen={expandedByDefault} className="group/rare">
       <SidebarMenuItem>
         <CollapsibleTrigger asChild>
-          <SidebarMenuButton tooltip="More" className="text-muted-foreground">
+          <SidebarMenuButton tooltip="More" className="text-muted-foreground max-md:min-h-11">
             <ChevronRight className="h-4 w-4 transition-transform group-data-[state=open]/rare:rotate-90" />
             <span>More</span>
           </SidebarMenuButton>
         </CollapsibleTrigger>
+        <CollapsibleContent>
+          <SidebarMenu>
+            {items.map((item) => (
+              <NavLeaf key={item.id} item={item} pathname={pathname} />
+            ))}
+          </SidebarMenu>
+        </CollapsibleContent>
       </SidebarMenuItem>
-      <CollapsibleContent>
-        {items.map((item) => (
-          <NavLeaf key={item.id} item={item} pathname={pathname} />
-        ))}
-      </CollapsibleContent>
     </Collapsible>
   );
 }
@@ -282,6 +321,8 @@ function NavLeaf({ item, pathname }: { item: NavItem; pathname: string }) {
       <SidebarMenuButton asChild isActive={active} tooltip={item.label}>
         <Link
           to={item.to}
+          aria-label={item.label}
+          activeOptions={{ exact: true, includeSearch: false }}
           onClick={handleClick}
           aria-current={active ? "page" : undefined}
           className={cn("flex items-center gap-2 max-md:min-h-11")}
@@ -297,38 +338,20 @@ function NavLeaf({ item, pathname }: { item: NavItem; pathname: string }) {
 function Breadcrumbs({ pathname, items }: { pathname: string; items: NavItem[] }) {
   if (pathname === "/") return null;
 
-  // Find the nav item whose `to` is the longest prefix of pathname.
-  const match = items
-    .filter((i) => i.to !== "/" && (pathname === i.to || pathname.startsWith(i.to + "/")))
-    .sort((a, b) => b.to.length - a.to.length)[0];
-
-  // Section label from the matched item's group. Strip the "Admin · "
-  // prefix used in the sidebar to keep the trail compact ("Analytics"
-  // rather than "Admin · Analytics"); the top-level Home already anchors
-  // the trail.
+  const match = activeTool(items, pathname);
   const groupLabel = match
-    ? (NAV_GROUPS.find((g) => g.id === match.group)?.label.replace(/^Admin\s·\s/, "") ?? null)
+    ? NAV_GROUPS.find((g) => g.id === match.group)?.label.replace(/^Admin\s·\s/, "")
     : null;
-
-  const itemLabel = match?.label ?? prettifySegment(pathname);
-
-  // Any pathname segments beyond the matched nav item become extra crumbs,
-  // e.g. matched item /admin/staff, current /admin/staff/$id → append the
-  // trailing segments so users can see nested position.
-  const extraSegments = match
-    ? pathname
-        .slice(match.to.length)
-        .split("/")
-        .filter(Boolean)
-        .map((seg) => prettifySegment("/" + seg))
-    : [];
+  const itemLabel = match?.label ?? detailLabel(pathname);
+  const extraSegments =
+    match && pathname.replace(/\/+$/, "") !== match.to ? [detailLabel(pathname)] : [];
 
   return (
     <nav
       aria-label="Breadcrumb"
       className="mb-3 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground md:mb-4"
     >
-      <Link to="/" className="hover:text-foreground">
+      <Link to="/" activeOptions={{ exact: true }} className="hover:text-foreground">
         Home
       </Link>
       {groupLabel ? (
@@ -341,6 +364,7 @@ function Breadcrumbs({ pathname, items }: { pathname: string; items: NavItem[] }
       {match ? (
         <Link
           to={match.to}
+          activeOptions={{ exact: true, includeSearch: false }}
           className={cn(
             "truncate hover:text-foreground",
             extraSegments.length === 0 && "text-foreground",
@@ -370,9 +394,4 @@ function Breadcrumbs({ pathname, items }: { pathname: string; items: NavItem[] }
       })}
     </nav>
   );
-}
-
-function prettifySegment(pathname: string) {
-  const last = pathname.split("/").filter(Boolean).pop() ?? "";
-  return last.replace(/[-_]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
