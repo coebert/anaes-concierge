@@ -139,7 +139,7 @@ function ThresholdControls({
           <strong>Recalculate</strong> to rerun the model.
         </CardDescription>
       </CardHeader>
-      <CardContent className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+      <CardContent className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
         <div className="space-y-2">
           <Label className="text-xs flex items-center justify-between">
             Owner present ≥<span className="font-mono">{thresholds.ownerPresentMinPct}%</span>
@@ -243,7 +243,7 @@ function ThresholdControls({
           </p>
         </div>
 
-        <div className="flex items-center gap-2 sm:col-span-2 lg:col-span-4">
+        <div className="flex items-center gap-2 sm:col-span-2 xl:col-span-4">
           <Switch
             id="forbid-shortfall"
             checked={thresholds.forbidNewShortfalls}
@@ -261,7 +261,7 @@ function ThresholdControls({
               AND that day had very thin consultant capacity overall (per the "thin day" threshold).
             </TooltipContent>
           </Tooltip>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
             {dirty && <span className="text-[11px] text-warning">Unapplied changes</span>}
             <Button variant="ghost" size="sm" onClick={onReset}>
               Reset to defaults

@@ -1,3 +1,5 @@
+import { useLondonToday } from "@/hooks/use-london-today";
+import { reportPeriod } from "@/features/analytics/report-period";
 import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { QueryErrorNotice } from "@/components/query-state-notice";
 import { pagedRows } from "@/lib/paged-select";
@@ -36,18 +38,21 @@ export const Route = createFileRoute("/_authenticated/admin/analytics/handover-r
 
 function HandoverRiskPage() {
   const { hasRole, loading } = useAuth();
+  const today = useLondonToday();
+  const period = useMemo(() => reportPeriod(today, "twelveWeeks"), [today]);
   const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ["admin-analytics-handover"],
+    queryKey: ["admin-analytics-handover", today],
+    enabled: !loading && hasRole("admin"),
     queryFn: async () => {
-      const since = new Date();
-      since.setUTCDate(since.getUTCDate() - 84); // 12 weeks
-      const sinceIso = since.toISOString().slice(0, 10);
       const [rotaRes, tsRes, specRes, profRes] = await Promise.all([
         pagedRows("rota_assignments", "staff_id,session_date,session,theatre_session_id", {
-          filter: (q) => q.gte("session_date", sinceIso),
+          filter: (q) => q.gte("session_date", period.start).lte("session_date", period.end),
           order: ["session_date", "id"],
         }),
-        pagedRows("theatre_sessions", "id,specialty_id", { order: ["session_date", "id"] }),
+        pagedRows("theatre_sessions", "id,specialty_id", {
+          filter: (q) => q.gte("session_date", period.start).lte("session_date", period.end),
+          order: ["session_date", "id"],
+        }),
         pagedRows("specialties", "id,name", { order: ["id"] }),
         pagedRows("profiles", "id,full_name,grade,active", {
           filter: (q) => q.eq("grade", "consultant").eq("active", true),
@@ -96,7 +101,10 @@ function HandoverRiskPage() {
     <div className="space-y-6">
       <PageHeader
         title="Handover-adjacency risk"
-        description="Consecutive same-day sessions where both are high-acuity (obstetrics, ICU, CEPOD, trauma, cardiac, vascular, emergency). Rolling 12 weeks."
+        description={
+          period.label +
+          " · Consecutive high-acuity sessions for the same consultant on one day. Check the actual handover before drawing conclusions."
+        }
       />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <StatCard label="Consultants with events" value={view.length} icon={ArrowRightLeft} />

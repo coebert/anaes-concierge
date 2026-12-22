@@ -1,3 +1,5 @@
+import { rangeIssue } from "@/lib/report-dates";
+import { QueryErrorNotice } from "@/components/query-state-notice";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -7,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AlertTriangle, CheckCircle2, RefreshCw } from "lucide-react";
-import { formatDateGB, todayISO } from "@/lib/utils";
+import { formatDateGB, londonDateISO } from "@/lib/utils";
 import { checkCalendarStaffCoverage } from "@/features/calendar/calendar-coverage.functions";
 
 function addDays(iso: string, days: number): string {
@@ -23,13 +25,15 @@ function addDays(iso: string, days: number): string {
  * that `listActiveStaffSafe` filters out).
  */
 export function CalendarCoverageCard() {
-  const [start, setStart] = useState<string>(() => todayISO());
-  const [end, setEnd] = useState<string>(() => addDays(todayISO(), 27));
+  const [start, setStart] = useState<string>(() => londonDateISO());
+  const [end, setEnd] = useState<string>(() => addDays(londonDateISO(), 27));
 
+  const issue = rangeIssue(start, end, 92);
   const run = useServerFn(checkCalendarStaffCoverage);
   const { data, isFetching, refetch, error } = useQuery({
     queryKey: ["admin-calendar-coverage", start, end],
     queryFn: () => run({ data: { start, end } }),
+    enabled: !issue,
     staleTime: 60_000,
   });
 
@@ -44,7 +48,8 @@ export function CalendarCoverageCard() {
     data &&
     data.unresolvedTotal === 0 &&
     data.inactiveTotal === 0 &&
-    data.datesWithMissingNames.length === 0;
+    data.datesWithMissingNames.length === 0 &&
+    data.datesWithoutData.length === 0;
 
   return (
     <Card>
@@ -53,11 +58,11 @@ export function CalendarCoverageCard() {
           <div>
             <CardTitle className="text-base">Calendar name coverage check</CardTitle>
             <p className="mt-1 text-xs text-muted-foreground">
-              Verifies /calendar can resolve a staff name for every assignment in the visible range.
-              Missing dates listed below.
+              Checks whether the calendar can show a name for each assignment. Dates with no rota
+              data are listed separately.
             </p>
           </div>
-          <div className="flex items-end gap-2">
+          <div className="flex flex-wrap items-end gap-2">
             <div>
               <Label htmlFor="cov-start" className="mb-1 block text-xs text-muted-foreground">
                 Start
@@ -82,7 +87,12 @@ export function CalendarCoverageCard() {
                 className="w-40"
               />
             </div>
-            <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => refetch()}
+              disabled={isFetching || !!issue}
+            >
               <RefreshCw className={"mr-1 h-3.5 w-3.5" + (isFetching ? " animate-spin" : "")} />
               Recheck
             </Button>
@@ -90,10 +100,12 @@ export function CalendarCoverageCard() {
         </div>
       </CardHeader>
       <CardContent className="space-y-3">
-        {error ? (
-          <p className="text-sm text-destructive">
-            {error instanceof Error ? error.message : "Failed to run coverage check."}
+        {issue ? (
+          <p role="alert" className="text-sm text-destructive">
+            {issue}
           </p>
+        ) : error ? (
+          <QueryErrorNotice what="calendar coverage" error={error} onRetry={() => void refetch()} />
         ) : !data ? (
           <p className="text-sm text-muted-foreground">Running check…</p>
         ) : (
@@ -102,12 +114,14 @@ export function CalendarCoverageCard() {
               {ok ? (
                 <span className="inline-flex items-center gap-1 text-success">
                   <CheckCircle2 className="h-4 w-4" />
-                  All {data.days.length} day(s) resolved names for every assignment.
+                  Every assignment has an active staff name across all {data.days.length} dates.
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1 text-warning">
                   <AlertTriangle className="h-4 w-4" />
-                  {data.datesWithMissingNames.length} day(s) with missing names
+                  {data.datesWithMissingNames.length
+                    ? "Dates with missing names: " + data.datesWithMissingNames.length
+                    : "Incomplete check. Some dates have no rota data."}
                   {data.unresolvedTotal > 0 && ` · ${data.unresolvedTotal} unresolved staff id(s)`}
                   {data.inactiveTotal > 0 && ` · ${data.inactiveTotal} inactive assignee(s)`}
                 </span>
@@ -130,9 +144,12 @@ export function CalendarCoverageCard() {
                     .filter((d) => d.unresolvedStaffIds.length > 0 || d.inactiveStaffIds.length > 0)
                     .slice(0, 20)
                     .map((d) => (
-                      <li key={d.date} className="flex items-center justify-between px-3 py-2">
+                      <li
+                        key={d.date}
+                        className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
+                      >
                         <span>{formatDateGB(d.date)}</span>
-                        <span className="flex gap-2 text-xs">
+                        <span className="flex flex-wrap gap-2 text-xs">
                           {d.unresolvedStaffIds.length > 0 && (
                             <Badge variant="destructive">
                               {d.unresolvedStaffIds.length} unresolved

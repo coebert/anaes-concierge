@@ -1,3 +1,5 @@
+import { useLondonToday } from "@/hooks/use-london-today";
+import { reportPeriod } from "@/features/analytics/report-period";
 import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { QueryErrorNotice } from "@/components/query-state-notice";
 import { pagedRows } from "@/lib/paged-select";
@@ -25,7 +27,7 @@ export const Route = createFileRoute("/_authenticated/admin/analytics/trainee-ex
   head: () => ({
     meta: [
       { title: "Trainee educational exposure — HR analytics" },
-      { name: "description", content: "Sessions delivered vs curriculum target per trainee." },
+      { name: "description", content: "Rostered sessions compared with trainee targets." },
     ],
   }),
   component: TraineeExposurePage,
@@ -33,21 +35,25 @@ export const Route = createFileRoute("/_authenticated/admin/analytics/trainee-ex
 
 function TraineeExposurePage() {
   const { hasRole, loading } = useAuth();
+  const today = useLondonToday();
+  const period = useMemo(() => reportPeriod(today, "year"), [today]);
   const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ["admin-analytics-trainee-exposure"],
+    queryKey: ["admin-analytics-trainee-exposure", today],
+    enabled: !loading && hasRole("admin"),
     queryFn: async () => {
-      const yearAgo = new Date();
-      yearAgo.setUTCFullYear(yearAgo.getUTCFullYear() - 1);
       const [profRes, rotaRes, tsRes, specRes, targetRes] = await Promise.all([
         pagedRows("profiles", "id,full_name,training_level,active,grade", {
           filter: (q) => q.eq("grade", "trainee").eq("active", true),
           order: ["id"],
         }),
         pagedRows("rota_assignments", "staff_id,theatre_session_id", {
-          filter: (q) => q.gte("session_date", yearAgo.toISOString().slice(0, 10)),
+          filter: (q) => q.gte("session_date", period.start).lte("session_date", period.end),
           order: ["session_date", "id"],
         }),
-        pagedRows("theatre_sessions", "id,specialty_id", { order: ["session_date", "id"] }),
+        pagedRows("theatre_sessions", "id,specialty_id", {
+          filter: (q) => q.gte("session_date", period.start).lte("session_date", period.end),
+          order: ["session_date", "id"],
+        }),
         pagedRows("specialties", "id,name", { order: ["id"] }),
         pagedRows("trainee_targets", "training_level,specialty_id,required_sessions", {
           order: ["id"],
@@ -90,6 +96,7 @@ function TraineeExposurePage() {
     return <QueryErrorNotice error={error} onRetry={() => void refetch()} what="this analysis" />;
   if (isLoading) return <PageLoading />;
 
+  const assessed = view.filter((r) => r.bySpecialty.some((s) => s.required > 0));
   const totalRed = view.reduce((a, r) => a + r.underexposedCount, 0);
   const specById = data?.specById ?? new Map<string, string>();
 
@@ -97,14 +104,25 @@ function TraineeExposurePage() {
     <div className="space-y-6">
       <PageHeader
         title="Trainee educational exposure"
-        description="Delivered sessions vs trainee_targets over the last 12 months. Red = <70% of target — surface at ARCP prep. Green ≥ 100%, amber 70–99%."
+        description={
+          period.label +
+          " · Rostered sessions compared with training targets. Below 70% is red and 70–99% is amber. Confirm actual experience before using this for appraisal."
+        }
       />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <StatCard label="Trainees" value={view.length} icon={GraduationCap} />
-        <StatCard label="Under-exposure alerts" value={totalRed} icon={GraduationCap} />
         <StatCard
-          label="Trainees with any red flag"
-          value={view.filter((r) => r.underexposedCount > 0).length}
+          label="Trainees with targets"
+          value={assessed.length + " of " + view.length}
+          icon={GraduationCap}
+        />
+        <StatCard
+          label="Specialty gaps below 70%"
+          value={assessed.length ? totalRed : "—"}
+          icon={GraduationCap}
+        />
+        <StatCard
+          label="Trainees below 70%"
+          value={assessed.length ? assessed.filter((r) => r.underexposedCount > 0).length : "—"}
           icon={GraduationCap}
         />
       </div>
@@ -116,10 +134,15 @@ function TraineeExposurePage() {
                 <TableHead>Trainee</TableHead>
                 <TableHead>Level</TableHead>
                 <TableHead className="text-right">Red flags</TableHead>
-                <TableHead>Weakest specialty gaps</TableHead>
+                <TableHead>Rostered sessions / target</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
+              {!view.length && (
+                <TableRow>
+                  <TableCell colSpan={4}>No active trainees found.</TableCell>
+                </TableRow>
+              )}
               {view.map((r) => (
                 <TableRow key={r.staff_id}>
                   <TableCell>{r.name}</TableCell>
@@ -130,24 +153,34 @@ function TraineeExposurePage() {
                     {r.underexposedCount > 0 ? (
                       <Badge variant="destructive">{r.underexposedCount}</Badge>
                     ) : (
-                      <Badge variant="outline">0</Badge>
+                      <Badge variant="outline">
+                        {r.bySpecialty.some((s) => s.required > 0) ? "0" : "—"}
+                      </Badge>
                     )}
                   </TableCell>
-                  <TableCell className="space-x-1">
-                    {r.bySpecialty
-                      .filter((s) => s.band === "red" || s.band === "amber")
-                      .slice(0, 6)
-                      .map((s) => (
-                        <Badge
-                          key={s.specialty_id}
-                          variant={s.band === "red" ? "destructive" : "secondary"}
-                        >
-                          {specById.get(s.specialty_id) ?? s.specialty_id.slice(0, 4)}:{" "}
-                          {s.delivered}/{s.required}
-                        </Badge>
-                      ))}
-                    {r.bySpecialty.filter((s) => s.band === "red" || s.band === "amber").length ===
-                      0 && <span className="text-muted-foreground text-xs">On target</span>}
+                  <TableCell>
+                    <div className="flex flex-wrap gap-1">
+                      {r.bySpecialty
+                        .filter((s) => s.band === "red" || s.band === "amber")
+
+                        .map((s) => (
+                          <Badge
+                            key={s.specialty_id}
+                            variant={s.band === "red" ? "destructive" : "secondary"}
+                          >
+                            {specById.get(s.specialty_id) ?? s.specialty_id.slice(0, 4)}:{" "}
+                            {s.delivered}/{s.required}
+                          </Badge>
+                        ))}
+                      {r.bySpecialty.filter((s) => s.band === "red" || s.band === "amber")
+                        .length === 0 && (
+                        <span className="text-muted-foreground text-xs">
+                          {r.bySpecialty.some((s) => s.band === "green")
+                            ? "Recorded targets met"
+                            : "No targets recorded"}
+                        </span>
+                      )}
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}

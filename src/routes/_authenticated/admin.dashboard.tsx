@@ -1,3 +1,6 @@
+import { useLondonToday } from "@/hooks/use-london-today";
+import { QueryErrorNotice } from "@/components/query-state-notice";
+import { isValidIsoDate } from "@/features/leave/leave-count";
 import { PageHeader } from "@/components/page-header";
 import { pagedRows } from "@/lib/paged-select";
 import { createFileRoute, Navigate } from "@tanstack/react-router";
@@ -11,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { formatDateGB, todayISO } from "@/lib/utils";
+import { formatDateGB } from "@/lib/utils";
 import { compareBySurname } from "@/lib/name-sort";
 import {
   buildConsultantSessionSet,
@@ -79,9 +82,13 @@ export const Route = createFileRoute("/_authenticated/admin/dashboard")({
 
 function AdminDashboardPage() {
   const { hasRole, loading } = useAuth();
-  const [date, setDate] = useState(todayISO());
+  const todayKey = useLondonToday();
+  const [picked, setDate] = useState<string>();
+  const date = picked ?? todayKey;
+  const enabled = !loading && hasRole("admin");
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
+    enabled: enabled && isValidIsoDate(date),
     queryKey: ["admin-dashboard-overview", date],
     queryFn: async () => {
       const [profilesRes, assignmentsRes, leaveRes] = await Promise.all([
@@ -110,7 +117,12 @@ function AdminDashboardPage() {
     },
   });
 
-  const { data: activity } = useQuery({
+  const {
+    data: activity,
+    error: activityErr,
+    refetch: activityRetry,
+  } = useQuery({
+    enabled,
     queryKey: ["admin-dashboard-activity"],
     queryFn: async () => {
       const since7 = new Date(Date.now() - 7 * 86400_000).toISOString();
@@ -153,7 +165,12 @@ function AdminDashboardPage() {
     },
   });
 
-  const { data: annualLeaveStats } = useQuery({
+  const {
+    data: annualLeaveStats,
+    error: annualLeaveStatsErr,
+    refetch: annualLeaveStatsRetry,
+  } = useQuery({
+    enabled,
     queryKey: ["admin-dashboard-annual-leave-monthly"],
     queryFn: async () => {
       const now = new Date();
@@ -300,6 +317,7 @@ function AdminDashboardPage() {
     error: soloErr,
     refetch: refetchSolo,
   } = useQuery({
+    enabled,
     queryKey: ["admin-dashboard-solo-monthly"],
     queryFn: async () => {
       // Last 12 full months including current month
@@ -355,9 +373,10 @@ function AdminDashboardPage() {
     error: traineeMetricsErr,
     refetch: refetchTraineeMetrics,
   } = useQuery({
-    queryKey: ["admin-dashboard-trainee-metrics"],
+    enabled,
+    queryKey: ["admin-dashboard-trainee-metrics", todayKey],
     queryFn: async () => {
-      const today = todayISO();
+      const today = todayKey;
       const { data: trainees, error: e1 } = await pagedRows(
         "profiles",
         "id, full_name, training_level, start_date, rotation_end_date",
@@ -470,7 +489,12 @@ function AdminDashboardPage() {
     },
   });
 
-  const { data: traineeTargets } = useQuery({
+  const {
+    data: traineeTargets,
+    error: traineeTargetsErr,
+    refetch: traineeTargetsRetry,
+  } = useQuery({
+    enabled,
     queryKey: ["admin-dashboard-trainee-targets"],
     queryFn: async () => {
       const [{ data: targets, error: e1 }, { data: specs, error: e2 }] = await Promise.all([
@@ -484,7 +508,12 @@ function AdminDashboardPage() {
     },
   });
 
-  const { data: rotaRules } = useQuery({
+  const {
+    data: rotaRules,
+    error: rotaRulesErr,
+    refetch: rotaRulesRetry,
+  } = useQuery({
+    enabled,
     queryKey: ["rota-rules-thresholds"],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -552,7 +581,7 @@ function AdminDashboardPage() {
       .map((t) => {
         const icuOnly = isIcuBlockOnly(
           traineeMetricsData.futureByStaff.get(t.id) ?? [],
-          todayISO(),
+          todayKey,
           (t as { rotation_end_date?: string | null }).rotation_end_date ?? null,
         );
         return {
@@ -572,7 +601,7 @@ function AdminDashboardPage() {
         };
       })
       .sort((a, b) => compareBySurname(a.trainee.full_name, b.trainee.full_name));
-  }, [traineeMetricsData]);
+  }, [traineeMetricsData, todayKey]);
 
   const soloStats = useMemo(() => {
     if (!soloMonthly) return null;
@@ -834,26 +863,51 @@ function AdminDashboardPage() {
     <div className="space-y-6">
       <PageHeader
         title="Rota audit data"
-        description={`Daily overview of assignments, leave and availability — ${formatDateGB(date)}`}
+        description={
+          !isValidIsoDate(date)
+            ? "Choose a date for the daily overview."
+            : `Daily overview of assignments, leave and availability — ${formatDateGB(date)}`
+        }
         actions={
           <>
             <div>
-              <label className="mb-1 block text-xs text-muted-foreground">Date</label>
+              <label htmlFor="audit-day" className="mb-1 block text-xs text-muted-foreground">
+                Date
+              </label>
               <Input
                 type="date"
+                id="audit-day"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
                 className="w-44"
               />
             </div>
-            <Button variant="outline" size="sm" onClick={() => setDate(todayISO())}>
+            <Button variant="outline" size="sm" onClick={() => setDate(undefined)}>
               Today
             </Button>
           </>
         }
       />
 
-      {isLoading || !summary ? (
+      {activityErr && (
+        <QueryErrorNotice
+          what="activity"
+          error={activityErr}
+          onRetry={() => void activityRetry()}
+        />
+      )}
+      {annualLeaveStatsErr && (
+        <QueryErrorNotice
+          what="monthly annual leave"
+          error={annualLeaveStatsErr}
+          onRetry={() => void annualLeaveStatsRetry()}
+        />
+      )}
+      {!isValidIsoDate(date) ? (
+        <p role="alert">Choose a valid date.</p>
+      ) : error ? (
+        <QueryErrorNotice what="the daily overview" error={error} onRetry={() => void refetch()} />
+      ) : isLoading || !summary ? (
         <div className="text-sm text-muted-foreground">Loading overview…</div>
       ) : (
         <DashboardBody
@@ -872,11 +926,19 @@ function AdminDashboardPage() {
           progressByStaff={progressByStaff}
           atRiskPct={atRiskPct}
           behindPct={behindPct}
-          traineeMetricsLoading={traineeMetricsLoading}
+          traineeMetricsLoading={
+            traineeMetricsLoading ||
+            (!traineeTargets && !traineeTargetsErr) ||
+            (!rotaRules && !rotaRulesErr)
+          }
           traineeMetricsError={
             traineeMetricsErr
               ? { error: traineeMetricsErr, retry: () => void refetchTraineeMetrics() }
-              : null
+              : traineeTargetsErr
+                ? { error: traineeTargetsErr, retry: () => void traineeTargetsRetry() }
+                : rotaRulesErr
+                  ? { error: rotaRulesErr, retry: () => void rotaRulesRetry() }
+                  : null
           }
           traineeMetricRows={traineeMetricRows}
         />

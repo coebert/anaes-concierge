@@ -1,3 +1,6 @@
+import { QueryErrorNotice } from "@/components/query-state-notice";
+import { useAuth } from "@/lib/auth-context";
+import { pagedRows } from "@/lib/paged-select";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
@@ -35,29 +38,70 @@ const SUGGESTIONS = [
 
 function ConversationPage() {
   const { conversationId } = Route.useParams();
-  const navigate = useNavigate();
-  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-
-  const { data: existing, isLoading } = useQuery({
-    queryKey: ["ai-messages", conversationId],
+  const { user } = useAuth();
+  const {
+    data: existing,
+    error: historyError,
+    refetch,
+  } = useQuery({
+    queryKey: ["ai-messages", user?.id, conversationId],
+    enabled: !!user,
+    staleTime: Infinity,
+    gcTime: 0,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("ai_messages")
-        .select("id,role,parts,created_at")
-        .eq("conversation_id", conversationId)
-        .order("created_at");
-      if (error) throw error;
-      return (data ?? []).map(
-        (m) =>
-          ({
-            id: m.id,
-            role: m.role as UIMessage["role"],
-            parts: (m.parts ?? []) as unknown as UIMessage["parts"],
-          }) as UIMessage,
-      );
+      const { data } = await pagedRows("ai_messages", "id,role,parts,created_at", {
+        filter: (q) => q.eq("conversation_id", conversationId).eq("user_id", user!.id),
+        order: ["created_at", "id"],
+      });
+      return data.map((m): UIMessage => {
+        if (
+          !Array.isArray(m.parts) ||
+          m.parts.some(
+            (part) =>
+              !part ||
+              typeof part !== "object" ||
+              !("type" in part) ||
+              typeof part.type !== "string",
+          )
+        )
+          throw new Error("A saved message could not be displayed.");
+        return {
+          id: m.id,
+          role: m.role as UIMessage["role"],
+          parts: m.parts as unknown as UIMessage["parts"],
+        };
+      });
     },
   });
-
+  if (historyError)
+    return (
+      <QueryErrorNotice what="saved messages" error={historyError} onRetry={() => void refetch()} />
+    );
+  if (!existing || !user)
+    return (
+      <div role="status" className="p-8 text-sm text-muted-foreground">
+        Loading messages…
+      </div>
+    );
+  // useChat reads its initial messages on mount. Give each thread its own
+  // instance after history arrives so drafts and responses cannot cross threads.
+  return (
+    <ChatThread
+      key={user.id + "/" + conversationId}
+      conversationId={conversationId}
+      existing={existing}
+    />
+  );
+}
+function ChatThread({
+  conversationId,
+  existing,
+}: {
+  conversationId: string;
+  existing: UIMessage[];
+}) {
+  const navigate = useNavigate();
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const transport = useMemo(
     () =>
       new DefaultChatTransport({
@@ -78,7 +122,7 @@ function ConversationPage() {
 
   const { messages, sendMessage, status, error } = useChat({
     id: conversationId,
-    messages: existing ?? [],
+    messages: existing,
     transport,
     onError: (err) => {
       console.error(err);
@@ -105,7 +149,7 @@ function ConversationPage() {
 
   const onSubmit = async ({ text }: { text: string }) => {
     const trimmed = text.trim();
-    if (!trimmed) return;
+    if (!trimmed || isBusy) return;
     setInput("");
     // Email copy is strictly per-message opt-in; reset after each send.
     const wantEmail = emailReply;
@@ -117,15 +161,14 @@ function ConversationPage() {
     <div className="flex min-h-0 flex-1 flex-col" key={conversationId}>
       <Conversation className="flex-1">
         <ConversationContent>
-          {isLoading ? (
-            <div className="p-8 text-sm text-muted-foreground">Loading…</div>
-          ) : messages.length === 0 ? (
+          {messages.length === 0 ? (
             <div className="flex flex-col items-start gap-3 p-6">
               <div className="text-sm text-muted-foreground">Try one of these to get started:</div>
               <div className="flex flex-wrap gap-2">
                 {SUGGESTIONS.map((s) => (
                   <button
                     key={s}
+                    disabled={isBusy}
                     onClick={() => void sendMessage({ text: s })}
                     className="rounded-full border bg-background px-3 py-1.5 text-xs hover:bg-accent"
                   >
@@ -166,7 +209,7 @@ function ConversationPage() {
               />
               <span className="truncate">Email me this answer</span>
             </label>
-            <PromptInputSubmit status={status} disabled={!input.trim() && !isBusy} />
+            <PromptInputSubmit status={status} disabled={!input.trim() || isBusy} />
           </PromptInputFooter>
         </PromptInput>
       </div>

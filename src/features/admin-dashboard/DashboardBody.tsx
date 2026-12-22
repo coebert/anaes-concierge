@@ -173,7 +173,7 @@ export function DashboardBody(props: DashboardBodyProps) {
   return (
     <>
       {/* Top-line totals */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Active staff" value={summary.totalActive} icon={Users} />
         <Stat label="Assigned to work" value={summary.totalAssigned} icon={UserCheck} />
         <Stat label="On leave" value={summary.totalOnLeave} icon={UserX} />
@@ -191,7 +191,7 @@ export function DashboardBody(props: DashboardBodyProps) {
         <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
           Activity (rolling)
         </h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <DualStat
             label="Late rota changes (within 24h of session)"
             icon={Clock}
@@ -217,7 +217,7 @@ export function DashboardBody(props: DashboardBodyProps) {
         <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
           By grade
         </h2>
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-3">
           {GRADES.map((g) => {
             const assigned = summary.assignedByGrade[g];
             const available = summary.availableByGrade[g];
@@ -235,15 +235,15 @@ export function DashboardBody(props: DashboardBodyProps) {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-2 text-sm">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-1">
                     <span className="text-muted-foreground">Assigned</span>
                     <Badge>{assigned}</Badge>
                   </div>
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-1">
                     <span className="text-muted-foreground">On leave</span>
                     <Badge variant="secondary">{onLeave}</Badge>
                   </div>
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-1">
                     <span className="text-muted-foreground">Available</span>
                     <Badge variant="outline">{available.length}</Badge>
                   </div>
@@ -305,7 +305,7 @@ export function DashboardBody(props: DashboardBodyProps) {
         {!annualLeaveStats ? (
           <div className="text-sm text-muted-foreground">Loading annual leave data…</div>
         ) : (
-          <div className="grid gap-4 lg:grid-cols-3">
+          <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-3">
             <Card>
               <CardHeader className="pb-2">
                 <CardTitle className="text-base">Consultants — monthly avg</CardTitle>
@@ -337,7 +337,7 @@ export function DashboardBody(props: DashboardBodyProps) {
                 <CardTitle className="text-base">Monthly trend</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="h-64">
+                <div className="h-64 min-w-0">
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart
                       data={annualLeaveStats.chart}
@@ -400,7 +400,10 @@ export function DashboardBody(props: DashboardBodyProps) {
                 </div>
                 <ul className="divide-y rounded-md border">
                   {summary.traineeSolo.map((p) => (
-                    <li key={p.id} className="flex items-center justify-between px-3 py-2 text-sm">
+                    <li
+                      key={p.id}
+                      className="flex flex-wrap items-center justify-between gap-1 px-3 py-2 text-sm"
+                    >
                       <span>{p.full_name || "—"}</span>
                       {p.training_level && <Badge variant="secondary">{p.training_level}</Badge>}
                     </li>
@@ -452,13 +455,13 @@ export function DashboardBody(props: DashboardBodyProps) {
         ) : soloLoading || !soloStats ? (
           <div className="text-sm text-muted-foreground">Loading solo trainee data…</div>
         ) : (
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
             <Card>
               <CardHeader className="pb-2">
                 <CardTitle className="text-base">Solo lists per month</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="h-64">
+                <div className="h-64 min-w-0">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart
                       data={soloStats.chart}
@@ -498,7 +501,7 @@ export function DashboardBody(props: DashboardBodyProps) {
                 <CardTitle className="text-base">Avg % solo of trainee daytime lists</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="h-64">
+                <div className="h-64 min-w-0">
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart
                       data={soloStats.chart}
@@ -523,7 +526,7 @@ export function DashboardBody(props: DashboardBodyProps) {
 
             <Card className="lg:col-span-2">
               <CardHeader className="pb-2">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-1">
                   <CardTitle className="text-base">Per-trainee summary (12 months)</CardTitle>
                   <div className="flex items-center gap-2">
                     <Checkbox
@@ -831,7 +834,7 @@ export function DashboardBody(props: DashboardBodyProps) {
         <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
           Available to assign
         </h2>
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-3">
           {GRADES.map((g) => (
             <Card key={g}>
               <CardHeader className="pb-2">
@@ -845,7 +848,7 @@ export function DashboardBody(props: DashboardBodyProps) {
                 ) : (
                   <ul className="space-y-1 text-sm">
                     {summary.availableByGrade[g].map((p) => (
-                      <li key={p.id} className="flex items-center justify-between">
+                      <li key={p.id} className="flex flex-wrap items-center justify-between gap-1">
                         <span>{p.full_name || "—"}</span>
                         {p.training_level && (
                           <Badge variant="outline" className="text-xs">
@@ -877,7 +880,7 @@ export function DashboardBody(props: DashboardBodyProps) {
         ) : traineeMetricRows.length === 0 ? (
           <div className="text-sm text-muted-foreground">No active trainees on record.</div>
         ) : (
-          <div className="grid gap-4 xl:grid-cols-2">
+          <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-2">
             {traineeMetricRows.map(({ trainee, metrics, icuOnly }) => (
               <TraineeMetricsCard
                 key={trainee.id}

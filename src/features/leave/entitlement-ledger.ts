@@ -94,6 +94,13 @@ export function proratingFraction(allowance: AllowanceRow, profile: ProfileForPr
   });
 }
 
+// Prefer the current leave year. Where the current allowance is missing
+// prefer the most recent past record over a future allocation.
+export function defaultAllowanceYear(starts: readonly string[], today: string) {
+  const years = [...starts].sort();
+  return years.filter((start) => start <= today).at(-1) ?? years[0] ?? null;
+}
+
 /** Rows overlapping [yearStart, next anniversary). */
 export function rowsInLeaveYear(rows: LeaveRow[], allowance: AllowanceRow): LeaveRow[] {
   const w = leaveYearWindow(allowance.leave_year_start);

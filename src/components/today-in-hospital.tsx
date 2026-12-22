@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
   ArrowUpRight,
+  CalendarDays,
   ChevronLeft,
   ChevronRight,
   Moon,
@@ -27,7 +28,7 @@ import {
   type ShiftEntry,
 } from "@/features/duties/daily-lists";
 import { dayAssignments } from "@/features/duties/day-assignments";
-import { addDaysIso } from "@/features/leave/leave-count";
+import { addDaysIso, isValidIsoDate } from "@/features/leave/leave-count";
 import { cn, formatDateWithWeekdayGB, formatShortDayMonthGB } from "@/lib/utils";
 import { useNameSortDirection } from "@/lib/name-sort";
 
@@ -60,9 +61,13 @@ export function TodayInHospital({ clock }: { clock: ReturnType<typeof dashboardC
   function move(to: string) {
     setPicked(to === clock.today ? undefined : to);
   }
-  useNameSortDirection();
+  const order = useNameSortDirection();
   const ready = !!rota.data && !!staff.data;
-  const lists = dailyLists(rota.data ?? [], staff.data ?? [], date, search);
+  // dailyLists uses the current sort preference through compareBySurname.
+  const lists = useMemo(() => {
+    void order;
+    return dailyLists(rota.data ?? [], staff.data ?? [], date, search);
+  }, [rota.data, staff.data, date, search, order]);
   const day: Shift[] = ["am", "pm"];
   const night: Shift[] =
     isToday && clock.morning ? ["handover", "eve", "night"] : ["eve", "night", "handover"];
@@ -118,12 +123,31 @@ export function TodayInHospital({ clock }: { clock: ReturnType<typeof dashboardC
             <div
               aria-live="polite"
               aria-atomic="true"
-              className="min-w-0 px-1 text-center text-sm font-semibold tabular-nums sm:min-w-40"
+              className="relative min-w-0 rounded px-1 text-center text-sm font-semibold tabular-nums focus-within:ring-2 focus-within:ring-ring sm:min-w-40"
             >
               {isToday && (
                 <span className="block text-xs text-primary dark:text-cyan-200">Today</span>
               )}
-              <time dateTime={date}>{formatDateWithWeekdayGB(date)}</time>
+              <time dateTime={date}>
+                {formatDateWithWeekdayGB(date)}{" "}
+                <CalendarDays aria-hidden className="inline size-4 text-primary" />
+              </time>
+              <input
+                type="date"
+                aria-label="Choose daily rota date"
+                value={date}
+                className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                onClick={(e) => {
+                  try {
+                    e.currentTarget.showPicker?.();
+                  } catch {
+                    /* Native fallback on embedded browsers. */
+                  }
+                }}
+                onChange={(e) => {
+                  if (isValidIsoDate(e.target.value)) move(e.target.value);
+                }}
+              />
             </div>
             <Button
               size="icon"

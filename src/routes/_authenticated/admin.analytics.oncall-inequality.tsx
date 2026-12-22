@@ -1,3 +1,5 @@
+import { useLondonToday } from "@/hooks/use-london-today";
+import { reportPeriod } from "@/features/analytics/report-period";
 import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { QueryErrorNotice } from "@/components/query-state-notice";
 import { pagedRows } from "@/lib/paged-select";
@@ -38,18 +40,19 @@ const ONCALL_DUTY = ["icu_consultant_oncall", "general_consultant_oncall", "nhh_
 
 function OnCallInequalityPage() {
   const { hasRole, loading } = useAuth();
+  const today = useLondonToday();
+  const period = useMemo(() => reportPeriod(today, "year"), [today]);
   const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ["admin-analytics-oncall"],
+    queryKey: ["admin-analytics-oncall", today],
+    enabled: !loading && hasRole("admin"),
     queryFn: async () => {
-      const since = new Date();
-      since.setUTCFullYear(since.getUTCFullYear() - 1);
       const [profRes, rotaRes] = await Promise.all([
         pagedRows("profiles", "id,full_name,ltft_days_off,grade,active", {
           filter: (q) => q.eq("grade", "consultant").eq("active", true),
           order: ["id"],
         }),
         pagedRows("rota_assignments", "staff_id,duty_type,role_on_list", {
-          filter: (q) => q.gte("session_date", since.toISOString().slice(0, 10)),
+          filter: (q) => q.gte("session_date", period.start).lte("session_date", period.end),
           order: ["session_date", "id"],
         }),
       ]);
@@ -90,7 +93,10 @@ function OnCallInequalityPage() {
     <div className="space-y-6">
       <PageHeader
         title="On-call frequency inequality"
-        description="Consultants only, rolling 12 months. Per WTE = on-calls ÷ LTFT fraction. Outliers exceed 1.5× their LTFT band's median."
+        description={
+          period.label +
+          " · Counts rostered on-call entries for active consultants. Whole-time equivalents are estimated from recorded days off. A flag means more than 1.5 times the group median."
+        }
       />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Consultants" value={view.rows.length} icon={Users} />

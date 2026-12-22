@@ -17,7 +17,9 @@ export function QueryErrorNotice({
   what?: string;
   stale?: boolean;
 }) {
-  const msg = error instanceof Error ? error.message : error ? String(error) : "";
+  // A failed PostgREST call can be a plain object rather than an Error.
+  // Never display raw objects, request details or stack traces.
+  const msg = typeof error === "string" ? error : error instanceof Error ? error.message : "";
   return (
     <div
       role="alert"
@@ -28,14 +30,14 @@ export function QueryErrorNotice({
       }
     >
       <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden />
-      <span className="min-w-0 flex-1">
+      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         {stale
           ? `Couldn't refresh ${what} — showing the last loaded version.`
-          : `Couldn't load ${what}. This does not mean there is nothing to show.`}
+          : `Couldn't load ${what}. Results are unavailable.`}
         {msg ? ` (${msg})` : ""}
       </span>
       {onRetry && (
-        <Button type="button" size="sm" variant="outline" className="h-7" onClick={onRetry}>
+        <Button type="button" size="sm" variant="outline" className="h-11 sm:h-8" onClick={onRetry}>
           <RefreshCw className="mr-1 h-3 w-3" aria-hidden /> Retry
         </Button>
       )}

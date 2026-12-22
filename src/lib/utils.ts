@@ -134,25 +134,26 @@ export function formatShortDayMonthGB(iso: string): string {
   }).format(new Date(`${iso}T12:00:00Z`));
 }
 
+let londonDayFormatter: Intl.DateTimeFormat | undefined;
+let londonHourFormatter: Intl.DateTimeFormat | undefined;
 /** Calendar date in Europe/London as `YYYY-MM-DD` (not a display string). */
 export function londonDateISO(now: Date = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", {
+  return (londonDayFormatter ??= new Intl.DateTimeFormat("en-CA", {
     timeZone: "Europe/London",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).format(now);
+  })).format(now);
 }
-
 /** Current hour 0–23 in Europe/London. */
 export function londonHourOfDay(now: Date = new Date()): number {
   return (
     Number(
-      new Intl.DateTimeFormat("en-GB", {
+      (londonHourFormatter ??= new Intl.DateTimeFormat("en-GB", {
         timeZone: "Europe/London",
         hour: "2-digit",
         hour12: false,
-      }).format(now),
+      })).format(now),
     ) % 24
   );
 }

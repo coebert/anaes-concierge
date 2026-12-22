@@ -3,6 +3,8 @@
 // direct rendering.
 
 import { gini } from "@/lib/analytics-gini";
+import { londonDateISO } from "@/lib/utils";
+import { addDaysIso, calendarLeaveDays, type LeaveRange } from "@/features/leave/leave-count";
 
 // ---------- shared helpers ----------
 
@@ -113,7 +115,13 @@ export function computeShortNotice(rows: ShortNoticeRow[]): ShortNoticeAgg[] {
   const byStaff = new Map<string, ShortNoticeRow[]>();
   for (const r of rows) {
     if (!r.staff_id) continue;
-    if (r.hours_before_session == null || r.hours_before_session > 48) continue;
+    if (
+      r.hours_before_session == null ||
+      !Number.isFinite(r.hours_before_session) ||
+      r.hours_before_session < 0 ||
+      r.hours_before_session > 48
+    )
+      continue;
     const arr = byStaff.get(r.staff_id);
     if (arr) arr.push(r);
     else byStaff.set(r.staff_id, [r]);
@@ -180,8 +188,8 @@ export function computeDenials(rows: DenialInputRow[]): DenialAgg {
   for (const r of denied) {
     const c = classifyDenialReason(r.decision_notes);
     cat.set(c, (cat.get(c) ?? 0) + 1);
-    if (r.decided_at) {
-      const m = r.decided_at.slice(0, 7);
+    if (r.decided_at && Number.isFinite(Date.parse(r.decided_at))) {
+      const m = londonDateISO(new Date(r.decided_at)).slice(0, 7);
       month.set(m, (month.get(m) ?? 0) + 1);
     }
     const g = r.grade ?? "unknown";
@@ -361,7 +369,7 @@ export interface SicknessSeasonalityCell {
 }
 
 export function computeSicknessSeasonality(input: {
-  sickRows: Array<{ start_date: string; end_date: string }>;
+  sickRows: Array<LeaveRange & { staff_id?: string | null }>;
   rotaRows: Array<{ session_date: string }>;
 }): {
   cells: SicknessSeasonalityCell[];
@@ -374,11 +382,28 @@ export function computeSicknessSeasonality(input: {
     c[k] += v;
     perMonth.set(m, c);
   };
-  for (const r of input.sickRows) {
-    const s = new Date(r.start_date + "T00:00:00Z").getTime();
-    const e = new Date(r.end_date + "T00:00:00Z").getTime();
-    for (let t = s; t <= e; t += DAY_MS) {
-      bump(new Date(t).toISOString().slice(0, 7), "d");
+  // Count each person's overlapping sick leave once, respecting both
+  // half-day markers. Do not join different people who lack a staff ID.
+  const byPerson = new Map<string, LeaveRange[]>();
+  input.sickRows.forEach((r, index) => {
+    const key = r.staff_id ?? "unknown-" + index;
+    const rows = byPerson.get(key) ?? [];
+    rows.push(r);
+    byPerson.set(key, rows);
+  });
+  for (const rows of byPerson.values()) {
+    const months = new Set<string>();
+    for (const row of rows) {
+      for (
+        let day = row.start_date.slice(0, 7) + "-01";
+        day <= row.end_date;
+        day = addDaysIso(day, 32).slice(0, 7) + "-01"
+      )
+        months.add(day);
+    }
+    for (const start of months) {
+      const endExclusive = addDaysIso(start, 32).slice(0, 7) + "-01";
+      bump(start.slice(0, 7), "d", calendarLeaveDays(rows, { start, endExclusive }));
     }
   }
   for (const r of input.rotaRows) bump(r.session_date.slice(0, 7), "s");
@@ -486,39 +511,35 @@ export interface NewStarterRow {
 
 export function computeNewStarterWarnings(input: {
   newStarters: Array<{ id: string; start_date: string }>;
-  sickRows: Array<{ staff_id: string; start_date: string; end_date: string }>;
+  sickRows: Array<LeaveRange & { staff_id: string }>;
   exceptionRows: Array<{ trainee_id: string; created_at: string }>;
   shortNoticeRows: ShortNoticeRow[];
   now: Date;
 }): NewStarterRow[] {
-  const nowMs = input.now.getTime();
+  const today = londonDateISO(input.now);
+  const startOfWindow = addDaysIso(today, -89);
   return input.newStarters
+    .filter((s) => s.start_date >= startOfWindow && s.start_date <= today)
     .map((s) => {
-      const startMs = new Date(s.start_date + "T00:00:00Z").getTime();
-      const daysSinceStart = Math.floor((nowMs - startMs) / DAY_MS);
-      const cutoff = startMs;
-      const cap = Math.min(nowMs, startMs + 90 * DAY_MS);
-      const sickness = input.sickRows
-        .filter((r) => r.staff_id === s.id)
-        .reduce((acc, r) => {
-          const rs = new Date(r.start_date + "T00:00:00Z").getTime();
-          const re = new Date(r.end_date + "T00:00:00Z").getTime();
-          const lo = Math.max(rs, cutoff);
-          const hi = Math.min(re, cap);
-          return acc + Math.max(0, Math.floor((hi - lo) / DAY_MS) + 1);
-        }, 0);
+      const daysSinceStart = (Date.parse(today) - Date.parse(s.start_date)) / DAY_MS;
+      const sickness = calendarLeaveDays(
+        input.sickRows.filter((r) => r.staff_id === s.id),
+        { start: s.start_date, endExclusive: addDaysIso(today, 1) },
+      );
+      function sinceJoining(value: string) {
+        const event = new Date(value);
+        return event <= input.now && londonDateISO(event) >= s.start_date;
+      }
       const exceptions = input.exceptionRows.filter(
-        (r) =>
-          r.trainee_id === s.id &&
-          new Date(r.created_at).getTime() >= cutoff &&
-          new Date(r.created_at).getTime() <= cap,
+        (r) => r.trainee_id === s.id && sinceJoining(r.created_at),
       ).length;
       const shortNotice = input.shortNoticeRows.filter(
         (r) =>
           r.staff_id === s.id &&
-          new Date(r.changed_at).getTime() >= cutoff &&
-          new Date(r.changed_at).getTime() <= cap &&
-          (r.hours_before_session ?? Infinity) <= 48,
+          sinceJoining(r.changed_at) &&
+          r.hours_before_session != null &&
+          r.hours_before_session >= 0 &&
+          r.hours_before_session <= 48,
       ).length;
       const score = sickness * 3 + exceptions * 4 + Math.min(shortNotice, 10) * 1;
       return {

@@ -34,7 +34,7 @@ function AdminTheatresPage() {
         title="Theatres & specialties"
         description="Configure the operating rooms and surgical specialties used across the rota."
       />
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <TheatresCard />
         <SpecialtiesCard />
       </div>
@@ -103,7 +103,7 @@ function TheatresCard() {
         ) : (
           <ul className="divide-y rounded-md border">
             {data?.map((t) => (
-              <li key={t.id} className="flex items-center gap-2 p-2 text-sm">
+              <li key={t.id} className="flex flex-wrap items-center gap-2 p-2 text-sm">
                 <Input
                   defaultValue={t.name}
                   onBlur={(e) => {
@@ -137,7 +137,7 @@ function TheatresCard() {
             ))}
           </ul>
         )}
-        <div className="flex items-center gap-2 rounded-md border p-2">
+        <div className="flex flex-wrap items-center gap-2 rounded-md border p-2">
           <Input
             placeholder="New theatre name"
             value={newName}
@@ -233,7 +233,7 @@ function SpecialtiesCard() {
         ) : (
           <ul className="divide-y rounded-md border">
             {data.map((s) => (
-              <li key={s.id} className="flex items-center gap-2 p-2 text-sm">
+              <li key={s.id} className="flex flex-wrap items-center gap-2 p-2 text-sm">
                 <span className="flex-1 font-medium">{s.name}</span>
                 {s.is_trainee_bucket && <Badge variant="secondary">trainee bucket</Badge>}
                 <label className="flex items-center gap-1 text-xs">
@@ -250,7 +250,7 @@ function SpecialtiesCard() {
             ))}
           </ul>
         )}
-        <div className="flex items-center gap-2 rounded-md border p-2">
+        <div className="flex flex-wrap items-center gap-2 rounded-md border p-2">
           <Input
             placeholder="e.g. Cardiac, Paeds, Obstetrics"
             value={name}

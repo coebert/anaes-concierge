@@ -12,7 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Search } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
-import { filterNavForUser, groupNav, NAV_GROUPS } from "@/lib/navigation";
+import { filterNavForUser, groupNav, NAV_GROUPS, toolSearchValue } from "@/lib/navigation";
 import { commandPaletteFilter } from "@/lib/command-palette-filter";
 
 export function CommandPalette() {
@@ -48,18 +48,20 @@ export function CommandPalette() {
         aria-keyshortcuts="Meta+K Control+K"
         aria-haspopup="dialog"
         aria-expanded={open}
-        className="h-11 sm:h-9 min-w-0 justify-start gap-2 text-muted-foreground sm:w-64"
+        className="h-11 sm:h-9 min-w-0 max-[350px]:px-2 justify-start gap-2 text-muted-foreground sm:w-64"
       >
         <Search className="h-4 w-4" />
-        <span className="flex-1 text-left">Search tools…</span>
+        <span className="flex-1 text-left">
+          Search<span className="max-[350px]:sr-only"> tools</span>…
+        </span>
         <kbd className="hidden rounded border bg-muted px-1.5 py-0.5 text-[10px] sm:inline">
           Ctrl / ⌘ K
         </kbd>
       </Button>
       <CommandDialog open={open} onOpenChange={setOpen} filter={commandPaletteFilter}>
-        <CommandInput placeholder="Jump to a tool or view…" />
+        <CommandInput aria-label="Search tools" placeholder="Search by tool, duty or task…" />
         <CommandList>
-          <CommandEmpty>No matches.</CommandEmpty>
+          <CommandEmpty>No matching tools. Try “rota”, “leave” or “Excel”.</CommandEmpty>
           {NAV_GROUPS.map((g, i) => {
             const groupItems = grouped.get(g.id) ?? [];
             if (groupItems.length === 0) return null;
@@ -72,7 +74,7 @@ export function CommandPalette() {
                     return (
                       <CommandItem
                         key={item.id}
-                        value={`${item.label} ${(item.keywords ?? []).join(" ")} ${item.to}`}
+                        value={toolSearchValue(item)}
                         onSelect={() => run(item.to)}
                       >
                         <Icon className="mr-2 h-4 w-4" />

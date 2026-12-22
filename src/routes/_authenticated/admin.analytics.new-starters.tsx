@@ -1,3 +1,5 @@
+import { useLondonToday } from "@/hooks/use-london-today";
+import { reportPeriod, clipToPeriod } from "@/features/analytics/report-period";
 import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { QueryErrorNotice } from "@/components/query-state-notice";
 import { pagedRows } from "@/lib/paged-select";
@@ -24,7 +26,7 @@ import { computeNewStarterWarnings, type ShortNoticeRow } from "@/features/analy
 export const Route = createFileRoute("/_authenticated/admin/analytics/new-starters")({
   head: () => ({
     meta: [
-      { title: "New-starter early warning — HR analytics" },
+      { title: "New starters — HR analytics" },
       {
         name: "description",
         content:
@@ -37,27 +39,38 @@ export const Route = createFileRoute("/_authenticated/admin/analytics/new-starte
 
 function NewStartersPage() {
   const { hasRole, loading } = useAuth();
+  const today = useLondonToday();
+  const period = useMemo(() => reportPeriod(today, "ninetyDays"), [today]);
   const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ["admin-analytics-new-starters"],
+    queryKey: ["admin-analytics-new-starters", today],
+    enabled: !loading && hasRole("admin"),
     queryFn: async () => {
-      const cutoff = new Date();
-      cutoff.setUTCDate(cutoff.getUTCDate() - 90);
-      const cutoffIso = cutoff.toISOString().slice(0, 10);
       const [profRes, sickRes, exRes, changeRes] = await Promise.all([
         pagedRows("profiles", "id,full_name,grade,start_date,active,training_level", {
-          filter: (q) => q.gte("start_date", cutoffIso).eq("active", true),
+          filter: (q) =>
+            q.gte("start_date", period.start).lte("start_date", period.end).eq("active", true),
           order: ["id"],
         }),
-        pagedRows("leave_requests", "staff_id,start_date,end_date", {
-          filter: (q) => q.eq("type", "sick").eq("status", "approved").gte("start_date", cutoffIso),
+        pagedRows("leave_requests", "staff_id,start_date,end_date,half_day_start,half_day_end", {
+          filter: (q) =>
+            q
+              .eq("type", "sick")
+              .eq("status", "approved")
+              .gte("end_date", period.start)
+              .lte("start_date", period.end),
           order: ["start_date", "id"],
         }),
         pagedRows("exception_reports", "trainee_id,created_at", {
-          filter: (q) => q.gte("created_at", cutoff.toISOString()),
+          filter: (q) => q.gte("created_at", period.from).lt("created_at", period.until),
           order: ["event_date", "id"],
         }),
         pagedRows("rota_change_log", "staff_id,action,hours_before_session,changed_at", {
-          filter: (q) => q.gte("changed_at", cutoff.toISOString()).lte("hours_before_session", 48),
+          filter: (q) =>
+            q
+              .gte("changed_at", period.from)
+              .lt("changed_at", period.until)
+              .gte("hours_before_session", 0)
+              .lte("hours_before_session", 48),
           order: ["changed_at", "id"],
         }),
       ]);
@@ -67,10 +80,12 @@ function NewStartersPage() {
       if (changeRes.error) throw changeRes.error;
       return {
         starters: (profRes.data ?? []).filter((p) => p.start_date),
-        sickRows: (sickRes.data ?? []).map((s) => ({
+        sickRows: clipToPeriod(sickRes.data ?? [], period).map((s) => ({
           staff_id: s.staff_id as string,
           start_date: s.start_date,
           end_date: s.end_date,
+          half_day_start: s.half_day_start,
+          half_day_end: s.half_day_end,
         })),
         exceptionRows: (exRes.data ?? []).map((e) => ({
           trainee_id: e.trainee_id as string,
@@ -107,8 +122,11 @@ function NewStartersPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="New-starter early warning"
-        description="Doctors whose start_date is within the last 90 days. Composite score weights sickness (×3), exception reports (×4) and short-notice changes (×1, capped)."
+        title="New starters"
+        description={
+          period.label +
+          " · Active doctors who started in the past 90 days. The score combines sickness days (×3), exception reports (×4) and up to ten short-notice changes. It is unvalidated and should only prompt a supportive review."
+        }
       />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <StatCard label="New starters (90d)" value={view.length} icon={AlertTriangle} />

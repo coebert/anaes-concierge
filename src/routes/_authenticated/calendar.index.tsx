@@ -1,3 +1,4 @@
+import { useLondonToday } from "@/hooks/use-london-today";
 import { rotaDay, calendarDate } from "@/features/calendar/navigation";
 
 import { PageHeader } from "@/components/page-header";
@@ -45,7 +46,9 @@ export const Route = createFileRoute("/_authenticated/calendar/")({
 function CalendarPage() {
   const navigate = useNavigate();
   const { date, view, late } = Route.useSearch();
-  const anchor = useMemo(() => rotaDay(date), [date]);
+  const today = useLondonToday();
+  const selected = date ?? today;
+  const anchor = useMemo(() => rotaDay(selected), [selected]);
   const mode = view ?? "week";
   function show(next: Date, period: ViewMode = mode, evenings = late) {
     if (!calendarDate(iso(next))) return;

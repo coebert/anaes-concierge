@@ -1,3 +1,4 @@
+import { pagedRows } from "@/lib/paged-select";
 import { createFileRoute, Link, Outlet, useNavigate, useParams } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -28,14 +29,13 @@ function ChatLayout() {
     error: convError,
     refetch: refetchConvs,
   } = useQuery({
-    queryKey: ["ai-conversations"],
+    queryKey: ["ai-conversations", user?.id],
     enabled: !!user,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("ai_conversations")
-        .select("id,title,updated_at")
-        .order("updated_at", { ascending: false });
-      if (error) throw error;
+      const { data } = await pagedRows("ai_conversations", "id,title,updated_at", {
+        filter: (q) => q.eq("user_id", user!.id),
+        order: ["-updated_at", "id"],
+      });
       return data ?? [];
     },
   });
@@ -79,12 +79,12 @@ function ChatLayout() {
   const autoCreateTried = useRef(false);
   const { mutate: createMutate, isPending: creating, isError: createFailed } = createConv;
   useEffect(() => {
-    if (autoCreateTried.current) return;
+    if (autoCreateTried.current || convError || creating || createFailed || !user) return;
     if (!activeId && conversations && conversations.length === 0) {
       autoCreateTried.current = true;
       createMutate();
     }
-  }, [activeId, conversations, createMutate]);
+  }, [activeId, conversations, createMutate, convError, creating, createFailed, user]);
 
   const sidebar = (
     <div className="flex h-full min-h-0 flex-col">
@@ -149,7 +149,7 @@ function ChatLayout() {
                     e.preventDefault();
                     if (confirm("Delete this conversation?")) deleteConv.mutate(c.id);
                   }}
-                  className="absolute right-1 top-1.5 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-destructive/10 hover:text-destructive group-hover:opacity-100 focus-visible:opacity-100"
+                  className="absolute right-1 top-1 rounded p-2 text-muted-foreground opacity-100 [@media(hover:hover)]:opacity-0 transition-opacity hover:bg-destructive/10 hover:text-destructive group-hover:opacity-100 focus-visible:opacity-100"
                   title="Delete"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -165,7 +165,7 @@ function ChatLayout() {
               </button>
             </li>
           )}
-          {conversations?.length === 0 && (
+          {!convError && conversations?.length === 0 && (
             <li className="px-2 py-4 text-center text-xs text-muted-foreground">
               No conversations yet.
             </li>
@@ -176,7 +176,7 @@ function ChatLayout() {
   );
 
   return (
-    <div className="-m-4 flex h-[calc(100dvh-5rem)] min-w-0 flex-col gap-2 md:-m-8 md:grid md:grid-cols-[260px_minmax(0,1fr)] md:gap-4 md:p-4">
+    <div className="-m-3 sm:-m-4 flex h-[calc(100dvh-8rem)] md:h-[calc(100dvh-5rem)] min-w-0 flex-col gap-2 md:-m-8 md:grid md:grid-cols-[260px_minmax(0,1fr)] md:gap-4 md:p-4">
       <aside className="hidden min-h-0 rounded-lg border bg-card md:flex md:flex-col">
         {sidebar}
       </aside>
