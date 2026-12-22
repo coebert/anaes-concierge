@@ -132,9 +132,9 @@ function AuditDashboard({ clock }: DashboardProps) {
       // A failed count must not be shown as 0.
       for (const r of [trainees, leaveSoon, sync, rotaRows]) if (r.error) throw r.error;
       return {
-        trainees: trainees.count ?? 0,
-        leaveSoon: leaveSoon.count ?? 0,
-        rotaRows: rotaRows.count ?? 0,
+        trainees: trainees.count ?? null,
+        leaveSoon: leaveSoon.count ?? null,
+        rotaRows: rotaRows.count ?? null,
         sync: sync.data ?? null,
       };
     },
@@ -325,7 +325,7 @@ function ConsultantSasDashboard({ clock }: DashboardProps) {
       // A failed count must not be shown as 0.
       for (const r of [pendingLeave, jobPlan]) if (r.error) throw r.error;
       return {
-        pendingLeave: pendingLeave.count ?? 0,
+        pendingLeave: pendingLeave.count ?? null,
         jobPlan: jobPlan.data ?? null,
       };
     },
@@ -410,8 +410,8 @@ function TraineeDashboard({ clock }: DashboardProps) {
       // A failed count must not be shown as 0.
       for (const r of [pendingLeave, pastLogged, profile]) if (r.error) throw r.error;
       return {
-        pendingLeave: pendingLeave.count ?? 0,
-        pastLogged: pastLogged.count ?? 0,
+        pendingLeave: pendingLeave.count ?? null,
+        pastLogged: pastLogged.count ?? null,
         trainingLevel: profile.data?.training_level ?? null,
       };
     },
@@ -458,7 +458,7 @@ function TraineeDashboard({ clock }: DashboardProps) {
           icon={CalendarRange}
         />
         <Stat label="Pending leave" value={data?.pendingLeave ?? "—"} icon={ClipboardList} />
-        <Stat label="Sessions logged" value={data?.pastLogged ?? "—"} icon={GraduationCap} />
+        <Stat label="Rostered sessions" value={data?.pastLogged ?? "—"} icon={GraduationCap} />
         <Stat label="Training level" value={data?.trainingLevel ?? "—"} icon={Stethoscope} />
       </div>
     </div>
