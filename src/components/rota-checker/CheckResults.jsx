@@ -3,6 +3,7 @@ import { RULES } from "@/features/rota-checker/rules";
 import {
   presentFindings,
   inputGroups,
+  missingChecks,
   isInput,
   displayDate,
 } from "@/features/rota-checker/findings";
@@ -114,6 +115,8 @@ export default function CheckResults({ result, onExport, busy, onReview }) {
     all = useMemo(() => presentFindings(report), [report]),
     flags = all.filter((p) => !isInput(p)),
     questions = inputGroups(all, report.unknownCells ?? []),
+    gaps = useMemo(()=>missingChecks(report.coverage),[report]),
+    peopleFlagged = new Set(flags.map(f=>f.personId).filter(Boolean)).size,
     [tab, setTab] = useState(flags.length || !questions.length ? "issues" : "input"),
     [person, setPerson] = useState("all"),
     [unassessedOnly, setUnassessedOnly] = useState(false),
@@ -176,7 +179,7 @@ export default function CheckResults({ result, onExport, busy, onReview }) {
         {[
           ["Rota findings", flags.length, "issues"],
           ["Workbook questions", questions.length, "input"],
-          ["Unassessed checks", report.summary.notAssessed, "coverage"],
+          ["Checks needing information",gaps.length,"coverage"],
           ["Blank cells", report.summary.unknownCells, "input"],
         ].map(([name, n, view]) => (
           <button
@@ -195,6 +198,12 @@ export default function CheckResults({ result, onExport, busy, onReview }) {
           </button>
         ))}
       </div>
+      {(peopleFlagged>0 || gaps.length>0) && <div className="space-y-1 text-sm">
+        {peopleFlagged>0 && <p>Individual findings affect {peopleFlagged} {peopleFlagged===1?"doctor":"doctors"}. One run of duties can trigger several checks.</p>}
+        {!!gaps.length && <p className="text-muted-foreground">
+          {gaps.length} {gaps.length===1?"check needs":"checks need"} more information across {report.summary.notAssessed} individual {report.summary.notAssessed===1?"assessment":"assessments"}. These are separate from the findings.
+        </p>}
+      </div>}
       {questions.length > 0 && (
         <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
           <strong>Partial check.</strong> The findings use the duties with recorded times. Check any
@@ -363,8 +372,17 @@ export default function CheckResults({ result, onExport, busy, onReview }) {
             />
             Show only unassessed checks
           </label>
+          {unassessedOnly && !!rules.length && (
+            <section className="space-y-3 rounded-lg bg-muted/50 p-4 text-sm" aria-label="Missing information">
+              <h3 className="font-semibold">What still needs checking</h3>
+              {missingChecks(rules).map(group=><details key={group.key}>
+                <summary className="cursor-pointer font-medium">{group.label} · {group.names.length} {group.names.length===1?"entry":"entries"}</summary>
+                <p className="my-1">{group.detail}</p>
+                <p className="text-xs text-muted-foreground">{group.names.join(", ")}</p>
+              </details>)}
+            </section>)}
           {!rules.length && <p className="text-sm">No checks match this selection.</p>}
-          {rules.slice(page * 20, page * 20 + 20).map((p, i) => (
+          {!unassessedOnly && rules.slice(page * 20, page * 20 + 20).map((p, i) => (
             <article
               key={p.personId + "|" + p.rule + "|" + i}
               className="rounded-lg border p-3 text-sm"
@@ -386,7 +404,7 @@ export default function CheckResults({ result, onExport, busy, onReview }) {
               <p className="mt-1 text-xs text-muted-foreground">{p.source}</p>
             </article>
           ))}
-          <div className="flex justify-between text-sm">
+          {!unassessedOnly && <div className="flex justify-between text-sm">
             <button
               type="button"
               disabled={!page}
@@ -406,7 +424,7 @@ export default function CheckResults({ result, onExport, busy, onReview }) {
             >
               Next checks
             </button>
-          </div>
+          </div>}
         </div>
       )}
       {tab === "sheet" && selected && (

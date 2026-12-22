@@ -11,6 +11,24 @@ export const displayDate = (day) => (day ? dayFormatter.format(new Date(day + "T
 const period = (a, b) =>
   !a ? "" : a === b || !b ? displayDate(a) : displayDate(a) + " to " + displayDate(b);
 export const isInput = (issue) => issue.rule === "import";
+export function durationLabel(hours){
+ const minutes=Math.round(hours*60);
+ const whole=Math.floor(minutes/60),part=minutes%60;
+ return [whole?whole+" h":"",part?part+" min":""].filter(Boolean).join(" ")||"0 min";
+}
+
+// Repeated rows describe one check per person, not additional breaches.
+export function missingChecks(coverage){
+ const groups=new Map();
+ for(const row of coverage){
+   if(row.status!=="not_assessed")continue;
+   const key=JSON.stringify([row.rule,row.detail]);
+   if(!groups.has(key))groups.set(key,{key,rule:row.rule,label:RULES[row.rule]?.label??row.rule,detail:row.detail,names:new Set()});
+   groups.get(key).names.add(row.personName);
+ }
+ return [...groups.values()].map(g=>({...g,names:[...g.names]}));
+}
+
 function nextStep(issue) {
   if (isInput(issue))
     return issue.needsReview
@@ -31,8 +49,8 @@ function nextStep(issue) {
     working_days: "Break up the run of duties and check recovery time before the next shift.",
     rolling_hours:
       "Reduce work in this window by at least " +
-      Math.ceil((issue.actualHours - issue.limitHours) * 60) +
-      " minutes and recheck adjacent days.",
+      durationLabel(issue.actualHours-issue.limitHours) +
+      ". Preserve cover and recheck both doctors’ hours and rest.",
     overlap:
       "Check the start and finish times. If both duties are real, arrange alternative cover.",
     duplicate: "Check whether the same shift was entered twice before changing the rota.",
@@ -82,19 +100,17 @@ export function presentFindings(report) {
       let explanation = issue.message;
       if (issue.rule === "rolling_hours" && Number.isFinite(issue.actualHours))
         explanation =
-          "The busiest 168 hours contain " +
+          "This 168-hour window contains " +
           Number(issue.actualHours.toFixed(2)) +
           " hours of work. This is " +
-          Number((issue.actualHours - issue.limitHours).toFixed(2)) +
-          " hours above the " +
+          durationLabel(issue.actualHours-issue.limitHours) +
+          " above the " +
           issue.limitHours +
           "-hour limit.";
+      if(issue.rule==="working_days" && issue.runLength>issue.limit)
+        explanation=issue.runLength+" consecutive days with work exceed the "+issue.limit+"-day limit. Overnight duties count on both dates.";
       if (issue.requiredHours != null && issue.actualHours != null && issue.earliestStartMs) {
-        const minutes = Math.round((issue.requiredHours - issue.actualHours) * 60);
-        const less =
-          minutes >= 60
-            ? Math.floor(minutes / 60) + " h" + (minutes % 60 ? " " + (minutes % 60) + " min" : "")
-            : minutes + " min";
+        const less=durationLabel(issue.requiredHours-issue.actualHours);
         explanation =
           issue.actualHours +
           " hours of rest. This is " +

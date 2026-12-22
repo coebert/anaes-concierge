@@ -267,8 +267,8 @@ export default function CheckSettings({ imported, options, setOptions }) {
         )}
       </section>
       <p className="text-xs text-muted-foreground">
-        For a dated non-repeating rota, include at least 14 days before and 3 days after the checked
-        period so boundary rest and consecutive work can be assessed.
+        For a dated non-repeating rota, include at least 14 days before and 7 days after the checked
+        period to assess rest and rolling hours at the boundaries. You can still screen a shorter extract.
       </p>
       <div className="space-y-3 rounded-lg border p-4">
         <h3 className="font-semibold">SHO and registrar rotas</h3>

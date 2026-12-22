@@ -1,3 +1,4 @@
+import { durationLabel, displayDate } from "./findings.js";
 import { draftRestriction } from "../rota-generator/model.js";
 import { analyzeRota } from "./engine.js";
 import { datesTouched, formatTime, dayNumber, nightHours } from "./time.js";
@@ -169,7 +170,7 @@ export function practicalRemedy(issue, report) {
   let description;
   if (issue.rule === "night_cover")
     description =
-      issue.message +
+      displayDate(issue.date)+" · "+issue.message +
       " Verify both sheets, assign separate eligible night staff and recheck the rota.";
   else if (issue.rule === "service_cover")
     description =
@@ -201,9 +202,9 @@ export function practicalRemedy(issue, report) {
       " to no more than 13 hours including handover, with another eligible doctor covering the remainder.";
   else if (issue.rule === "rolling_hours")
     description =
-      "Redistribute at least " +
-      Math.ceil(((issue.actualHours ?? 72) - 72) * 60) / 60 +
-      " working hours from this 168-hour window to another doctor in the same confirmed rota group, then recheck both schedules.";
+      person+" · "+formatTime(issue.windowStartMs)+" to "+formatTime(issue.windowEndMs)+". Reassign at least " +
+      durationLabel(issue.actualHours-issue.limitHours) +
+      " of work within the same confirmed rota group. Recheck both schedules and cover.";
   else if (issue.rule === "night_run")
     description =
       "Break " +
@@ -214,7 +215,7 @@ export function practicalRemedy(issue, report) {
       "Break the highlighted long-shift run at the applicable limit and roster 48 hours of recovery; do not use a five-long-day agreement to extend night or late/evening limits.";
   else if (issue.rule === "working_days")
     description =
-      "Break the continuous work run with the required 48-hour rest. Count both dates touched by overnight duties.";
+      person+" · "+cell+". Break the run of duties and check the required 48-hour rest. Count both dates of overnight duties.";
   else if (issue.rule === "weekend")
     description =
       "Redistribute worked weekends within the same confirmed rota group. Keep within one in three unless the required current exception is documented, and never exceed one in two.";
