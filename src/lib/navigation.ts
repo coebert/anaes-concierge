@@ -137,7 +137,14 @@ export const NAV_ITEMS: NavItem[] = [
       "CSV",
     ],
   },
-  { id: "leave-mine", label: "My leave", to: "/leave", icon: ClipboardList, group: "mine",keywords:["book leave","request leave","annual leave","study leave","holiday"] },
+  {
+    id: "leave-mine",
+    label: "My leave",
+    to: "/leave",
+    icon: ClipboardList,
+    group: "mine",
+    keywords: ["book leave", "request leave", "annual leave", "study leave", "holiday"],
+  },
   {
     id: "leave-entitlements",
     label: "My entitlements",
@@ -149,7 +156,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     id: "leave-calendar",
     label: "Global calendar",
-    keywords:["department rota","who is on","theatre list","daily rota","staff calendar"],
+    keywords: ["department rota", "who is on", "theatre list", "daily rota", "staff calendar"],
     to: "/calendar",
     icon: CalendarDays,
     group: "mine",
@@ -221,7 +228,20 @@ export const NAV_ITEMS: NavItem[] = [
     to: "/rota-checker",
     icon: ShieldCheck,
     group: "rota",
-    keywords: ["spreadsheet", "xlsx", "SHO", "SpR", "registrar", "2016", "rest", "clashes", "night cover", "safe staffing","compliance", "working hours"],
+    keywords: [
+      "spreadsheet",
+      "xlsx",
+      "SHO",
+      "SpR",
+      "registrar",
+      "2016",
+      "rest",
+      "clashes",
+      "night cover",
+      "safe staffing",
+      "compliance",
+      "working hours",
+    ],
   },
   {
     id: "junior-rota-generator",
@@ -229,7 +249,16 @@ export const NAV_ITEMS: NavItem[] = [
     to: "/rota-generator",
     icon: CalendarClock,
     group: "rota",
-    keywords: ["builder", "build rota", "create rota", "LTFT", "annual leave", "study leave", "not on call", "draft"],
+    keywords: [
+      "builder",
+      "build rota",
+      "create rota",
+      "LTFT",
+      "annual leave",
+      "study leave",
+      "not on call",
+      "draft",
+    ],
   },
   {
     id: "rota-theatre",
@@ -880,25 +909,28 @@ export function groupNav(items: NavItem[]): Map<NavGroupId, NavItem[]> {
   return m;
 }
 
-export function toolSearchValue(item:NavItem){
- return [item.label,...(item.keywords??[]),item.to].join(" ");
+export function toolSearchValue(item: NavItem) {
+  return [item.label, ...(item.keywords ?? []), item.to].join(" ");
 }
 
 // A child page like My entitlements has its own menu entry. Only display
 // the closest match as current, even if a parent is also in the menu.
-export function activeTool(items:NavItem[], pathname:string){
- const path=pathname.replace(/\/+$/,"")||"/";
- return items.reduce<NavItem|undefined>((best,item)=>{
-   if(path!==item.to && (item.to==="/" || !path.startsWith(item.to+"/")))return best;
-   return !best || item.to.length>best.to.length ? item : best;
- },undefined);
+export function activeTool(items: NavItem[], pathname: string) {
+  const path = pathname.replace(/\/+$/, "") || "/";
+  return items.reduce<NavItem | undefined>((best, item) => {
+    if (path !== item.to && (item.to === "/" || !path.startsWith(item.to + "/"))) return best;
+    return !best || item.to.length > best.to.length ? item : best;
+  }, undefined);
 }
 
-export function detailLabel(pathname:string){
- if(/^\/calendar\/staff\//.test(pathname))return "Staff rota";
- if(/^\/chat\//.test(pathname))return "Conversation";
- if(/^\/trainees\//.test(pathname)&&!pathname.endsWith("start-date-audit"))return "Trainee details";
- if(/^\/robustness\/day\//.test(pathname))return "Day overview";
- const segment=pathname.split("/").filter(Boolean).at(-1)??"";
- return /^[a-z-]+$/i.test(segment)?segment.replace(/[-_]/g," ").replace(/\b\w/g,c=>c.toUpperCase()):"Details";
+export function detailLabel(pathname: string) {
+  if (/^\/calendar\/staff\//.test(pathname)) return "Staff rota";
+  if (/^\/chat\//.test(pathname)) return "Conversation";
+  if (/^\/trainees\//.test(pathname) && !pathname.endsWith("start-date-audit"))
+    return "Trainee details";
+  if (/^\/robustness\/day\//.test(pathname)) return "Day overview";
+  const segment = pathname.split("/").filter(Boolean).at(-1) ?? "";
+  return /^[a-z-]+$/i.test(segment)
+    ? segment.replace(/[-_]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
+    : "Details";
 }
