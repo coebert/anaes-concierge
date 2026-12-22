@@ -148,7 +148,7 @@ export default function FindingList({ items, groups, review, jump, onReview, sou
                 (p.severity === "error" ? "bg-red-100 text-red-950" : "bg-amber-100 text-amber-950")
               }
             >
-              {p.severity === "error" ? "Potential breach" : "Warning"}
+              {p.rule==="night_cover" ? "Check night cover" : p.severity === "error" ? "Potential breach" : "Warning"}
             </span>
           </header>
           <p>{p.explanation}</p>
