@@ -155,21 +155,32 @@ export function detectMapping(grid, date1904 = false) {
   if (best.layout === "date-rows") {
     const heading = grid[best.headerRow - 1] ?? [];
     let first = best.dateColumn + 1;
-    while (/^(?:day|day of week|weekday|bank hol(?:iday)?s?|public holiday|bh)\??$/i.test(clean(heading[first]))) first++;
+    while (
+      /^(?:day|day of week|weekday|bank hol(?:iday)?s?|public holiday|bh)\??$/i.test(
+        clean(heading[first]),
+      )
+    )
+      first++;
     if (first > best.dateColumn + 1) {
       let last = heading.length - 1;
       while (last >= first && !clean(heading[last])) last--;
       if (last >= first) {
         best.firstStaffColumn = first;
         best.lastStaffColumn = last;
-        const footer = grid.findIndex((row, r) => r >= best.firstDataRow && /^totals?$/i.test(clean(row[best.dateColumn])));
-        if (footer >= 0 && !grid.slice(footer).some(row => maybeDate(row[best.dateColumn], date1904))) {
+        const footer = grid.findIndex(
+          (row, r) => r >= best.firstDataRow && /^totals?$/i.test(clean(row[best.dateColumn])),
+        );
+        if (
+          footer >= 0 &&
+          !grid.slice(footer).some((row) => maybeDate(row[best.dateColumn], date1904))
+        ) {
           let end = footer;
           // Do not trim invalid dates inside the table. Below the last
           // date, retain populated cells for explicit review as notes.
-          while (end >= best.firstDataRow && !maybeDate(grid[end-1]?.[best.dateColumn],date1904)) end--;
+          while (end >= best.firstDataRow && !maybeDate(grid[end - 1]?.[best.dateColumn], date1904))
+            end--;
           best.lastDataRow = end;
-          best.footerRow = footer+1;
+          best.footerRow = footer + 1;
         }
       }
     }
@@ -222,12 +233,20 @@ export function definitionForCode(code) {
     confirmed: false,
   };
 }
-export function dutyColumns(grid,config) {
-  const header=grid[(config.headerRow ?? 1)-1] ?? [];
-  return header.map((v,c)=>({name:clean(v),c})).filter(({c,name})=>name &&
-    c > config.dateColumn && c >= (config.firstStaffColumn ?? 0) && c <= (config.lastStaffColumn ?? Infinity));
+export function dutyColumns(grid, config) {
+  const header = grid[(config.headerRow ?? 1) - 1] ?? [];
+  return header
+    .map((v, c) => ({ name: clean(v), c }))
+    .filter(
+      ({ c, name }) =>
+        name &&
+        c > config.dateColumn &&
+        c >= (config.firstStaffColumn ?? 0) &&
+        c <= (config.lastStaffColumn ?? Infinity),
+    );
 }
-const matrixCode = (grid,config,r,c) => config.cellCodes?.[cellAddress(r,c)] ?? clean(grid[r]?.[c]);
+const matrixCode = (grid, config, r, c) =>
+  config.cellCodes?.[cellAddress(r, c)] ?? clean(grid[r]?.[c]);
 export function discoverCodes(grid, config) {
   const codes = new Set(),
     header = (config.headerRow ?? 1) - 1,
@@ -250,17 +269,19 @@ export function discoverCodes(grid, config) {
         if (v) codes.add(v);
       }
   } else {
-    const cols = dutyColumns(grid,config).map(p=>p.c);
+    const cols = dutyColumns(grid, config).map((p) => p.c);
     for (let r = start; r < end; r++)
       if (maybeDate(grid[r]?.[config.dateColumn], config.date1904))
         for (const c of cols) {
-          const v = matrixCode(grid,config,r,c);
+          const v = matrixCode(grid, config, r, c);
           if (v) codes.add(v);
         }
   }
   if (codes.size > 100)
     throw Error("More than 100 shift codes were found. Check the selected layout and data range.");
-  return [...new Map([...codes].sort().map(code => [key(code),code])).values()].map(definitionForCode);
+  return [...new Map([...codes].sort().map((code) => [key(code), code])).values()].map(
+    definitionForCode,
+  );
 }
 function optionalNumber(value, label, max = 48) {
   if (value === null || value === undefined || String(value).trim() === "") return null;
@@ -336,7 +357,7 @@ export function normalizeRota(
     end <= start
   )
     throw Error("Choose a valid header row and data range.");
-  const issue = (r, c, message, severity = "error", context={}) =>
+  const issue = (r, c, message, severity = "error", context = {}) =>
     result.issues.push({
       id: "import:" + sheet + ":" + r + ":" + c + ":" + result.issues.length,
       rule: "import",
@@ -347,26 +368,47 @@ export function normalizeRota(
       refs: [{ sheet, address: cellAddress(r, c), row: r, column: c }],
       ...context,
     });
-  const failedRows = new Set(), failedHeaders = new Set(), badResults = new Set(excelErrors);
-  const datedColumns = config.layout === "date-rows" ? new Set(dutyColumns(grid,config).map(p=>p.c)) : null;
-  const staffDates = config.layout === "staff-rows" ? new Set((grid[header] ?? []).flatMap((v,c)=>maybeDate(v, config.date1904) ? [c] : [])) : null;
+  const failedRows = new Set(),
+    failedHeaders = new Set(),
+    badResults = new Set(excelErrors);
+  const datedColumns =
+    config.layout === "date-rows" ? new Set(dutyColumns(grid, config).map((p) => p.c)) : null;
+  const staffDates =
+    config.layout === "staff-rows"
+      ? new Set((grid[header] ?? []).flatMap((v, c) => (maybeDate(v, config.date1904) ? [c] : [])))
+      : null;
   for (const address of formulaSet) {
     const match = /^([A-Z]+)([1-9]\d*)$/.exec(address);
     if (!match) continue;
     let col = 0;
     for (const ch of match[1]) col = col * 26 + ch.charCodeAt(0) - 64;
-    const r = +match[2] - 1, c=col-1;
+    const r = +match[2] - 1,
+      c = col - 1;
     if (r !== header && (r < start || r >= end)) continue;
     const mapped = Object.values(config.fields ?? {}).includes(c);
-    const inUse = datedColumns ?
-      c === config.dateColumn || datedColumns.has(c) || (r===header && c >= (config.firstStaffColumn ?? config.dateColumn+1) && c <= (config.lastStaffColumn ?? Infinity)) :
-      staffDates ? c === config.personColumn || mapped || staffDates.has(c) || r===header : mapped;
-    if(!inUse) continue;
-    if(r===header) failedHeaders.add(c);
-    else if(config.layout==="records" || (datedColumns ? c===config.dateColumn : !staffDates.has(c))) failedRows.add(r);
-    issue(r,c,badResults.has(address)
-      ? "Excel reports an error in this rota cell. Check the source value before counting this duty."
-      : "Excel has no saved result for this rota cell. Check the formula in Excel and save its result before counting this duty.");
+    const inUse = datedColumns
+      ? c === config.dateColumn ||
+        datedColumns.has(c) ||
+        (r === header &&
+          c >= (config.firstStaffColumn ?? config.dateColumn + 1) &&
+          c <= (config.lastStaffColumn ?? Infinity))
+      : staffDates
+        ? c === config.personColumn || mapped || staffDates.has(c) || r === header
+        : mapped;
+    if (!inUse) continue;
+    if (r === header) failedHeaders.add(c);
+    else if (
+      config.layout === "records" ||
+      (datedColumns ? c === config.dateColumn : !staffDates.has(c))
+    )
+      failedRows.add(r);
+    issue(
+      r,
+      c,
+      badResults.has(address)
+        ? "Excel reports an error in this rota cell. Check the source value before counting this duty."
+        : "Excel has no saved result for this rota cell. Check the formula in Excel and save its result before counting this duty.",
+    );
   }
   function person(value, idValue, grade, rotaCohort) {
     const name = clean(value);
@@ -413,15 +455,14 @@ export function normalizeRota(
     extra = {},
     personColumn,
   }) {
-    let p,date;
+    let p, date;
     const code = clean(codeValue);
     try {
       const address = cellAddress(r, c);
       if (formulaSet.has(address)) return;
       p = person(name, idValue, grade, rotaCohort);
       date = excelDate(dateValue, config.date1904);
-      const
-        definition = defs.get(key(code));
+      const definition = defs.get(key(code));
       dates.push(date);
       for (const field of ["fte", "contractedHours"])
         if (extra[field] != null && String(extra[field]).trim() !== "") {
@@ -463,9 +504,12 @@ export function normalizeRota(
           column: c,
           personAddress: cellAddress(r, personColumn ?? c),
         };
-      if(kind==="not_on_call"){
-        result.notOnCall.push({personId:p.id,date,refs:[ref]});
-        if(hasTimes)throw Error("A not-on-call request also has duty times. Check whether a separate duty was planned.");
+      if (kind === "not_on_call") {
+        result.notOnCall.push({ personId: p.id, date, refs: [ref] });
+        if (hasTimes)
+          throw Error(
+            "A not-on-call request also has duty times. Check whether a separate duty was planned.",
+          );
         return;
       }
       const study = kind === "study_leave";
@@ -527,7 +571,9 @@ export function normalizeRota(
         code: code || "Work",
         kind: study ? "resident" : kind,
         studyAttendance: study,
-        onCall: onCall ? ["true", "yes", "1"].includes(onCall) : (definition?.onCall ?? /^(?:LD|Long Day|Night)$/i.test(code)),
+        onCall: onCall
+          ? ["true", "yes", "1"].includes(onCall)
+          : (definition?.onCall ?? /^(?:LD|Long Day|Night)$/i.test(code)),
         covers:
           study || kind === "nroc" || definition?.nonCover
             ? false
@@ -565,7 +611,7 @@ export function normalizeRota(
         throw Error("Expected on-call work cannot exceed the availability period.");
       result.shifts.push(row);
     } catch (error) {
-      issue(r, c, error.message,"error",{personId:p?.id ?? null,date,code});
+      issue(r, c, error.message, "error", { personId: p?.id ?? null, date, code });
     }
   }
   const value = (row, field) =>
@@ -629,7 +675,7 @@ export function normalizeRota(
         "A calendar date appears more than once in the header. Use distinct duty IDs or a one-duty-per-row sheet.",
       );
     for (let r = start; r < end; r++) {
-      if(failedRows.has(r)) continue;
+      if (failedRows.has(r)) continue;
       const row = grid[r] ?? [],
         name = row[config.personColumn];
       if (!clean(name) && !columns.some((p) => clean(row[p.c]))) {
@@ -637,7 +683,7 @@ export function normalizeRota(
         continue;
       }
       for (const { date, c } of columns) {
-        if (failedHeaders.has(c) || formulaSet.has(cellAddress(r,c))) continue;
+        if (failedHeaders.has(c) || formulaSet.has(cellAddress(r, c))) continue;
         const code = clean(row[c]);
         if (!code && !formulaSet.has(cellAddress(r, c))) {
           if (config.blankMeansRest) {
@@ -687,25 +733,47 @@ export function normalizeRota(
       }
     }
   } else if (config.layout === "date-rows") {
-    const columns = dutyColumns(grid,config);
+    const columns = dutyColumns(grid, config);
     if (!columns.length) throw Error("No doctor names were found in the header row.");
-    const repeated=columns.filter(p=>columns.some(q=>p.c!==q.c && key(p.name)===key(q.name)));
+    const repeated = columns.filter((p) =>
+      columns.some((q) => p.c !== q.c && key(p.name) === key(q.name)),
+    );
     if (repeated.length && !config.separateConfirmed)
-      issue(header,repeated[0].c,
+      issue(
+        header,
+        repeated[0].c,
         "Repeated headings are kept separate by column. Confirm that each column represents a different doctor before checking swaps or full cover.",
-        "warning",{refs:repeated.map(({c})=>({sheet,address:cellAddress(header,c),row:header,column:c})),needsReview:true});
+        "warning",
+        {
+          refs: repeated.map(({ c }) => ({
+            sheet,
+            address: cellAddress(header, c),
+            row: header,
+            column: c,
+          })),
+          needsReview: true,
+        },
+      );
     // Anonymised rotas often have several doctors with the same initial and FTE.
     // Distinguish them by source column. Leave ordinary named grids mergeable.
-    for(const col of columns){
+    for (const col of columns) {
       const match = /\(\s*(0?\.\d+|1(?:\.0+)?)\s*\)$/.exec(col.name);
-      if(config.byColumn || repeated.includes(col)) {
-        col.idValue = JSON.stringify(["column",sheet,col.c]);
-        col.name += " ("+sheet+" "+columnLabel(col.c)+")";
+      if (config.byColumn || config.separateConfirmed || repeated.includes(col)) {
+        col.idValue = JSON.stringify(["column", sheet, col.c]);
+        col.name = sheet + " " + columnLabel(col.c) + " · " + col.name;
       }
-      col.fte=match ? Number(match[1]) : null;
+      col.fte = match ? Number(match[1]) : null;
     }
-    for (let c = config.firstStaffColumn ?? config.dateColumn+1; c <= (config.lastStaffColumn ?? grid[header].length-1); c++)
-      if (!failedHeaders.has(c) && !clean(grid[header]?.[c]) && grid.slice(start, end).some((row) => clean(row?.[c])))
+    for (
+      let c = config.firstStaffColumn ?? config.dateColumn + 1;
+      c <= (config.lastStaffColumn ?? grid[header].length - 1);
+      c++
+    )
+      if (
+        !failedHeaders.has(c) &&
+        !clean(grid[header]?.[c]) &&
+        grid.slice(start, end).some((row) => clean(row?.[c]))
+      )
         issue(header, c, "Missing doctor name above a populated column.");
     for (let r = start; r < end; r++) {
       if (failedRows.has(r)) continue;
@@ -719,19 +787,34 @@ export function normalizeRota(
       }
       dates.push(date);
       for (const { name, c, idValue, fte } of columns) {
-        const address=cellAddress(r,c);
-        if(failedHeaders.has(c) || formulaSet.has(address)) continue;
-        const code = matrixCode(grid,config,r,c);
+        const address = cellAddress(r, c);
+        if (failedHeaders.has(c) || formulaSet.has(address)) continue;
+        const code = matrixCode(grid, config, r, c);
         if (!code) {
-          const ref={sheet,address,row:r,column:c};
-          const p = person(name,idValue,null,config.rotaCohort);
+          const ref = { sheet, address, row: r, column: c };
+          const p = person(name, idValue, null, config.rotaCohort);
           if (config.blankMeansRest)
-            result.off.push({ personId:p.id,date,kind:"off",refs:[ref] });
+            result.off.push({ personId: p.id, date, kind: "off", refs: [ref] });
           else
-            result.unknownCells.push({...ref,date,personId:p.id,message:"Blank cell has not been confirmed as a rest day."});
+            result.unknownCells.push({
+              ...ref,
+              date,
+              personId: p.id,
+              message: "Blank cell has not been confirmed as a rest day.",
+            });
           continue;
         }
-        addDuty({r,c,dateValue:date,name,idValue,rotaCohort:config.rotaCohort,extra:{fte},codeValue:code,personColumn:c});
+        addDuty({
+          r,
+          c,
+          dateValue: date,
+          name,
+          idValue,
+          rotaCohort: config.rotaCohort,
+          extra: { fte },
+          codeValue: code,
+          personColumn: c,
+        });
       }
     }
   } else throw Error("Choose a supported spreadsheet layout.");

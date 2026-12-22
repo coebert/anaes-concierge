@@ -20,8 +20,8 @@ function unavailable(imported, personId, rows, options) {
     datesTouched(s.startMs, s.endMs).some(
       (date) =>
         fixed.includes(dayNumber(date)) ||
-        (imported.notOnCall?.some(n=>n.personId===personId&&n.date===date) &&
-          (s.onCall || s.kind==="nroc" || nightHours(s.startMs,s.endMs)>=3)) ||
+        (imported.notOnCall?.some((n) => n.personId === personId && n.date === date) &&
+          (s.onCall || s.kind === "nroc" || nightHours(s.startMs, s.endMs) >= 3)) ||
         (imported.unavailable ?? []).some((u) => u.personId === personId && u.date === date),
     ),
   );
@@ -259,7 +259,9 @@ export function suggestRotaChanges(imported, report, options = {}, limits = {}) 
     options.completeWindow === true &&
     !report.summary?.truncated &&
     !imported.unknownCells?.length &&
-    !(imported.issues ?? []).some((p) => p.needsReview || (p.severity === "error" && p.rule !== "leave_conflict"));
+    !(imported.issues ?? []).some(
+      (p) => p.needsReview || (p.severity === "error" && p.rule !== "leave_conflict"),
+    );
   const targetIds = [
     ...new Set(
       report.issues

@@ -1,6 +1,11 @@
 import { useState, useMemo } from "react";
 import { RULES } from "@/features/rota-checker/rules";
-import { presentFindings, inputGroups, isInput,displayDate } from "@/features/rota-checker/findings";
+import {
+  presentFindings,
+  inputGroups,
+  isInput,
+  displayDate,
+} from "@/features/rota-checker/findings";
 import FindingList from "./FindingList";
 import SpreadsheetPreview from "./SpreadsheetPreview";
 const label = (p) =>
@@ -12,18 +17,29 @@ const label = (p) =>
   })[p] ?? p.replaceAll("_", " ");
 export default function CheckResults({ result, onExport, busy, onReview }) {
   const { report, proposals, sources } = result,
-    all=useMemo(()=>presentFindings(report),[report]),
-    flags=all.filter(p=>!isInput(p)),
-    questions=inputGroups(all,report.unknownCells??[]),
-    [tab, setTab] = useState(flags.length||!questions.length?"issues":"input"),
+    all = useMemo(() => presentFindings(report), [report]),
+    flags = all.filter((p) => !isInput(p)),
+    questions = inputGroups(all, report.unknownCells ?? []),
+    [tab, setTab] = useState(flags.length || !questions.length ? "issues" : "input"),
     [person, setPerson] = useState("all"),
+    [unassessedOnly, setUnassessedOnly] = useState(false),
     [page, setPage] = useState(0),
     [focus, setFocus] = useState(null),
     [sourceName, setSourceName] = useState(sources[0]?.name),
-    [returnTab,setReturnTab]=useState("issues");
+    [returnTab, setReturnTab] = useState("issues");
   const filtered = all.filter((p) => person === "all" || p.personId === person),
-    groups = person==="all"?questions:inputGroups(filtered,(report.unknownCells??[]).filter(c=>c.personId===person)),
-    rules = report.coverage.filter((p) => person === "all" || p.personId === person),
+    groups =
+      person === "all"
+        ? questions
+        : inputGroups(
+            filtered,
+            (report.unknownCells ?? []).filter((c) => c.personId === person),
+          ),
+    rules = report.coverage.filter(
+      (p) =>
+        (person === "all" || p.personId === person) &&
+        (!unassessedOnly || p.status === "not_assessed"),
+    ),
     selected = sources.find((p) => p.name === sourceName) ?? sources[0],
     jump = (ref) => {
       if (!ref) return;
@@ -36,10 +52,20 @@ export default function CheckResults({ result, onExport, busy, onReview }) {
     <section className="space-y-5 rounded-xl border bg-card p-5" aria-label="Rota analysis results">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold">{!flags.length&&questions.length&&report.overall!=="insufficient_data"?"Workbook review needed":label(report.overall)}</h2>
+          <h2 className="text-xl font-semibold">
+            {!flags.length && questions.length && report.overall !== "insufficient_data"
+              ? "Workbook review needed"
+              : label(report.overall)}
+          </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {report.window&&<>{displayDate(report.window.start)} to {displayDate(report.window.end)} · </>}{report.summary.doctors} staff · {report.summary.duties.toLocaleString("en-GB")} duties
-            <br/>{report.ruleset.version} · Europe/London
+            {report.window && (
+              <>
+                {displayDate(report.window.start)} to {displayDate(report.window.end)} ·{" "}
+              </>
+            )}
+            {report.summary.doctors} staff · {report.summary.duties.toLocaleString("en-GB")} duties
+            <br />
+            {report.ruleset.version} · Europe/London
           </p>
         </div>
         <button
@@ -53,19 +79,46 @@ export default function CheckResults({ result, onExport, busy, onReview }) {
       </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
-          ["Rota findings",flags.length,"issues"],
-          ["Workbook questions",questions.length,"input"],
-          ["Unassessed checks",report.summary.notAssessed,"coverage"],
-          ["Blank cells",report.summary.unknownCells,"input"],
-        ].map(([name,n,view])=><button type="button" key={name} className="rounded-lg border bg-muted/40 p-3 text-left hover:bg-accent" onClick={()=>{setTab(view);setPage(0);setPerson("all");}}>
-          <strong className="block text-2xl">{n.toLocaleString("en-GB")}</strong><span className="text-sm">{name}</span>
-        </button>)}
+          ["Rota findings", flags.length, "issues"],
+          ["Workbook questions", questions.length, "input"],
+          ["Unassessed checks", report.summary.notAssessed, "coverage"],
+          ["Blank cells", report.summary.unknownCells, "input"],
+        ].map(([name, n, view]) => (
+          <button
+            type="button"
+            key={name}
+            className="rounded-lg border bg-muted/40 p-3 text-left hover:bg-accent"
+            onClick={() => {
+              setTab(view);
+              setUnassessedOnly(view === "coverage");
+              setPage(0);
+              setPerson("all");
+            }}
+          >
+            <strong className="block text-2xl">{n.toLocaleString("en-GB")}</strong>
+            <span className="text-sm">{name}</span>
+          </button>
+        ))}
       </div>
-      {questions.length>0&&<div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
-        <strong>Partial check.</strong> Results cover the duties with usable times. Blank cells and missing times can change the result.{" "}
-        <button type="button" className="font-medium underline" onClick={()=>{setTab("input");setPerson("all");}}>Review workbook questions</button>
-      </div>}
-      <p className="text-sm">{report.basis} The checker does not certify full compliance or change the live rota.</p>
+      {questions.length > 0 && (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+          <strong>Partial check.</strong> The findings use the duties with recorded times. Check any
+          outstanding entries before relying on the totals.{" "}
+          <button
+            type="button"
+            className="font-medium underline"
+            onClick={() => {
+              setTab("input");
+              setPerson("all");
+            }}
+          >
+            Review workbook questions
+          </button>
+        </div>
+      )}
+      <p className="text-xs text-muted-foreground">
+        {report.basis} The checker does not certify full compliance or change the live rota.
+      </p>
       {report.department ? (
         <p role="status" className="rounded-lg border bg-muted/50 p-3 text-sm">
           <strong>
@@ -79,7 +132,7 @@ export default function CheckResults({ result, onExport, busy, onReview }) {
           {report.department.detail}
         </p>
       ) : (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Departmental cover was not checked. To assess minimum staffing, include both groups and
           enable the out-of-hours check.
         </p>
@@ -105,10 +158,12 @@ export default function CheckResults({ result, onExport, busy, onReview }) {
             role="tab"
             aria-selected={tab === id}
             className={
-              "rounded-lg border px-3 py-2 text-sm " + (tab === id ? "bg-accent font-semibold" : "")
+              "rounded-lg border px-3 py-2 text-sm " +
+              (tab === id ? "bg-primary text-primary-foreground font-semibold" : "")
             }
             onClick={() => {
               setTab(id);
+              setUnassessedOnly(false);
               setPage(0);
             }}
           >
@@ -116,7 +171,7 @@ export default function CheckResults({ result, onExport, busy, onReview }) {
           </button>
         ))}
       </div>
-      {["issues","input","coverage","hours"].includes(tab) && (
+      {["issues", "input", "coverage", "hours"].includes(tab) && (
         <label className="block max-w-sm text-sm">
           Doctor
           <select
@@ -136,7 +191,17 @@ export default function CheckResults({ result, onExport, busy, onReview }) {
           </select>
         </label>
       )}
-      {(tab==="issues"||tab==="input")&&<FindingList key={tab+person} items={filtered.filter(p=>!isInput(p))} review={tab==="input"} groups={groups} jump={jump} onReview={onReview} sources={sources}/>}
+      {(tab === "issues" || tab === "input") && (
+        <FindingList
+          key={tab + person}
+          items={filtered.filter((p) => !isInput(p))}
+          review={tab === "input"}
+          groups={groups}
+          jump={jump}
+          onReview={onReview}
+          sources={sources}
+        />
+      )}
       {tab === "suggestions" && (
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">
@@ -192,6 +257,18 @@ export default function CheckResults({ result, onExport, busy, onReview }) {
       )}
       {tab === "coverage" && (
         <div className="space-y-3">
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={unassessedOnly}
+              onChange={(e) => {
+                setPage(0);
+                setUnassessedOnly(e.target.checked);
+              }}
+            />
+            Show only unassessed checks
+          </label>
+          {!rules.length && <p className="text-sm">No checks match this selection.</p>}
           {rules.slice(page * 20, page * 20 + 20).map((p, i) => (
             <article
               key={p.personId + "|" + p.rule + "|" + i}
@@ -254,7 +331,14 @@ export default function CheckResults({ result, onExport, busy, onReview }) {
               ))}
             </select>
           </label>
-          {focus&&<p className="text-sm font-medium">Selected cell {focus.sheet}!{focus.address}{" "}<button type="button" className="ml-2 underline" onClick={()=>setTab(returnTab)}>Back to {returnTab==="input"?"workbook questions":"findings"}</button></p>}
+          {focus && (
+            <p className="text-sm font-medium">
+              Selected cell {focus.sheet}!{focus.address}{" "}
+              <button type="button" className="ml-2 underline" onClick={() => setTab(returnTab)}>
+                Back to {returnTab === "input" ? "workbook questions" : "findings"}
+              </button>
+            </p>
+          )}
           <SpreadsheetPreview
             grid={selected.grid}
             issues={report.issues.map((p) => ({
@@ -307,8 +391,10 @@ export default function CheckResults({ result, onExport, busy, onReview }) {
             </tbody>
           </table>
           <p className="mt-3 text-xs text-muted-foreground">
-            Observed averages do not establish contractual compliance. NROC availability is not
-            treated as worked time; its expected work must be supplied.
+            Totals include only the portion of each duty inside the selected dates. Overnight work
+            after the final midnight falls outside this period. Observed averages do not establish
+            contractual compliance. NROC availability is not treated as worked time; its expected
+            work must be supplied.
           </p>
         </div>
       )}

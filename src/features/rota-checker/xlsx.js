@@ -152,12 +152,15 @@ export function inspectXlsxArchive(input, { maxTotal = MAX_TOTAL, maxEntry = MAX
     formulaCount = 0;
   // Use the underlying fill, not the style number. Borders and number
   // formats can give two identical colours different style numbers.
-  const cellFormats = /<cellXfs\b[^>]*>([\s\S]*?)<\/cellXfs>/.exec(xml.get("xl/styles.xml") ?? "")?.[1] ?? "";
-  const fills = [...cellFormats.matchAll(/<xf\b([^>]*)>/g)].map(m => {
+  const cellFormats =
+    /<cellXfs\b[^>]*>([\s\S]*?)<\/cellXfs>/.exec(xml.get("xl/styles.xml") ?? "")?.[1] ?? "";
+  const fills = [...cellFormats.matchAll(/<xf\b([^>]*)>/g)].map((m) => {
     const xf = attrs(m[1]);
     return xf.applyFill === "0" ? 0 : Number(xf.fillId) || 0;
   });
-  const uncachedFormulas = Object.create(null), excelErrors = Object.create(null), fillByCell = Object.create(null);
+  const uncachedFormulas = Object.create(null),
+    excelErrors = Object.create(null),
+    fillByCell = Object.create(null);
   for (const sheet of sheets) {
     const draft = draftLayout && sheet.name === "Generated rota";
     const text = xml.get(sheet.path);
@@ -304,7 +307,7 @@ export async function exportRotaReport({ grid, sheetName, grids, report, suggest
     );
     return { sheet: "Rota " + (index + 1), data: original };
   });
-  const findings=presentFindings(report);
+  const findings = presentFindings(report);
   const issues = [
     header([
       "Doctor",
@@ -314,18 +317,22 @@ export async function exportRotaReport({ grid, sheetName, grids, report, suggest
       "Source cells",
       "Rule reference",
       "Earliest next start",
-      "Date or window","Next step","Duties reviewed",
+      "Date or window",
+      "Next step",
+      "Duties reviewed",
     ]),
     ...findings.map((p) =>
       [
         p.personName,
-        isInput(p)?"Workbook review":p.severity==="error"?"Potential breach":"Warning",
+        isInput(p) ? "Workbook review" : p.severity === "error" ? "Potential breach" : "Warning",
         p.title,
         p.explanation,
         (p.refs ?? []).map((r) => r.sheet + "!" + r.address).join(", "),
         p.source ?? "",
         p.earliestStartMs ? formatTime(p.earliestStartMs) : "",
-        p.when,p.action,p.dutyLabels.join("\n"),
+        p.when,
+        p.action,
+        p.dutyLabels.join("\n"),
       ].map(textCell),
     ),
   ];
@@ -357,11 +364,13 @@ export async function exportRotaReport({ grid, sheetName, grids, report, suggest
       checkedPeriod: report.window
         ? report.window.start + " to " + report.window.end
         : "No valid dated duties",
-      result: report.overall.replaceAll("_"," "),
-      rotaFindings:findings.filter(p=>!isInput(p)).length,
-      workbookReview:findings.filter(isInput).length+" entries to review",
-      blanks:(report.unknownCells??[]).length+" unresolved cells shown in blue",
-      period: report.window? displayDate(report.window.start)+" to "+displayDate(report.window.end):"Unconfirmed",
+      result: report.overall.replaceAll("_", " "),
+      rotaFindings: findings.filter((p) => !isInput(p)).length,
+      workbookReview: findings.filter(isInput).length + " entries to review",
+      blanks: (report.unknownCells ?? []).length + " unresolved cells shown in blue",
+      period: report.window
+        ? displayDate(report.window.start) + " to " + displayDate(report.window.end)
+        : "Unconfirmed",
       reportTruncated: report.summary?.truncated ? "Yes — split and recheck" : "No",
       outOfHours: report.department?.detail ?? "Departmental cover was not requested",
       bankHolidays: report.department?.holidays.join(", ") ?? "Unconfirmed",
@@ -385,7 +394,9 @@ export async function exportRotaReport({ grid, sheetName, grids, report, suggest
           { width: 35 },
           { width: 35 },
           { width: 28 },
-          {width:38},{width:65},{width:54},
+          { width: 38 },
+          { width: 65 },
+          { width: 54 },
         ],
       },
       {

@@ -3,7 +3,13 @@ import {
   exportRotaReport,
   templateWorkbook,
 } from "../features/rota-checker/xlsx.js";
-import {detectRotaGrids, gridConfig, sheetCodes, mapDetectedGrids, readMappedSheet} from "../features/rota-checker/workbook-grids.js";
+import {
+  detectRotaGrids,
+  gridConfig,
+  sheetCodes,
+  mapDetectedGrids,
+  readMappedSheet,
+} from "../features/rota-checker/workbook-grids.js";
 import { reviewDepartment } from "../features/rota-checker/department.js";
 import { analyzeRota } from "../features/rota-checker/engine.js";
 import { suggestRotaChanges } from "../features/rota-checker/solver.js";
@@ -32,10 +38,13 @@ const selected = (name) => {
 function sheetReply(name, workbook = book, mappings = included) {
   const sheet = workbook?.sheets.find((s) => s.name === name);
   if (!sheet) throw Error("Choose a worksheet.");
-  const config = mappings.get(name)?.config ?? gridConfig(sheet,workbook.metadata);
+  const config = mappings.get(name)?.config ?? gridConfig(sheet, workbook.metadata);
   return {
     sheetNames: workbook.sheets.map((s) => s.name),
-    metadata: {formulaCount:workbook.metadata.formulaCount,date1904:workbook.metadata.date1904},
+    metadata: {
+      formulaCount: workbook.metadata.formulaCount,
+      date1904: workbook.metadata.date1904,
+    },
     sheetName: name,
     grid: sheet.grid,
     config,
@@ -52,24 +61,26 @@ self.onmessage = async (event) => {
       const candidate = await readRotaWorkbook(payload.buffer);
       const grids = detectRotaGrids(candidate);
       result = sheetReply(
-        grids?.grids[0]?.name ?? candidate.sheets.find((s) => /rota/i.test(s.name))?.name ?? candidate.sheets[0]?.name,
+        grids?.grids[0]?.name ??
+          candidate.sheets.find((s) => /rota/i.test(s.name))?.name ??
+          candidate.sheets[0]?.name,
         candidate,
         new Map(),
       );
-      detected=grids;
-      result.detected=grids?.summary;
+      detected = grids;
+      result.detected = grids?.summary;
       book = candidate;
       last = null;
       included.clear();
     } else if (kind === "preview-grids") {
-      const staged = mapDetectedGrids(book,detected,payload);
+      const staged = mapDetectedGrids(book, detected, payload);
       included.clear();
-      for(const [name,data] of staged)included.set(name,data);
-      last=null;
-      const imported=combined();
-      result={imported,sources:sourceGrids(),model:sheetReply(detected.grids[0].name)};
+      for (const [name, data] of staged) included.set(name, data);
+      last = null;
+      const imported = combined();
+      result = { imported, sources: sourceGrids(), model: sheetReply(detected.grids[0].name) };
     } else if (kind === "demo") {
-      detected=null;
+      detected = null;
       const monday = addDays(payload.today, (8 - dayNumber(payload.today)) % 7),
         people = [
           ["SHO A", "SHO"],
@@ -121,9 +132,9 @@ self.onmessage = async (event) => {
     } else if (kind === "preview" || kind === "analyze") {
       const sheet = selected(payload.sheetName);
       if (kind === "preview") {
-        const mapping=readMappedSheet(sheet,book.metadata,payload.config,payload.definitions);
-        last=null;
-        included.set(sheet.name,mapping);
+        const mapping = readMappedSheet(sheet, book.metadata, payload.config, payload.definitions);
+        last = null;
+        included.set(sheet.name, mapping);
       }
       const imported = combined(),
         sources = sourceGrids();
@@ -155,7 +166,7 @@ self.onmessage = async (event) => {
       };
     else if (kind === "clear") {
       book = null;
-      detected=null;
+      detected = null;
       last = null;
       included.clear();
       result = { cleared: true };
