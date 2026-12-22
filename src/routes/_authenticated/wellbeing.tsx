@@ -261,17 +261,17 @@ export function WellbeingPage() {
             </div>
             <div className="space-y-2 pt-2">
               {wellbeing.drivers.map((d) => (
-                <div key={d.key} className="flex items-center gap-2 text-sm">
-                  <div className="w-40 shrink-0 text-muted-foreground">
+                <div key={d.key} className="grid grid-cols-2 items-center gap-2 text-sm lg:flex">
+                  <div className="min-w-0 text-muted-foreground lg:w-40 lg:shrink-0">
                     {WELLBEING_DRIVER_LABEL[d.key] ?? d.key}
                   </div>
-                  <div className="h-2 flex-1 rounded bg-muted">
+                  <div className="order-last col-span-2 h-2 flex-1 rounded bg-muted lg:order-none">
                     <div
                       className="h-2 rounded bg-primary/60"
                       style={{ width: `${Math.round(d.normalised * 100)}%` }}
                     />
                   </div>
-                  <div className="w-56 text-right text-xs">{d.label}</div>
+                  <div className="min-w-0 text-right text-xs lg:w-56">{d.label}</div>
                 </div>
               ))}
             </div>
