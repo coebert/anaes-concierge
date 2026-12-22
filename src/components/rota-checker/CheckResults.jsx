@@ -15,41 +15,98 @@ const label = (p) =>
     insufficient_data: "Insufficient data",
     no_issues_in_checked_rules: "No issues in the assessed checks",
   })[p] ?? p.replaceAll("_", " ");
-function NightCover({cover,jump}) {
-  const [mode,setMode]=useState(cover.missing?"gaps":"all");
-  const [limit,setLimit]=useState(14);
-  const rows=cover.rows.filter(r=> mode==="all" || (mode==="gaps"?r.missing.length:r.cross));
-  const concern=cover.missing || !cover.rows.length;
-  return <section aria-label="Night staffing" className={"rounded-lg border p-4 text-sm "+(concern?"border-destructive":"border-primary/40")}>
-    <h3 className="text-base font-semibold">Night cover · one SHO and one separate SpR</h3>
-    <p className="mt-1 font-medium" role={concern?"alert":"status"}>{cover.detail}</p>
-    {!!cover.rows.length && <>
-      <p className="mt-1 text-xs text-muted-foreground">
-        {displayDate(cover.rows[0].date)} to {displayDate(cover.rows.at(-1).date)} by night start. Includes the final morning.
-        {" "}CT and SPR columns identify the scheduled roles. Red senior duties count once as SHO cover. Margin notes alone cannot fill a gap. Verify identities and eligibility locally.
+function NightCover({ cover, jump }) {
+  const [mode, setMode] = useState(cover.missing ? "gaps" : "all");
+  const [limit, setLimit] = useState(14);
+  const rows = cover.rows.filter(
+    (r) => mode === "all" || (mode === "gaps" ? r.missing.length : r.cross),
+  );
+  const concern = cover.missing || !cover.rows.length;
+  return (
+    <section
+      aria-label="Night staffing"
+      className={
+        "rounded-lg border p-4 text-sm " + (concern ? "border-destructive" : "border-primary/40")
+      }
+    >
+      <h3 className="text-base font-semibold">Night cover · one SHO and one separate SpR</h3>
+      <p className="mt-1 font-medium" role={concern ? "alert" : "status"}>
+        {cover.detail}
       </p>
-      <details className="mt-2" open={!!cover.missing}>
-        <summary className="cursor-pointer font-medium text-primary">View night-by-night staffing</summary>
-        <div className="my-3 flex flex-wrap gap-2">
-          {[["gaps","Needs cover or review",cover.missing],["cross","Red SHO duties",cover.cross],["all","All nights",cover.rows.length]].map(([id,label,n])=>
-            <button type="button" key={id} aria-pressed={mode===id}
-              onClick={()=>{setMode(id);setLimit(14)}} className={"rounded-md border px-2 py-1 "+(mode===id?"bg-primary text-primary-foreground":"bg-background")}>{label} ({n})</button>)}
-        </div>
-        {!rows.length && <p>No nights in this view.</p>}
-        <ul className="max-h-96 divide-y overflow-auto">
-          {rows.slice(0,limit).map(r=><li key={r.date} className="grid gap-2 py-3 sm:grid-cols-[8rem_1fr_1fr]">
-            <strong>{displayDate(r.date)}</strong>
-            <span className="break-words">SHO · {r.sho}</span><span className="break-words">SpR · {r.registrar}</span>
-            {!!r.missing.length && <p className="font-medium text-destructive sm:col-span-3">{r.detail}</p>}
-            <div className="flex flex-wrap gap-3 sm:col-span-3">
-            {r.refs.map(ref=><button type="button" key={ref.sheet+":"+ref.address} className="text-xs text-primary underline" onClick={()=>jump(ref)}>{ref.sheet}!{ref.address}</button>)}
+      {!!cover.rows.length && (
+        <>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {displayDate(cover.rows[0].date)} to {displayDate(cover.rows.at(-1).date)} by night
+            start. Includes the final morning. CT and SPR columns identify the scheduled roles. Red
+            senior duties count once as SHO cover. Margin notes alone cannot fill a gap. Verify
+            identities and eligibility locally.
+          </p>
+          <details className="mt-2" open={!!cover.missing}>
+            <summary className="cursor-pointer font-medium text-primary">
+              View night-by-night staffing
+            </summary>
+            <div className="my-3 flex flex-wrap gap-2">
+              {[
+                ["gaps", "Needs cover or review", cover.missing],
+                ["cross", "Red SHO duties", cover.cross],
+                ["all", "All nights", cover.rows.length],
+              ].map(([id, label, n]) => (
+                <button
+                  type="button"
+                  key={id}
+                  aria-pressed={mode === id}
+                  onClick={() => {
+                    setMode(id);
+                    setLimit(14);
+                  }}
+                  className={
+                    "rounded-md border px-2 py-1 " +
+                    (mode === id ? "bg-primary text-primary-foreground" : "bg-background")
+                  }
+                >
+                  {label} ({n})
+                </button>
+              ))}
             </div>
-          </li>)}
-        </ul>
-        {rows.length>limit && <button type="button" onClick={()=>setLimit(n=>n+28)} className="mt-2 rounded border p-2">Show more nights ({rows.length-limit} left)</button>}
-      </details>
-    </>}
-  </section>;
+            {!rows.length && <p>No nights in this view.</p>}
+            <ul className="max-h-96 divide-y overflow-auto">
+              {rows.slice(0, limit).map((r) => (
+                <li key={r.date} className="grid gap-2 py-3 sm:grid-cols-[8rem_1fr_1fr]">
+                  <strong>{displayDate(r.date)}</strong>
+                  <span className="break-words">SHO · {r.sho}</span>
+                  <span className="break-words">SpR · {r.registrar}</span>
+                  {!!r.missing.length && (
+                    <p className="font-medium text-destructive sm:col-span-3">{r.detail}</p>
+                  )}
+                  <div className="flex flex-wrap gap-3 sm:col-span-3">
+                    {r.refs.map((ref) => (
+                      <button
+                        type="button"
+                        key={ref.sheet + ":" + ref.address}
+                        className="text-xs text-primary underline"
+                        onClick={() => jump(ref)}
+                      >
+                        {ref.sheet}!{ref.address}
+                      </button>
+                    ))}
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {rows.length > limit && (
+              <button
+                type="button"
+                onClick={() => setLimit((n) => n + 28)}
+                className="mt-2 rounded border p-2"
+              >
+                Show more nights ({rows.length - limit} left)
+              </button>
+            )}
+          </details>
+        </>
+      )}
+    </section>
+  );
 }
 
 export default function CheckResults({ result, onExport, busy, onReview }) {
@@ -171,7 +228,8 @@ export default function CheckResults({ result, onExport, busy, onReview }) {
         </p>
       ) : (
         <p className="text-xs text-muted-foreground">
-          For additional checks on evenings, weekends and bank holidays, enable the wider out-of-hours check.
+          For additional checks on evenings, weekends and bank holidays, enable the wider
+          out-of-hours check.
         </p>
       )}
       {report.summary.truncated && (

@@ -157,15 +157,17 @@ export function inspectXlsxArchive(input, { maxTotal = MAX_TOTAL, maxEntry = MAX
   // Red text in a senior rota indicates a duty covering the SHO slot.
   // Inspect the actual font rather than assuming a workbook-specific style ID.
   const fonts = /<fonts\b[^>]*>([\s\S]*?)<\/fonts>/.exec(styles)?.[1] ?? "";
-  const redFonts = [...fonts.matchAll(/<font\b[^>]*?(?:\/>|>([\s\S]*?)<\/font>)/g)].map(m=>{
+  const redFonts = [...fonts.matchAll(/<font\b[^>]*?(?:\/>|>([\s\S]*?)<\/font>)/g)].map((m) => {
     const color = attrs(/<color\b([^>]*)>/.exec(m[1] ?? "")?.[1] ?? "");
-    return /^(?:[0-9a-f]{2})?(?:ff0000|c00000)$/i.test(color.rgb ?? "") ||
-      ["2","10"].includes(color.indexed);
+    return (
+      /^(?:[0-9a-f]{2})?(?:ff0000|c00000)$/i.test(color.rgb ?? "") ||
+      ["2", "10"].includes(color.indexed)
+    );
   });
   const redStyles = new Set();
   const fills = [...cellFormats.matchAll(/<xf\b([^>]*)>/g)].map((m, index) => {
     const xf = attrs(m[1]);
-    if(xf.applyFont !== "0" && redFonts[Number(xf.fontId ?? 0)]) redStyles.add(index);
+    if (xf.applyFont !== "0" && redFonts[Number(xf.fontId ?? 0)]) redStyles.add(index);
     return xf.applyFill === "0" ? 0 : Number(xf.fillId) || 0;
   });
   const uncachedFormulas = Object.create(null),
@@ -219,7 +221,7 @@ export function inspectXlsxArchive(input, { maxTotal = MAX_TOTAL, maxEntry = MAX
       if (close < 0) throw Error("A worksheet cell is incomplete.");
       const body = text.slice(openEnd + 1, close);
       const fill = fills[Number(a.s ?? 0)];
-      if(redStyles.has(Number(a.s ?? 0))) redByCell[sheet.name][a.r] = true;
+      if (redStyles.has(Number(a.s ?? 0))) redByCell[sheet.name][a.r] = true;
       if (fill) fillByCell[sheet.name][a.r] = fill;
       // Excel may cache an error such as #N/A. Never count it as time off.
       if (a.t === "e") excelErrors[sheet.name].push(a.r);
@@ -338,7 +340,13 @@ export async function exportRotaReport({ grid, sheetName, grids, report, suggest
     ...findings.map((p) =>
       [
         p.personName,
-        isInput(p) ? "Workbook review" : p.rule==="night_cover"?"Check night cover": p.severity === "error" ? "Potential breach" : "Warning",
+        isInput(p)
+          ? "Workbook review"
+          : p.rule === "night_cover"
+            ? "Check night cover"
+            : p.severity === "error"
+              ? "Potential breach"
+              : "Warning",
         p.title,
         p.explanation,
         (p.refs ?? []).map((r) => r.sheet + "!" + r.address).join(", "),
@@ -386,7 +394,7 @@ export async function exportRotaReport({ grid, sheetName, grids, report, suggest
         ? displayDate(report.window.start) + " to " + displayDate(report.window.end)
         : "Unconfirmed",
       reportTruncated: report.summary?.truncated ? "Yes — split and recheck" : "No",
-      nightCover:report.nightCover?.detail ?? "Night cover was not assessed",
+      nightCover: report.nightCover?.detail ?? "Night cover was not assessed",
       outOfHours: report.department?.detail ?? "Additional out-of-hours check was not requested",
       bankHolidays: report.department?.holidays.join(", ") ?? "Unconfirmed",
       basis: report.basis,
@@ -414,12 +422,52 @@ export async function exportRotaReport({ grid, sheetName, grids, report, suggest
           { width: 54 },
         ],
       },
-      ...(report.nightCover ? [{
-          sheet:"Night cover",
-          data:[header(["Night starting","20:00 to 08:30 next day","SHO slot","SpR slot","Staffing check","Source cells"]),
-            ...report.nightCover.rows.map(r=>[displayDate(r.date),r.missing.length?"Check "+r.missing.join(" and "):"Both roles shown",r.sho,r.registrar,r.detail,r.refs.map(ref=>ref.sheet+"!"+ref.address).join(", ")].map((v,i)=>({...textCell(v),...(i===1?{backgroundColor:r.missing.length?"#FECACA":r.cross?"#DBEAFE":"#DCFCE7"}:{})})))],
-          columns:[{width:22},{width:30},{width:39},{width:36},{width:65},{width:52}]
-      }]:[]),
+      ...(report.nightCover
+        ? [
+            {
+              sheet: "Night cover",
+              data: [
+                header([
+                  "Night starting",
+                  "20:00 to 08:30 next day",
+                  "SHO slot",
+                  "SpR slot",
+                  "Staffing check",
+                  "Source cells",
+                ]),
+                ...report.nightCover.rows.map((r) =>
+                  [
+                    displayDate(r.date),
+                    r.missing.length ? "Check " + r.missing.join(" and ") : "Both roles shown",
+                    r.sho,
+                    r.registrar,
+                    r.detail,
+                    r.refs.map((ref) => ref.sheet + "!" + ref.address).join(", "),
+                  ].map((v, i) => ({
+                    ...textCell(v),
+                    ...(i === 1
+                      ? {
+                          backgroundColor: r.missing.length
+                            ? "#FECACA"
+                            : r.cross
+                              ? "#DBEAFE"
+                              : "#DCFCE7",
+                        }
+                      : {}),
+                  })),
+                ),
+              ],
+              columns: [
+                { width: 22 },
+                { width: 30 },
+                { width: 39 },
+                { width: 36 },
+                { width: 65 },
+                { width: 52 },
+              ],
+            },
+          ]
+        : []),
       {
         sheet: "Rule coverage",
         data: coverage,

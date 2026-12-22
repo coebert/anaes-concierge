@@ -196,7 +196,10 @@ export default function CheckSettings({ imported, options, setOptions }) {
         ))}
       </div>
       <section className="rounded-lg border p-4 text-sm space-y-3">
-        <p><strong>Minimum night cover is always checked</strong> for an SHO and a separate SpR from 20:00 to 08:30, including the last night.</p>
+        <p>
+          <strong>Minimum night cover is always checked</strong> for an SHO and a separate SpR from
+          20:00 to 08:30, including the last night.
+        </p>
         <label className="flex items-start gap-3 font-medium">
           <input
             className="mt-1"

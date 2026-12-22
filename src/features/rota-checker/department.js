@@ -15,10 +15,10 @@ import { RULES } from "./rules.js";
 // This is a separate local staffing check, outside the per-doctor TCS rules.
 // Explicit service flags take precedence over the optional whole-sheet declaration.
 export function reviewDepartment(imported, report, options = {}) {
-  return reviewNights(imported,reviewExtendedCover(imported,report,options),options);
+  return reviewNights(imported, reviewExtendedCover(imported, report, options), options);
 }
 
-function reviewExtendedCover(imported,report,options){
+function reviewExtendedCover(imported, report, options) {
   if (!options.checkCover || !report.window) return report;
   const { start, end } = report.window;
   const holidays = new Set(
@@ -61,16 +61,20 @@ function reviewExtendedCover(imported,report,options){
     const available = clinical.filter((s) => !unavailable.has(s.id));
     // Keep a red duty in the SHO pool for the wider audit too. Never
     // change the grade or other assignments of the covering doctor.
-    const shoSlot=Symbol("SHO slot");
-    people.set(shoSlot,{cohort:"sho"});
-    const shifts = available.map((s) => ({ ...s,personId:s.shoCover?shoSlot:s.personId, covers: true }));
+    const shoSlot = Symbol("SHO slot");
+    people.set(shoSlot, { cohort: "sho" });
+    const shifts = available.map((s) => ({
+      ...s,
+      personId: s.shoCover ? shoSlot : s.personId,
+      covers: true,
+    }));
     if (options.repeats) {
       const offset = -(daysBetween(start, end) + 1);
       for (const s of available)
         if (localDate(s.endMs) > end)
           shifts.push({
             ...s,
-            personId:s.shoCover?shoSlot:s.personId,
+            personId: s.shoCover ? shoSlot : s.personId,
             covers: true,
             startMs: localMs(addDays(localDate(s.startMs), offset), localTime(s.startMs)),
             endMs: localMs(addDays(localDate(s.endMs), offset), localTime(s.endMs)),

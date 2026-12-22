@@ -129,8 +129,8 @@ test("worker protocol loads, maps, checks and exports without server calls; clea
     assert.ok(!proposal.description.includes("Registrar C"));
   }
   const output = await readRotaWorkbook((await send("export")).result.buffer);
-  assert.equal(output.sheets.length,6);
-  assert.equal(output.sheets.find(s=>s.name==="Night cover").grid.length,15);
+  assert.equal(output.sheets.length, 6);
+  assert.equal(output.sheets.find((s) => s.name === "Night cover").grid.length, 15);
   await send("clear");
   assert.equal((await send("export")).ok, false);
   delete globalThis.self;

@@ -115,35 +115,50 @@ export function readMappedSheet(sheet, metadata, config, definitions) {
     excelErrors: metadata.excelErrors?.[name] ?? [],
   });
   const group = rotaSheetGroup(name);
-  const senior = group==="registrar" || /^(?:sas|staff grades?)(?:\s+rota)?$/i.test(name.trim());
-  for(const s of data.shifts){
-    if(group) s.sheetCohort = group;
-    if ((senior || s.rotaCohort === "registrar") && s.kind==="resident" && s.covers!==false &&
-        s.refs.some(r=>metadata.redByCell?.[name]?.[r.address]) && 
-        (s.onCall || /^(?:night|n|ld|long day)$/i.test(s.code))) {
-      s.shoCover=true;
+  const senior = group === "registrar" || /^(?:sas|staff grades?)(?:\s+rota)?$/i.test(name.trim());
+  for (const s of data.shifts) {
+    if (group) s.sheetCohort = group;
+    if (
+      (senior || s.rotaCohort === "registrar") &&
+      s.kind === "resident" &&
+      s.covers !== false &&
+      s.refs.some((r) => metadata.redByCell?.[name]?.[r.address]) &&
+      (s.onCall || /^(?:night|n|ld|long day)$/i.test(s.code))
+    ) {
+      s.shoCover = true;
       // The slot changes, never the doctor's own group or hour attribution.
-      s.locked=true;
+      s.locked = true;
     }
   }
-  data.nightNotes=[];
-  data.calendarRefs=[];
+  data.nightNotes = [];
+  data.calendarRefs = [];
   if (config.layout === "date-rows" && (group || senior)) {
-    const invalid = new Set([...(metadata.uncachedFormulas?.[name]??[]), ...(metadata.excelErrors?.[name]??[])]);
-    const dates=new Map();
-    for(let r=config.firstDataRow-1; r<config.lastDataRow; r++){
-      const address=cellAddress(r,config.dateColumn);
-      if(invalid.has(address))continue;
-      try{
-        const date=excelDate(sheet.grid[r]?.[config.dateColumn],config.date1904);
-        dates.set(r,date);
-        data.calendarRefs.push({date,ref:{sheet:name,address,row:r,column:config.dateColumn}});
-      }catch{ /* Invalid dates are reported by the importer. */ }
+    const invalid = new Set([
+      ...(metadata.uncachedFormulas?.[name] ?? []),
+      ...(metadata.excelErrors?.[name] ?? []),
+    ]);
+    const dates = new Map();
+    for (let r = config.firstDataRow - 1; r < config.lastDataRow; r++) {
+      const address = cellAddress(r, config.dateColumn);
+      if (invalid.has(address)) continue;
+      try {
+        const date = excelDate(sheet.grid[r]?.[config.dateColumn], config.date1904);
+        dates.set(r, date);
+        data.calendarRefs.push({
+          date,
+          ref: { sheet: name, address, row: r, column: config.dateColumn },
+        });
+      } catch {
+        /* Invalid dates are reported by the importer. */
+      }
     }
-    for(const ref of config.notes??[]){
-      const date=dates.get(ref.row);
-      const match=/^\s*([\p{L}][\p{L} .’'\-]{0,99}?)\s*\(\s*night\s*\)\s*$/iu.exec(sheet.grid[ref.row]?.[ref.column]);
-      if(date && match && !invalid.has(ref.address)) data.nightNotes.push({date,ref,name:match[1].trim()});
+    for (const ref of config.notes ?? []) {
+      const date = dates.get(ref.row);
+      const match = /^\s*([\p{L}][\p{L} .’'\-]{0,99}?)\s*\(\s*night\s*\)\s*$/iu.exec(
+        sheet.grid[ref.row]?.[ref.column],
+      );
+      if (date && match && !invalid.has(ref.address))
+        data.nightNotes.push({ date, ref, name: match[1].trim() });
     }
   }
   if (config.layout === "date-rows" && !config.notesConfirmed) {

@@ -6,7 +6,10 @@ export const RULESET = {
   timeZone: "Europe/London",
 };
 export const RULES = {
-  night_cover: {label:"Night staffing · SHO and SpR",reference:"Salisbury minimum night cover"},
+  night_cover: {
+    label: "Night staffing · SHO and SpR",
+    reference: "Salisbury minimum night cover",
+  },
   service_cover: {
     label: "Out-of-hours SHO and registrar cover",
     reference: "Salisbury local cover requirement",
