@@ -1,3 +1,5 @@
+import {QueryErrorNotice} from "@/components/query-state-notice";
+import {drainPages} from "@/lib/paged-fetch-core";import {pagedRows} from "@/lib/paged-select";import {rangeIssue} from "@/lib/report-dates";import {londonDateISO} from "@/lib/utils";import {addDaysIso} from "@/features/leave/leave-count";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -38,28 +40,7 @@ async function fetchAllPaged<T>(
   ) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
   pageSize = 1000,
 ): Promise<{ rows: T[]; pages: number; complete: boolean }> {
-  const out: T[] = [];
-  let offset = 0;
-  let pages = 0;
-  let complete = true;
-
-  while (true) {
-    const { data, error } = await build(offset, offset + pageSize - 1);
-    if (error) throw error;
-    const rows = data ?? [];
-    out.push(...rows);
-    pages += 1;
-    if (rows.length < pageSize) {
-      complete = true;
-      break;
-    }
-    // Full page — keep walking. If the very next page returns empty we still
-    // count as complete; only a full page with no further fetch would be
-    // ambiguous, and the loop always fetches the next page in that case.
-    complete = false;
-    offset += pageSize;
-  }
-  return { rows: out, pages, complete };
+  let pages=0;const rows=await drainPages<T>(build,{label:"POAC audit",pageSize,onRequest:()=>{pages++;}});return {rows,pages,complete:true};
 }
 
 type DrilldownRow = {
@@ -79,15 +60,6 @@ export const Route = createFileRoute("/_authenticated/robustness/poac-audit")({
   head: () => ({ meta: [{ title: "POAC audit — Salisbury Anaesthetics Rota" }] }),
   component: PoacAuditPage,
 });
-
-function isoDaysAgo(days: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() - days);
-  return d.toISOString().slice(0, 10);
-}
-function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
-}
 
 // ISO week start (Monday) for a given local Date.
 function weekStart(date: Date): Date {
@@ -136,18 +108,15 @@ const POAC_THEATRE_FILTER = [
 ].join(",");
 
 function PoacAuditPage() {
-  const [from, setFrom] = useState<string>(isoDaysAgo(7 * 12));
-  const [to, setTo] = useState<string>(todayIso());
+  const [from, setFrom] = useState(()=>addDaysIso(londonDateISO(),1-7*12));
+  const [to, setTo] = useState(()=>londonDateISO());
 
-  const { data, isLoading } = useQuery({
+  const issue=rangeIssue(from,to);
+const { data, isLoading,error,refetch } = useQuery({enabled:!issue,
     queryKey: ["poac-audit", from, to],
     queryFn: async () => {
       // POAU theatre = POAC clinic. Match all common terminology variants.
-      const { data: theatres, error: te } = await supabase
-        .from("theatres")
-        .select("id,name")
-        .or(POAC_THEATRE_FILTER);
-      if (te) throw te;
+      const {data:theatres}=await pagedRows("theatres","id,name",{filter:q=>q.or(POAC_THEATRE_FILTER),order:["id"]});
       const poacTheatres = theatres ?? [];
       const poacTheatreIds = poacTheatres.map((t) => t.id);
       const theatreNameById = new Map(poacTheatres.map((t) => [t.id, t.name] as const));
@@ -202,7 +171,7 @@ function PoacAuditPage() {
             .in("theatre_id", theatreSlice)
             .gte("session_date", from)
             .lte("session_date", to)
-            .range(lo, hi),
+            .order("id").range(lo, hi),
         );
         sessionList.push(...res.rows);
         sessionCov.chunks += 1;
@@ -232,11 +201,7 @@ function PoacAuditPage() {
       ) as string[];
       const specialtyNameById = new Map<string, string>();
       for (const slice of chunkIds(specialtyIds)) {
-        const { data: specs, error: spe } = await supabase
-          .from("specialties")
-          .select("id,name")
-          .in("id", slice);
-        if (spe) throw spe;
+        const {data:specs}=await pagedRows("specialties","id,name",{filter:q=>q.in("id",slice),order:["id"]});
         const rows = specs ?? [];
         for (const s of rows) specialtyNameById.set(s.id, s.name);
         specialtyCov.chunks += 1;
@@ -260,7 +225,7 @@ function PoacAuditPage() {
             .from("rota_assignments")
             .select("id,staff_id,session_date,session,theatre_session_id")
             .in("theatre_session_id", slice)
-            .range(lo, hi),
+            .order("id").range(lo, hi),
         );
         assignmentList.push(...res.rows);
         assignmentCov.chunks += 1;
@@ -275,11 +240,7 @@ function PoacAuditPage() {
       ) as string[];
       const staffById = new Map<string, { grade: string | null; full_name: string | null }>();
       for (const slice of chunkIds(staffIds)) {
-        const { data: profs, error: pe } = await supabase
-          .from("profiles")
-          .select("id,grade,full_name")
-          .in("id", slice);
-        if (pe) throw pe;
+        const {data:profs}=await pagedRows("profiles","id,grade,full_name",{filter:q=>q.in("id",slice),order:["id"]});
         const rows = profs ?? [];
         for (const p of rows) {
           staffById.set(p.id, { grade: p.grade ?? null, full_name: p.full_name ?? null });
@@ -449,7 +410,7 @@ function PoacAuditPage() {
     },
   });
 
-  const weeks = data?.weeks ?? [];
+  const weeks=useMemo(()=>data?.weeks??[],[data]);
   const drilldown = data?.drilldown ?? [];
   const baselineViolations: PoacBaselineViolation[] = data?.baselineViolations ?? [];
   const coverage = data?.coverage ?? null;
@@ -467,7 +428,7 @@ function PoacAuditPage() {
   const maxTotal = useMemo(() => weeks.reduce((m, w) => Math.max(m, w.total), 0), [weeks]);
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">POAC audit</h1>
         <p className="text-sm text-muted-foreground">
@@ -507,7 +468,7 @@ function PoacAuditPage() {
         </CardContent>
       </Card>
 
-      <AuditCoverageBadge coverage={coverage} />
+      {issue?<p role="alert" className="text-sm text-destructive">{issue}</p>:error?<QueryErrorNotice what="the POAC audit" error={error} onRetry={()=>void refetch()}/>:isLoading?<PageLoading/>:<><AuditCoverageBadge coverage={coverage} />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <SummaryCard label="Weeks shown" value={weeks.length} />
@@ -579,9 +540,7 @@ function PoacAuditPage() {
           <CardTitle className="text-base">Weekly breakdown</CardTitle>
         </CardHeader>
         <CardContent>
-          {isLoading ? (
-            <PageLoading />
-          ) : !weeks.length ? (
+          {!weeks.length ? (
             <p className="text-sm text-muted-foreground">No POAC sessions found in this range.</p>
           ) : (
             <Table>
@@ -654,9 +613,7 @@ function PoacAuditPage() {
             anaesthetist&rsquo;s grade. &lsquo;Theatre (CLWRota)&rsquo; shows the original
             terminology stored from the CLWRota feed (e.g. POAU, POAC, pre-op assessment).
           </p>
-          {isLoading ? (
-            <PageLoading />
-          ) : !drilldown.length ? (
+          {!drilldown.length ? (
             <p className="text-sm text-muted-foreground">No POAC sessions found in this range.</p>
           ) : (
             <Tabs defaultValue="consultant">
@@ -676,11 +633,9 @@ function PoacAuditPage() {
             </Tabs>
           )}
         </CardContent>
-      </Card>
-    </div>
-  );
+      </Card></>}
+</div>);
 }
-
 function DrilldownTable({ rows }: { rows: DrilldownRow[] }) {
   if (!rows.length) {
     return (
