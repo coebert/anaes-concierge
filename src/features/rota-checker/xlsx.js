@@ -400,7 +400,13 @@ export async function exportRotaReport({ grid, sheetName, grids, report, suggest
   const coverage = [
     header(["Doctor", "Check", "Status", "Detail", "Rule reference"]),
     ...report.coverage.map((p) =>
-      [p.personName, RULES[p.rule]?.label ?? p.rule, p.status, p.detail, p.source].map(textCell),
+      [
+        p.personName,
+        RULES[p.rule]?.label ?? p.rule,
+        p.status.replaceAll("_", " "),
+        [p.detail, p.recoveryWindow].filter(Boolean).join(" "),
+        p.source,
+      ].map(textCell),
     ),
   ];
   const fixes = [

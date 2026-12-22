@@ -33,10 +33,20 @@ export function missingChecks(coverage) {
         label: RULES[row.rule]?.label ?? row.rule,
         detail: row.detail,
         names: new Set(),
+        windows: new Map(),
       });
-    groups.get(key).names.add(row.personName);
+    const group = groups.get(key);
+    group.names.add(row.personName);
+    if (row.recoveryWindow) {
+      if (!group.windows.has(row.recoveryWindow)) group.windows.set(row.recoveryWindow, new Set());
+      group.windows.get(row.recoveryWindow).add(row.personName);
+    }
   }
-  return [...groups.values()].map((g) => ({ ...g, names: [...g.names] }));
+  return [...groups.values()].map((g) => ({
+    ...g,
+    names: [...g.names],
+    windows: [...g.windows].map(([period, names]) => ({ period, names: [...names] })),
+  }));
 }
 
 function nextStep(issue) {

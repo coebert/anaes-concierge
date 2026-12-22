@@ -258,13 +258,14 @@ export function analyzeRota(imported, options = {}) {
       relevant = all.filter(
         (s) => s.endMs > startMs - 14 * 24 * HOUR && s.startMs < endMs + 7 * 24 * HOUR,
       );
-    const setCoverage = (rule, status, detail) =>
+    const setCoverage = (rule, status, detail, recoveryWindow) =>
       coverage.push({
         personId: person.id,
         personName: person.name,
         rule,
         status,
         detail,
+        ...(recoveryWindow ? { recoveryWindow } : {}),
         source: RULES[rule]?.reference ?? "Spreadsheet integrity",
       });
     const checked = (rule, detail) =>
@@ -484,7 +485,14 @@ export function analyzeRota(imported, options = {}) {
         anchor.endMs > startMs &&
         anchor.startMs < endMs
       )
-        unknown(rule, "The file ends before the required recovery period can be confirmed.");
+        setCoverage(
+          rule,
+          "not_assessed",
+          "Check for any other duties during the " +
+            requiredHours +
+            " hours after the last recorded duty in this run.",
+          formatTime(anchor.endMs) + " to " + formatTime(anchor.endMs + requiredHours * HOUR),
+        );
     }
     let nights = [];
     const flushNights = () => {

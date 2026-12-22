@@ -109,3 +109,33 @@ test("export keeps numeric hours, red SHO duties, peak hours and a grouped expla
       .grid.some((r) => r[0] === "Checks needing information"),
   );
 });
+
+test("recovery still to confirm shows exact local times even when a column stops early", async () => {
+  const night = (name, date) => ({
+    ...duty(date, "20:00", "08:30"),
+    personId: name,
+    personName: name,
+    id: name + date,
+    code: "Night",
+  });
+  const report = analyzeRota({
+    people: ["A", "B", "C"].map((name) => ({ name, id: name })),
+    shifts: [night("A", "2027-05-02"), night("B", "2027-08-03"), night("C", "2027-05-02")],
+    firstDate: "2027-05-01",
+    lastDate: "2027-08-03",
+  });
+  const groups = missingChecks(report.coverage).filter((g) => g.rule === "night_rest");
+  assert.equal(groups.length, 1);
+  const group = groups[0];
+  assert.equal(group.windows.length, 2);
+  assert.deepEqual(group.windows[0].names, ["A", "C"]);
+  assert.doesNotMatch(group.detail, /file ends/i);
+  assert.match(group.windows[0].period, /03 May 2027, 08:30 BST to .*05 May 2027, 06:30 BST/);
+  assert.match(group.windows[1].period, /04 Aug 2027, 08:30 BST to .*06 Aug 2027, 06:30 BST/);
+  const exported = await readRotaWorkbook(
+    await exportRotaReport({ report, grid: [["Example"]], sheetName: "Example" }),
+  );
+  const checks = exported.sheets.find((s) => s.name === "Rule coverage").grid;
+  for (const { names, period } of group.windows)
+    for (const name of names) assert.ok(checks.some((r) => r[0] === name && r[3].includes(period)));
+});

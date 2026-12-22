@@ -398,7 +398,18 @@ export default function CheckResults({ result, onExport, busy, onReview }) {
                     {group.names.length === 1 ? "entry" : "entries"}
                   </summary>
                   <p className="my-1">{group.detail}</p>
-                  <p className="text-xs text-muted-foreground">{group.names.join(", ")}</p>
+                  {group.windows.length ? (
+                    <ul className="space-y-2">
+                      {group.windows.map(({ period, names }) => (
+                        <li key={period} className="border-l-2 pl-2">
+                          <span className="block font-medium">{period}</span>
+                          <span className="text-muted-foreground">{names.join(", ")}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">{group.names.join(", ")}</p>
+                  )}
                 </details>
               ))}
             </section>
@@ -424,6 +435,7 @@ export default function CheckResults({ result, onExport, busy, onReview }) {
                   </span>
                 </div>
                 <p className="mt-2">{p.detail}</p>
+                {p.recoveryWindow && <p className="font-medium">{p.recoveryWindow}</p>}
                 <p className="mt-1 text-xs text-muted-foreground">{p.source}</p>
               </article>
             ))}
