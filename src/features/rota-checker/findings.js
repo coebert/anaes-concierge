@@ -11,22 +11,32 @@ export const displayDate = (day) => (day ? dayFormatter.format(new Date(day + "T
 const period = (a, b) =>
   !a ? "" : a === b || !b ? displayDate(a) : displayDate(a) + " to " + displayDate(b);
 export const isInput = (issue) => issue.rule === "import";
-export function durationLabel(hours){
- const minutes=Math.round(hours*60);
- const whole=Math.floor(minutes/60),part=minutes%60;
- return [whole?whole+" h":"",part?part+" min":""].filter(Boolean).join(" ")||"0 min";
+export function durationLabel(hours) {
+  const minutes = Math.round(hours * 60);
+  const whole = Math.floor(minutes / 60),
+    part = minutes % 60;
+  return (
+    [whole ? whole + " h" : "", part ? part + " min" : ""].filter(Boolean).join(" ") || "0 min"
+  );
 }
 
 // Repeated rows describe one check per person, not additional breaches.
-export function missingChecks(coverage){
- const groups=new Map();
- for(const row of coverage){
-   if(row.status!=="not_assessed")continue;
-   const key=JSON.stringify([row.rule,row.detail]);
-   if(!groups.has(key))groups.set(key,{key,rule:row.rule,label:RULES[row.rule]?.label??row.rule,detail:row.detail,names:new Set()});
-   groups.get(key).names.add(row.personName);
- }
- return [...groups.values()].map(g=>({...g,names:[...g.names]}));
+export function missingChecks(coverage) {
+  const groups = new Map();
+  for (const row of coverage) {
+    if (row.status !== "not_assessed") continue;
+    const key = JSON.stringify([row.rule, row.detail]);
+    if (!groups.has(key))
+      groups.set(key, {
+        key,
+        rule: row.rule,
+        label: RULES[row.rule]?.label ?? row.rule,
+        detail: row.detail,
+        names: new Set(),
+      });
+    groups.get(key).names.add(row.personName);
+  }
+  return [...groups.values()].map((g) => ({ ...g, names: [...g.names] }));
 }
 
 function nextStep(issue) {
@@ -49,7 +59,7 @@ function nextStep(issue) {
     working_days: "Break up the run of duties and check recovery time before the next shift.",
     rolling_hours:
       "Reduce work in this window by at least " +
-      durationLabel(issue.actualHours-issue.limitHours) +
+      durationLabel(issue.actualHours - issue.limitHours) +
       ". Preserve cover and recheck both doctors’ hours and rest.",
     overlap:
       "Check the start and finish times. If both duties are real, arrange alternative cover.",
@@ -103,14 +113,18 @@ export function presentFindings(report) {
           "This 168-hour window contains " +
           Number(issue.actualHours.toFixed(2)) +
           " hours of work. This is " +
-          durationLabel(issue.actualHours-issue.limitHours) +
+          durationLabel(issue.actualHours - issue.limitHours) +
           " above the " +
           issue.limitHours +
           "-hour limit.";
-      if(issue.rule==="working_days" && issue.runLength>issue.limit)
-        explanation=issue.runLength+" consecutive days with work exceed the "+issue.limit+"-day limit. Overnight duties count on both dates.";
+      if (issue.rule === "working_days" && issue.runLength > issue.limit)
+        explanation =
+          issue.runLength +
+          " consecutive days with work exceed the " +
+          issue.limit +
+          "-day limit. Overnight duties count on both dates.";
       if (issue.requiredHours != null && issue.actualHours != null && issue.earliestStartMs) {
-        const less=durationLabel(issue.requiredHours-issue.actualHours);
+        const less = durationLabel(issue.requiredHours - issue.actualHours);
         explanation =
           issue.actualHours +
           " hours of rest. This is " +

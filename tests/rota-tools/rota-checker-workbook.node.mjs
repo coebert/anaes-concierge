@@ -29,7 +29,7 @@ test("real xlsx template round-trips, normalizes ten duties and exports highligh
     }),
     read = await readRotaWorkbook(out);
   assert.equal(read.sheets.length, 7);
-  assert.equal(read.sheets.find(s=>s.name==="Hours summary").grid.length,3);
+  assert.equal(read.sheets.find((s) => s.name === "Hours summary").grid.length, 3);
   assert.equal(read.sheets[1].grid[0][0], "=not-a-formula");
   assert.equal(read.metadata.formulaCount, 0);
 });

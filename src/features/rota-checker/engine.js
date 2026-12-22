@@ -48,28 +48,39 @@ export function peakRollingHours(shifts, startMs = -Infinity, endMs = Infinity, 
   // crossing either end of a duty can start or end a period above 72h.
   // Keep the worst window of each continuous excess, plus the overall
   // maximum used by the hours table. Repeated samples are not extra flags.
-  const edges=[...intervals,...onCall.map(s=>[s.startMs,s.endMs])];
-  const starts=new Set(edges.map(([a])=>a));
-  const points=unique(edges.flatMap(([a,b])=>[a,b,a-width,b-width])).sort((a,b)=>a-b);
-  const evidence=(p)=>({...p,shiftIds:shifts.filter(s=>s.startMs<p.endMs&&s.endMs>p.startMs).map(s=>s.id)});
-  const higher=(value,prior)=> !prior || value.hours>prior.hours ||
-    (value.hours===prior.hours && starts.has(value.startMs) && !starts.has(prior.startMs));
-  let best=null, period=null;
-  function flush(){
-    if(period && onPeriod) onPeriod(evidence(period));
-    period=null;
+  const edges = [...intervals, ...onCall.map((s) => [s.startMs, s.endMs])];
+  const starts = new Set(edges.map(([a]) => a));
+  const points = unique(edges.flatMap(([a, b]) => [a, b, a - width, b - width])).sort(
+    (a, b) => a - b,
+  );
+  const evidence = (p) => ({
+    ...p,
+    shiftIds: shifts.filter((s) => s.startMs < p.endMs && s.endMs > p.startMs).map((s) => s.id),
+  });
+  const higher = (value, prior) =>
+    !prior ||
+    value.hours > prior.hours ||
+    (value.hours === prior.hours && starts.has(value.startMs) && !starts.has(prior.startMs));
+  let best = null,
+    period = null;
+  function flush() {
+    if (period && onPeriod) onPeriod(evidence(period));
+    period = null;
   }
-  for(const t of points){
-    if(inside && inside(t+width)<=inside(t)){flush();continue}
-    const nroc=onCall.filter(s=>s.startMs>=t&&s.endMs<=t+width);
-    const total=(f(t+width)-f(t))/HOUR+nroc.reduce((n,s)=>n+s.expectedWorkHours,0);
-    const value={hours:total,startMs:t,endMs:t+width};
-    if(higher(value,best)) best=value;
-    if(total<=72+1e-7) flush();
-    else if(higher(value,period)) period=value;
+  for (const t of points) {
+    if (inside && inside(t + width) <= inside(t)) {
+      flush();
+      continue;
+    }
+    const nroc = onCall.filter((s) => s.startMs >= t && s.endMs <= t + width);
+    const total = (f(t + width) - f(t)) / HOUR + nroc.reduce((n, s) => n + s.expectedWorkHours, 0);
+    const value = { hours: total, startMs: t, endMs: t + width };
+    if (higher(value, best)) best = value;
+    if (total <= 72 + 1e-7) flush();
+    else if (higher(value, period)) period = value;
   }
   flush();
-  return best?evidence(best):{hours:0,startMs:0,endMs:width,shiftIds:[]};
+  return best ? evidence(best) : { hours: 0, startMs: 0, endMs: width, shiftIds: [] };
 }
 const timingCache = new WeakMap();
 function enrich(s) {
@@ -418,14 +429,20 @@ export function analyzeRota(imported, options = {}) {
         );
     }
     checked("daily_rest", "NROC duty periods use their separate rest rules.");
-    const peak = peakRollingHours(distinct,startMs,endMs,(period)=>{
-      const ids=new Set(period.shiftIds);
-      addIssue("rolling_hours","error",
-        round(period.hours)+" known working hours fall in a 168-hour window, exceeding 72.",
-        distinct.filter(s=>ids.has(s.id)),{
-          actualHours:period.hours,limitHours:72,
-          windowStartMs:period.startMs,windowEndMs:period.endMs,
-        });
+    const peak = peakRollingHours(distinct, startMs, endMs, (period) => {
+      const ids = new Set(period.shiftIds);
+      addIssue(
+        "rolling_hours",
+        "error",
+        round(period.hours) + " known working hours fall in a 168-hour window, exceeding 72.",
+        distinct.filter((s) => ids.has(s.id)),
+        {
+          actualHours: period.hours,
+          limitHours: 72,
+          windowStartMs: period.startMs,
+          windowEndMs: period.endMs,
+        },
+      );
     });
     if (hasNroc)
       unknown(

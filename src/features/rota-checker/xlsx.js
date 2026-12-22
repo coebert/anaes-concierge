@@ -287,7 +287,11 @@ const header = (values) =>
 const textCell = (value) => ({ value: String(value ?? ""), type: String, wrap: true });
 export async function exportRotaReport({ grid, sheetName, grids, report, suggestions = [] }) {
   const sources = grids ?? [{ name: sheetName, grid }];
-  const redDuties=new Set((report.shifts??[]).filter(s=>s.shoCover).flatMap(s=>(s.refs??[]).map(r=>r.sheet+"!"+r.address)));
+  const redDuties = new Set(
+    (report.shifts ?? [])
+      .filter((s) => s.shoCover)
+      .flatMap((s) => (s.refs ?? []).map((r) => r.sheet + "!" + r.address)),
+  );
   const originalSheets = sources.map((source, index) => {
     const grid = source.grid,
       sheetName = source.name;
@@ -313,7 +317,7 @@ export async function exportRotaReport({ grid, sheetName, grids, report, suggest
                   : textCell(value);
         return {
           ...cell,
-          ...(redDuties.has(sheetName+"!"+cellAddress(r,c)) ? {textColor:"#FF0000"}:{}),
+          ...(redDuties.has(sheetName + "!" + cellAddress(r, c)) ? { textColor: "#FF0000" } : {}),
           ...(severity
             ? {
                 backgroundColor:
@@ -360,12 +364,37 @@ export async function exportRotaReport({ grid, sheetName, grids, report, suggest
       ].map(textCell),
     ),
   ];
-  const incomplete=missingChecks(report.coverage);
-  const hours=[
-    header(["Doctor or rota column","Duties","Hours in period","Hours per week (observed)","Adjusted average","Peak hours in 168 h","Weekends worked","Individual findings"]),
-    ...(report.stats??[]).map(s=>[textCell(s.name),
-      ...[s.shifts,s.totalHours,s.observedAverage,s.adjustedAverage,s.peak168,s.workedWeekends,
-        findings.filter(f=>f.personId===s.personId&&!isInput(f)).length].map((n,j)=>n==null?textCell("Not assessed"):{type:Number,value:n,...(j===4&&n>72?{backgroundColor:"#FECACA"}:{})})
+  const incomplete = missingChecks(report.coverage);
+  const hours = [
+    header([
+      "Doctor or rota column",
+      "Duties",
+      "Hours in period",
+      "Hours per week (observed)",
+      "Adjusted average",
+      "Peak hours in 168 h",
+      "Weekends worked",
+      "Individual findings",
+    ]),
+    ...(report.stats ?? []).map((s) => [
+      textCell(s.name),
+      ...[
+        s.shifts,
+        s.totalHours,
+        s.observedAverage,
+        s.adjustedAverage,
+        s.peak168,
+        s.workedWeekends,
+        findings.filter((f) => f.personId === s.personId && !isInput(f)).length,
+      ].map((n, j) =>
+        n == null
+          ? textCell("Not assessed")
+          : {
+              type: Number,
+              value: n,
+              ...(j === 4 && n > 72 ? { backgroundColor: "#FECACA" } : {}),
+            },
+      ),
     ]),
   ];
   const coverage = [
@@ -408,12 +437,21 @@ export async function exportRotaReport({ grid, sheetName, grids, report, suggest
       outOfHours: report.department?.detail ?? "Additional out-of-hours check was not requested",
       bankHolidays: report.department?.holidays.join(", ") ?? "Unconfirmed",
       basis: report.basis,
-      "Hours in period":"Hours stop at midnight after the final date. The night cover check continues to 08:30. Observed weekly averages are descriptive.",
-      "Checks needing information":incomplete.length+" groups covering "+report.summary.notAssessed+" individual assessments. These are separate from the findings.",
-      legend:"Red text marks senior staff covering an SHO slot. Pink shading marks a finding, amber a warning and blue a blank cell. This copy contains only values.",
+      "Hours in period":
+        "Hours stop at midnight after the final date. The night cover check continues to 08:30. Observed weekly averages are descriptive.",
+      "Checks needing information":
+        incomplete.length +
+        " groups covering " +
+        report.summary.notAssessed +
+        " individual assessments. These are separate from the findings.",
+      legend:
+        "Red text marks senior staff covering an SHO slot. Pink shading marks a finding, amber a warning and blue a blank cell. This copy contains only values.",
       publication: "This report does not alter or publish the operational rota.",
     }).map(([k, v]) => [textCell(k), textCell(v)]),
-    ...incomplete.map(g=>[textCell(g.label),textCell(g.names.length+" entries. "+g.detail)]),
+    ...incomplete.map((g) => [
+      textCell(g.label),
+      textCell(g.names.length + " entries. " + g.detail),
+    ]),
   ];
   return writeXlsxFile(
     [
@@ -480,7 +518,11 @@ export async function exportRotaReport({ grid, sheetName, grids, report, suggest
             },
           ]
         : []),
-      {sheet:"Hours summary",data:hours,columns:[32,14,20,22,22,20,18,19].map(width=>({width}))},
+      {
+        sheet: "Hours summary",
+        data: hours,
+        columns: [32, 14, 20, 22, 22, 20, 18, 19].map((width) => ({ width })),
+      },
       {
         sheet: "Rule coverage",
         data: coverage,
