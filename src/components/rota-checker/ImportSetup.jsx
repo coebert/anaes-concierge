@@ -138,6 +138,18 @@ export default function ImportSetup({
                 ))}
               </select>
             </label>
+            {config.layout==="date-rows"&&<>
+             <div className="grid gap-3 sm:grid-cols-2">
+              {[["firstStaffColumn","First staff column"],["lastStaffColumn","Last staff column"]].map(([id,text])=>
+              <label className="text-sm" key={id}>{text}
+              <select className={input} value={config[id]??(id==="firstStaffColumn"?config.dateColumn+1:columns.at(-1))}
+                onChange={e=>setConfig(p=>({...p,[id]:Number(e.target.value),notesConfirmed:false,separateConfirmed:false}))}>
+                 {columns.filter(c=>c>config.dateColumn).map(c=><option key={c} value={c}>{columnLabel(c)} {headers[c] ? "· "+String(headers[c]).slice(0,40):""}</option>)}
+              </select></label>)}
+             </div>
+             <label className="flex gap-2 text-sm"><input type="checkbox" checked={!!config.separateConfirmed} onChange={e=>setConfig(p=>({...p,separateConfirmed:e.target.checked}))}/>Each column identifies a separate doctor, including repeated headings.</label>
+             {(config.notes?.length||config.undated?.length)>0&&<label className="flex gap-2 text-sm"><input type="checkbox" checked={!!config.notesConfirmed} onChange={e=>setConfig(p=>({...p,notesConfirmed:e.target.checked}))}/>I have checked the side notes and undated rows for additional duties.</label>}
+            </>}
             {config.layout === "staff-rows" && (
               <details>
                 <summary className="cursor-pointer text-sm font-semibold">
@@ -167,10 +179,8 @@ export default function ImportSetup({
           </>
         )}
         {model.metadata.formulaCount > 0 && (
-          <p className="rounded-lg border bg-amber-50 p-3 text-sm text-amber-950">
-            The workbook contains {model.metadata.formulaCount} formula cells. The checker reads
-            saved values and does not run formulas. Recalculate and save it in Excel before
-            checking; formulas without saved values are flagged.
+          <p className="text-sm text-muted-foreground">
+            Saved Excel results are read automatically. Only missing or invalid results needed for this rota are flagged.
           </p>
         )}
         <button

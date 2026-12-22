@@ -3,6 +3,7 @@ import readXlsxFile from "read-excel-file/universal-single-thread";
 import writeXlsxFile from "write-excel-file/universal";
 import { Unzip, UnzipInflate, strFromU8 } from "fflate";
 import { cellAddress } from "./import-model.js";
+import { presentFindings, isInput, displayDate } from "./findings.js";
 import { RULESET, RULES, MAX_SHIFTS } from "./rules.js";
 import { formatTime, addDays } from "./time.js";
 const MAX_FILE = 5 * 1024 * 1024,
@@ -303,7 +304,7 @@ export async function exportRotaReport({ grid, sheetName, grids, report, suggest
     );
     return { sheet: "Rota " + (index + 1), data: original };
   });
-  const names = new Map(report.people.map((p) => [p.id, p.name]));
+  const findings=presentFindings(report);
   const issues = [
     header([
       "Doctor",
@@ -313,16 +314,18 @@ export async function exportRotaReport({ grid, sheetName, grids, report, suggest
       "Source cells",
       "Rule reference",
       "Earliest next start",
+      "Date or window","Next step","Duties reviewed",
     ]),
-    ...report.issues.map((p) =>
+    ...findings.map((p) =>
       [
-        p.rule === "service_cover" ? "Department" : (names.get(p.personId) ?? "Import"),
-        p.severity,
-        RULES[p.rule]?.label ?? "Spreadsheet import",
-        p.message,
+        p.personName,
+        isInput(p)?"Workbook review":p.severity==="error"?"Potential breach":"Warning",
+        p.title,
+        p.explanation,
         (p.refs ?? []).map((r) => r.sheet + "!" + r.address).join(", "),
         p.source ?? "",
         p.earliestStartMs ? formatTime(p.earliestStartMs) : "",
+        p.when,p.action,p.dutyLabels.join("\n"),
       ].map(textCell),
     ),
   ];
@@ -354,7 +357,11 @@ export async function exportRotaReport({ grid, sheetName, grids, report, suggest
       checkedPeriod: report.window
         ? report.window.start + " to " + report.window.end
         : "No valid dated duties",
-      result: report.overall,
+      result: report.overall.replaceAll("_"," "),
+      rotaFindings:findings.filter(p=>!isInput(p)).length,
+      workbookReview:findings.filter(isInput).length+" entries to review",
+      blanks:(report.unknownCells??[]).length+" unresolved cells shown in blue",
+      period: report.window? displayDate(report.window.start)+" to "+displayDate(report.window.end):"Unconfirmed",
       reportTruncated: report.summary?.truncated ? "Yes — split and recheck" : "No",
       outOfHours: report.department?.detail ?? "Departmental cover was not requested",
       bankHolidays: report.department?.holidays.join(", ") ?? "Unconfirmed",
@@ -372,12 +379,13 @@ export async function exportRotaReport({ grid, sheetName, grids, report, suggest
         data: issues,
         columns: [
           { width: 24 },
-          { width: 12 },
+          { width: 24 },
           { width: 35 },
           { width: 80 },
           { width: 35 },
           { width: 35 },
           { width: 28 },
+          {width:38},{width:65},{width:54},
         ],
       },
       {

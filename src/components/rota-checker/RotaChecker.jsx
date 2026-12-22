@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useRotaChecker, downloadWorkbook } from "@/hooks/useRotaChecker";
 import ImportSetup from "./ImportSetup";
+import DetectedRotas from "./DetectedRotas";
 import CheckSettings from "./CheckSettings";
 import CheckResults from "./CheckResults";
 import PageHeading from "@/components/rota/PageHeading";
@@ -26,6 +27,9 @@ const today = () =>
   }).format(new Date());
 export default function RotaChecker() {
   const { run, busy, error, setError, cancel } = useRotaChecker(),
+    [detected,setDetected]=useState(null),
+    [expanded,setExpanded]=useState(false),
+    [pendingGrid,setPendingGrid]=useState(false),
     [model, setModel] = useState(null),
     [config, updateConfig] = useState(null),
     [definitions, updateDefinitions] = useState([]),
@@ -43,7 +47,7 @@ export default function RotaChecker() {
     if (error) feedback.current?.focus();
   }, [error]);
   useEffect(() => {
-    if (result) report.current?.focus();
+    if (result) {report.current?.focus(); report.current?.scrollIntoView({block:"start"});}
   }, [result]);
   const replace = () =>
     !model ||
@@ -80,6 +84,9 @@ export default function RotaChecker() {
     setResult(null);
   };
   const reset = () => {
+    setDetected(null);
+    setExpanded(false);
+    setPendingGrid(false);
     setModel(null);
     updateConfig(null);
     updateDefinitions([]);
@@ -139,6 +146,7 @@ export default function RotaChecker() {
           next = await run("load", { buffer }, [buffer]);
         reset();
         selectModel(next);
+        setDetected(next.detected??null);
         setFileName(file.name);
       } finally {
         setReading(false);
@@ -174,6 +182,22 @@ export default function RotaChecker() {
         throw Error("Update the current worksheet before running the analysis.");
       setResult(await run("analyze", { sheetName: model.sheetName, options }));
     });
+  const checkGrids = () => perform(async()=>{
+    if(imported&&!pendingGrid){
+      setResult(await run("analyze",{sheetName:model.sheetName,options}));
+      return;
+    }
+    const next=await run("preview-grids",detected);
+    const dates=initialCheckDates(next.imported,imported,options);
+    const settings={...defaults,...dates,
+      bankHolidays:detected.holidays.filter(d=>d>=dates.windowStart && d<=dates.windowEnd).join(", ")};
+    selectModel(next.model);
+    setImported(next.imported);
+    setSources(next.sources);
+    updateOptions(settings);
+    setPendingGrid(false);
+    setResult(await run("analyze",{sheetName:next.model.sheetName,options:settings}));
+  });
   const demo = () =>
     perform(async () => {
       if (!replace()) return;
@@ -290,6 +314,12 @@ export default function RotaChecker() {
       )}
       {model && (
         <fieldset disabled={blocked} className="min-w-0 w-full space-y-5 disabled:opacity-70">
+          {detected ? <DetectedRotas setup={detected} expanded={expanded} setExpanded={setExpanded}
+            change={value=>{setDetected(value);setPendingGrid(true);setResult(null);}}
+            hasImport={!!imported} busy={blocked} onCheck={checkGrids} onManual={()=>{
+              if(pendingGrid&&!window.confirm("Switch to individual worksheets and discard pending changes to the combined setup?"))return;
+              setPendingGrid(false);setDetected(null);setResult(null);
+            }}/> : <>
           <ImportSetup
             model={model}
             config={config}
@@ -334,8 +364,10 @@ export default function RotaChecker() {
               ))}
             </div>
           </section>
-          {imported && (
-            <>
+          </>}
+          {imported && !pendingGrid && (
+            <details key={detected?"combined":"individual"} open={!detected} className="space-y-4">
+              <summary className="cursor-pointer font-medium">{detected?"Adjust the check period, personal settings and departmental cover":"Review check settings"}</summary>
               <CheckSettings
                 key={JSON.stringify(imported.sheets)}
                 imported={imported}
@@ -350,7 +382,7 @@ export default function RotaChecker() {
               >
                 Check included rotas
               </button>
-            </>
+            </details>
           )}
         </fieldset>
       )}
@@ -359,6 +391,7 @@ export default function RotaChecker() {
           <CheckResults
             key={JSON.stringify([result.report.window, options])}
             result={result}
+            onReview={detected?()=>{setExpanded(true);const panel=document.getElementById("detected-rotas");panel?.focus();panel?.scrollIntoView({block:"start"});}:null}
             busy={blocked}
             onExport={() => perform(async () => downloadWorkbook(await run("export")))}
           />

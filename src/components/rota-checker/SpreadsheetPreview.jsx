@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { cellAddress, columnLabel } from "@/features/rota-checker/import-model";
 const display = (value) =>
   value instanceof Date ? value.toISOString().replace("T", " ").slice(0, 16) : String(value ?? "");
 export default function SpreadsheetPreview({ grid, issues = [], unknown = [], focus }) {
+  const target=useRef(null);
   const [page, setPage] = useState(0),
     [column, setColumn] = useState(0),
     rowsPerPage = 12,
@@ -12,6 +13,9 @@ export default function SpreadsheetPreview({ grid, issues = [], unknown = [], fo
     setPage(focus ? Math.floor(focus.row / rowsPerPage) : 0);
     setColumn(focus ? Math.floor(focus.column / columnsPerPage) * columnsPerPage : 0);
   }, [grid, focus]);
+  useEffect(()=>{
+    if(focus&&target.current)target.current.scrollIntoView({block:"center",inline:"center"});
+  },[focus,page,column]);
   const marks = useMemo(() => {
     const map = new Map();
     for (const p of issues)
@@ -76,6 +80,8 @@ export default function SpreadsheetPreview({ grid, issues = [], unknown = [], fo
                     <td
                       key={c}
                       title={address}
+                      ref={selected?target:null}
+                      aria-current={selected?"true":undefined}
                       className={
                         "max-w-64 break-words border-b border-l p-2 " +
                         (mark === "error"
