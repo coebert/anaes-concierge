@@ -11,6 +11,7 @@ import {
 } from "@tanstack/react-router";
 import { RouteIndex } from "./route-index";
 it("opens a nested report by URL, then switches between overview and report without mounting both", async () => {
+  const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   const mounted = vi.fn();
   const Overview = () => {
     mounted();
@@ -19,7 +20,7 @@ it("opens a nested report by URL, then switches between overview and report with
   const root = createRootRoute({ component: Outlet });
   const parent = createRoute({
     getParentRoute: () => root,
-    path: "reports",
+    path: "leave",
     component: () => (
       <RouteIndex>
         <Overview />
@@ -28,12 +29,12 @@ it("opens a nested report by URL, then switches between overview and report with
   });
   const detail = createRoute({
     getParentRoute: () => parent,
-    path: "detail",
+    path: "entitlements",
     component: () => <div>Report detail</div>,
   });
   const router = createRouter({
     routeTree: root.addChildren([parent.addChildren([detail])]),
-    history: createMemoryHistory({ initialEntries: ["/reports/detail"] }),
+    history: createMemoryHistory({ initialEntries: ["/leave/entitlements"] }),
     defaultPendingMinMs: 0,
     defaultPendingMs: 0,
   });
@@ -43,15 +44,16 @@ it("opens a nested report by URL, then switches between overview and report with
     expect(await view.findByText("Report detail")).toBeTruthy();
     expect(mounted).not.toHaveBeenCalled();
     await act(async () => {
-      await router.navigate({ to: "/reports" });
+      await router.navigate({ to: "/leave" });
     });
     expect(await view.findByText("Report list")).toBeTruthy();
     await act(async () => {
-      await router.navigate({ to: "/reports/detail" });
+      await router.navigate({ to: "/leave/entitlements" });
     });
     expect(await view.findByText("Report detail")).toBeTruthy();
     expect(view.queryByText("Report list")).toBeNull();
   } finally {
     view.unmount();
+    scroll.mockRestore();
   }
 });
