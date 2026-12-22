@@ -27,7 +27,7 @@ import {
 import { computeRobustness, computeListCoverage, riskLabel } from "@/features/audit/robustness";
 import { COVER_TEXT, worseRisk } from "@/features/audit/cover-rules";
 import { addDaysIso } from "@/features/leave/leave-count";
-import {NightReview} from "./night-review";
+import { NightReview } from "./night-review";
 import { RotaWeekEvidence } from "@/components/rota-week-evidence";
 import { formatDateGB, cn } from "@/lib/utils";
 import { useNameSortDirection } from "@/lib/name-sort";
@@ -183,7 +183,13 @@ export function SummaryDashboard({ today }: { today: string }) {
           Today &amp; the week ahead
         </h2>
         <RotaWeekEvidence start={addDaysIso(today, -1)} end={in6} />
-<NightReview key={today} today={today} profiles={directory.data} directoryError={directory.error} refreshDirectory={()=>void directory.refetch()}/>
+        <NightReview
+          key={today}
+          today={today}
+          profiles={directory.data}
+          directoryError={directory.error}
+          refreshDirectory={() => void directory.refetch()}
+        />
         <div className="grid gap-4 lg:grid-cols-3">
           {/* Robustness — next 7 days */}
           <Card className="lg:col-span-3">
