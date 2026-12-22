@@ -20,6 +20,10 @@
 // boundaries when start/end times are not stored), the rule is reported as
 // "indeterminate" rather than passing silently.
 
+import { addDaysIso, calendarLeaveDays, type LeaveRange } from "@/features/leave/leave-count";
+import { touchesLeave } from "@/features/duties/display";
+
+export type AuditLeave = LeaveRange & { status: string };
 export type Session = "am" | "pm" | "eve" | "night";
 
 export type AuditAssignment = {
@@ -77,6 +81,8 @@ export type AuditResult = {
   basis: "estimated_screening";
   /** Plain-language reasons this result is not definitive. */
   caveats: string[];
+  /** Session-level conflicts, kept separate from working-hours findings. */
+  leaveOverlaps: Array<AuditAssignment & {excluded: boolean}>;
   totalShifts: number;
   totalHours: number;
   /** First / last shift date actually present in the data (may be narrower than the requested window). */
@@ -218,24 +224,16 @@ const MS_DAY = 86_400_000;
  *    supplied, R1 (average ≤ 48 h/week) divides by this period — not by
  *    the span between the first and last shift — so sparse data and
  *    leave blocks no longer artificially deflate the average.
- *  - `leaveDates`: set of `YYYY-MM-DD` strings the trainee was on approved
- *    leave. Leave days are (a) subtracted from R1's denominator (TCS 2016
- *    averaging excludes annual / study leave) and (b) treated as bridging
- *    days for R6 ("max 7 consecutive days") — leave doesn't count as a
- *    rostered day off, so a working stretch interrupted only by leave is
- *    still one continuous working period.
+ *  - Approved leave takes precedence over sessions starting during leave.
+ *    Retain conflicting entries for review without treating them as worked.
  */
 export type AuditOptions = {
   windowStartISO?: string;
   windowEndISO?: string;
+  leaveRequests?: readonly AuditLeave[];
+  /** Shorthand for full days of approved leave. */
   leaveDates?: Set<string>;
-  /**
-   * Weekday numbers (0 = Sun … 6 = Sat) the trainee is contracted NOT to
-   * work because they are Less Than Full Time. Used to (a) pro-rate the
-   * 48 h/week R1 cap and (b) bridge consecutive-day runs (R6) across
-   * non-working days, since an LTFT day off is not a rostered rest day
-   * in the TCS-2016 sense.
-   */
+  /** Contracted weekdays off, used only to estimate the LTFT fraction. */
   ltftDaysOff?: number[];
   /**
    * TRUE only when a recorded, explicit mutual agreement allows up to 5
@@ -267,19 +265,34 @@ export function auditTcs2016(
   assignments: AuditAssignment[],
   options: AuditOptions = {},
 ): AuditResult {
-  const leaveDates = options.leaveDates ?? new Set<string>();
-  const ltftOffDows = new Set<number>(options.ltftDaysOff ?? []);
+  const approved: LeaveRange[] = [
+    ...(options.leaveRequests ?? []).filter(l=>l.status === "approved"),
+    ...Array.from(options.leaveDates ?? [], d=>({start_date:d, end_date:d})),
+  ];
   const ltftFraction = ltftWorkingWeekdays(options.ltftDaysOff) / 5;
-  // Only "working" duty assignments — exclude leave/admin/teaching markers
-  // that are not actually working shifts. (role_on_list 'non_clinical',
-  // 'teaching', 'admin_session' are still working hours under TCS, so we
-  // include them; leave is not stored as a rota_assignment.)
-  const working = assignments.filter((a) => a.session in SESSION_HOURS);
+  const leaveOverlaps: AuditResult["leaveOverlaps"] = [];
+  // Resolve overlaps BEFORE merging AM/PM or deriving any hours, runs or rest.
+  // Night duty starting before morning leave remains visible in the estimate.
+  const working = assignments.filter((a) => {
+    if (!Object.hasOwn(SESSION_HOURS,a.session) ||
+        (options.windowStartISO && a.session_date < options.windowStartISO) ||
+        (options.windowEndISO && a.session_date > options.windowEndISO)) return false;
+    const start = a.session === "night" ? {...a, session:"pm" as const} : a;
+    const excluded = approved.some(l => touchesLeave(l, start));
+    if(excluded || (a.session==="night" && approved.some(l => touchesLeave(l,a)))) {
+      leaveOverlaps.push({...a,excluded});
+    }
+    return !excluded;
+  });
   if (working.length === 0) {
+    const detail = leaveOverlaps.length
+      ? "All recorded sessions in this period overlap approved leave. There is no work to assess."
+      : "No rota assignments were available to screen.";
     return {
       overall: "insufficient_data",
       basis: "estimated_screening",
-      caveats: [...BASE_CAVEATS, "No rota assignments were available to screen."],
+      caveats: [...BASE_CAVEATS, detail],
+      leaveOverlaps,
       totalShifts: 0,
       totalHours: 0,
       windowStart: null,
@@ -293,7 +306,7 @@ export function auditTcs2016(
           id: "no_data",
           label: "Rota data available",
           status: "indeterminate",
-          detail: "No rota assignments on record for this trainee.",
+          detail,
         },
       ],
     };
@@ -316,12 +329,6 @@ export function auditTcs2016(
     isLong: s.isLong,
     isWeekend: s.isWeekend,
   });
-  const shiftsByDate = new Map<string, Shift[]>();
-  for (const s of shifts) {
-    const arr = shiftsByDate.get(s.date) ?? [];
-    arr.push(s);
-    shiftsByDate.set(s.date, arr);
-  }
   const shiftsInDayRange = (firstDate: string, lastDate: string): Shift[] => {
     const startMs = dateAtHour(firstDate, 0);
     const endMs = dateAtHour(lastDate, 0);
@@ -348,11 +355,7 @@ export function auditTcs2016(
     1,
     Math.round((dateAtHour(refEndISO, 0) - dateAtHour(refStartISO, 0)) / MS_DAY) + 1,
   );
-  // Count only leave days that fall inside the reference period.
-  let leaveInWindow = 0;
-  for (const d of leaveDates) {
-    if (d >= refStartISO && d <= refEndISO) leaveInWindow += 1;
-  }
+  const leaveInWindow = calendarLeaveDays(approved, {start:refStartISO, endExclusive:addDaysIso(refEndISO,1)});
   const spanDays = Math.max(1, refSpanDaysRaw - leaveInWindow);
   const spanWeeks = spanDays / 7;
   const avgWeekly = totalHours / spanWeeks;
@@ -566,32 +569,24 @@ export function auditTcs2016(
           },
   });
 
-  // R6 — Max 7 consecutive days worked. Leave days and contracted LTFT
-  // non-working days both bridge a run: annual / study leave does not count
-  // as a rostered day off under TCS, and an LTFT day off only counts as
-  // rest if no working shift bookends it as part of a single stretch.
-  const days = Array.from(new Set(shifts.map((s) => s.date))).sort();
+  // R6 matches the Excel screen. Count every date with work, including
+  // post-midnight hours. Never fill a gap from leave or LTFT metadata.
+  const worked = new Set<string>();
+  for(const s of shifts) {
+    worked.add(s.date);
+    if (s.isNight) worked.add(addDaysIso(s.date,1));
+  }
+  const days = [...worked].sort();
   let runDays = 0;
   let maxRunDays = 0;
   let prevDay: number | null = null;
   let dayRunStart = 0;
   let bestDayStart = 0;
   let bestDayEnd = 0;
-  const onlyBridgedBetween = (prevMs: number, curMs: number): boolean => {
-    // Every calendar day strictly between prev and cur must be either a
-    // leave day or an LTFT contracted day off.
-    if (curMs - prevMs <= MS_DAY) return true;
-    for (let t = prevMs + MS_DAY; t < curMs; t += MS_DAY) {
-      const iso = new Date(t).toISOString().slice(0, 10);
-      const dow = new Date(t).getUTCDay();
-      if (!leaveDates.has(iso) && !ltftOffDows.has(dow)) return false;
-    }
-    return true;
-  };
   for (let k = 0; k < days.length; k++) {
     const d = days[k];
     const dMs = dateAtHour(d, 0);
-    if (prevDay !== null && (dMs - prevDay === MS_DAY || onlyBridgedBetween(prevDay, dMs))) {
+    if (prevDay !== null && dMs - prevDay === MS_DAY) {
       runDays += 1;
     } else {
       runDays = 1;
@@ -606,7 +601,7 @@ export function auditTcs2016(
   }
 
   const dayRunDates = days.slice(bestDayStart, bestDayEnd + 1);
-  const dayRunShifts = dayRunDates.flatMap((d) => shiftsByDate.get(d) ?? []).map(summarise);
+  const dayRunShifts = shiftsInDayRange(days[bestDayStart], days[bestDayEnd]).map(summarise);
   rules.push({
     id: "max_7_consec_days",
     label: "Max 7 consecutive days worked",
@@ -620,7 +615,7 @@ export function auditTcs2016(
             windowEnd: dayRunDates[dayRunDates.length - 1],
             shifts: dayRunShifts,
             notes: [
-              `${maxRunDays} consecutive working days: ${dayRunDates[0]} → ${dayRunDates[dayRunDates.length - 1]}`,
+              "Each calendar date with work counts once. A night shift can cover two dates.",
             ],
           },
   });
@@ -734,7 +729,7 @@ export function auditTcs2016(
   // TCS limit. The contractual limit is max 7 consecutive days — R6.)
 
   const hasFail = rules.some((r) => r.status === "fail");
-  const hasIndeterminate = rules.some((r) => r.status === "indeterminate");
+  const hasIndeterminate = leaveOverlaps.length > 0 || rules.some((r) => r.status === "indeterminate");
   const overall: AuditOverall = hasFail
     ? "possible_breach"
     : hasIndeterminate
@@ -753,6 +748,7 @@ export function auditTcs2016(
     overall,
     basis: "estimated_screening",
     caveats,
+    leaveOverlaps,
     totalShifts: shifts.length,
     totalHours,
     windowStart,
