@@ -96,7 +96,7 @@ function IcuDashboardPage() {
         </p>
       </header>
 
-      <IcuFeedCard startIso={range.startIso} endIso={formatDateGB(range.endIso)} />
+      <IcuFeedCard startIso={range.startIso} endIso={range.endIso} />
 
       <Card>
         <CardHeader>
