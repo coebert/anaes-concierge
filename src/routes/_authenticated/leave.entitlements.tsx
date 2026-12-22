@@ -1,3 +1,7 @@
+import { leaveYearWindow } from "@/features/leave/leave-count";
+import { pagedSelect } from "@/lib/paged-select";
+import { QueryErrorNotice } from "@/components/query-state-notice";
+import { useLondonToday } from "@/hooks/use-london-today";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -19,6 +23,8 @@ import { PageLoading } from "@/components/loading";
 import { formatDateWithWeekdayGB } from "@/lib/utils";
 import {
   computeEntitlementLedger,
+  defaultAllowanceYear,
+  rowsInLeaveYear,
   type AllowanceRow,
   type LeaveRow,
   type EntitlementLine,
@@ -41,18 +47,19 @@ export const Route = createFileRoute("/_authenticated/leave/entitlements")({
 
 function EntitlementsPage() {
   const { user } = useAuth();
+  const today = useLondonToday();
 
   const { data, isLoading, error, refetch } = useQuery({
     enabled: !!user,
     queryKey: ["my-entitlements", user?.id],
     queryFn: async () => {
       const [allowRes, profRes, leave, ledger] = await Promise.all([
-        supabase.from("leave_allowances").select("*").eq("staff_id", user!.id),
-        supabase
-          .from("profiles")
-          .select("start_date,left_at,full_name")
-          .eq("id", user!.id)
-          .single(),
+        pagedSelect<AllowanceRow>(
+          "leave_allowances",
+          "leave_year_start,annual_days,study_days,professional_days,carers_days,parental_days,compassionate_days,ltft_fraction,carry_over_days,sla_target_days",
+          { filter: (q) => q.eq("staff_id", user!.id), order: ["-leave_year_start", "id"] },
+        ),
+        supabase.from("profiles").select("start_date,left_at").eq("id", user!.id).single(),
         // Paged with a stable order: the API returns at most 1000 rows per
         // request, so a wide .range() could silently drop history.
         fetchAllRowsPaged<LeaveRow>(
@@ -88,10 +95,10 @@ function EntitlementsPage() {
           { label: "TOIL ledger" },
         ),
       ]);
-      if (allowRes.error) throw allowRes.error;
+
       if (profRes.error) throw profRes.error;
       return {
-        allowances: (allowRes.data ?? []) as AllowanceRow[],
+        allowances: allowRes,
         profile: profRes.data,
         leave,
         ledger,
@@ -105,7 +112,12 @@ function EntitlementsPage() {
     [data],
   );
   const [selectedYear, setSelectedYear] = useState<string | null>(null);
-  const activeYear = selectedYear ?? years[0] ?? null;
+  const activeYear =
+    selectedYear && years.includes(selectedYear)
+      ? selectedYear
+      : defaultAllowanceYear(years, today);
+  const current =
+    !!activeYear && activeYear <= today && today < leaveYearWindow(activeYear).endExclusive;
 
   const allowance = data?.allowances.find((a) => a.leave_year_start === activeYear);
 
@@ -124,35 +136,30 @@ function EntitlementsPage() {
   }, [allowance, data]);
 
   const pendingRequests = useMemo(
-    () => (data?.leave ?? []).filter((r) => r.status === "pending"),
-    [data],
+    () =>
+      allowance && data
+        ? rowsInLeaveYear(data.leave, allowance).filter((r) => r.status === "pending")
+        : [],
+    [data, allowance],
   );
 
   const slaTarget = allowance?.sla_target_days ?? 14;
 
   if (isLoading) return <PageLoading />;
-  if (error) {
+  if (error)
     return (
-      <div
-        role="alert"
-        className="space-y-3 rounded-md border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive"
-      >
-        <p>
-          Your entitlements could not be loaded, so no totals are shown:{" "}
-          {error instanceof Error ? error.message : String(error)}
-        </p>
-        <button type="button" className="underline" onClick={() => void refetch()}>
-          Retry
-        </button>
-      </div>
+      <QueryErrorNotice
+        what="your leave entitlements"
+        error="No totals are shown until the data loads."
+        onRetry={() => void refetch()}
+      />
     );
-  }
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="My leave entitlements"
-        description="Every leave category on one page — with pro-rating for LTFT and mid-year starts, carry-over, and your TOIL balance."
+        description="Remaining days include carry-over and deduct both approved and pending requests. Time off in lieu (TOIL) is shown in hours across all years."
       />
 
       {!allowance ? (
@@ -167,7 +174,7 @@ function EntitlementsPage() {
           <div className="flex flex-wrap items-center gap-3">
             <div className="text-sm text-muted-foreground">Leave year starting</div>
             <Select value={activeYear ?? undefined} onValueChange={(v) => setSelectedYear(v)}>
-              <SelectTrigger className="w-[220px]">
+              <SelectTrigger aria-label="Leave year starting" className="w-[220px]">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -179,10 +186,19 @@ function EntitlementsPage() {
               </SelectContent>
             </Select>
             <Badge variant="secondary" className="ml-auto">
-              LTFT fraction: {allowance.ltft_fraction.toFixed(3)}
+              {Math.round((allowance.ltft_fraction ?? 1) * 100)}% full time
             </Badge>
           </div>
 
+          {!current && activeYear && (
+            <p
+              role="status"
+              className="rounded-md border border-warning/40 bg-warning-muted p-3 text-sm"
+            >
+              {activeYear > today ? "Future" : "Previous"} leave year selected. These figures do not
+              show your current allowance.
+            </p>
+          )}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {lines.map((line) => (
               <EntitlementCard key={line.type} line={line} />
@@ -194,7 +210,7 @@ function EntitlementsPage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
                   <CalendarClock className="h-4 w-4" />
-                  Pending requests — SLA target {slaTarget} days
+                  Pending in this leave year · {slaTarget} day response target
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-2">
@@ -236,12 +252,15 @@ function EntitlementsPage() {
           {data && data.ledger.length > 0 && (
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">TOIL ledger — recent entries</CardTitle>
+                <CardTitle className="text-base">Recent TOIL entries · all years</CardTitle>
               </CardHeader>
               <CardContent>
                 <div className="space-y-1 text-sm">
-                  {data.ledger.slice(0, 20).map((l, i) => (
-                    <div key={i} className="flex items-center gap-3 border-b py-1 last:border-none">
+                  {data.ledger.slice(0, 20).map((l) => (
+                    <div
+                      key={l.id}
+                      className="flex flex-wrap items-center gap-2 border-b py-2 last:border-none"
+                    >
                       <div className="w-28 shrink-0 text-xs text-muted-foreground">
                         {formatDateWithWeekdayGB(l.entry_date)}
                       </div>
@@ -249,10 +268,10 @@ function EntitlementsPage() {
                         {l.kind}
                       </Badge>
                       <div className={l.kind === "spend" ? "text-destructive" : ""}>
-                        {l.kind === "spend" ? "−" : "+"}
-                        {Number(l.hours).toFixed(2)} h
+                        {l.kind === "spend" || l.hours < 0 ? "−" : "+"}
+                        {Math.abs(l.hours).toFixed(2)} h
                       </div>
-                      <div className="ml-auto truncate text-xs text-muted-foreground">
+                      <div className="min-w-0 basis-full text-xs text-muted-foreground [overflow-wrap:anywhere] sm:ml-auto sm:basis-auto">
                         {(l as { reason?: string | null }).reason ?? ""}
                       </div>
                     </div>
@@ -282,7 +301,7 @@ function EntitlementCard({ line }: { line: EntitlementLine }) {
             <Badge variant="secondary">{line.remaining.toFixed(2)} h</Badge>
           ) : (
             <Badge variant={line.remaining < 0 ? "destructive" : "secondary"}>
-              {line.remaining.toFixed(1)} / {total.toFixed(1)} d
+              {line.remaining.toFixed(1)} days left
             </Badge>
           )}
         </CardTitle>
@@ -290,10 +309,10 @@ function EntitlementCard({ line }: { line: EntitlementLine }) {
       <CardContent className="space-y-2">
         {!isToil && (
           <>
-            <Progress value={pct} />
-            <div className="grid grid-cols-4 gap-2 text-xs text-muted-foreground">
-              <Stat label="Entitle" value={line.prorated.toFixed(1)} />
-              <Stat label="Carry" value={line.carryOver.toFixed(1)} />
+            <Progress aria-label={line.label + " used or pending"} value={pct} />
+            <div className="grid grid-cols-2 gap-2 text-xs min-[480px]:grid-cols-4 sm:grid-cols-2 xl:grid-cols-4 text-xs text-muted-foreground">
+              <Stat label="Allowance" value={line.prorated.toFixed(1)} />
+              <Stat label="Carry-over" value={line.carryOver.toFixed(1)} />
               <Stat label="Taken" value={line.taken.toFixed(1)} />
               <Stat label="Pending" value={line.pending.toFixed(1)} />
             </div>
@@ -301,7 +320,7 @@ function EntitlementCard({ line }: { line: EntitlementLine }) {
         )}
         {isToil && (
           <div className="text-xs text-muted-foreground">
-            Balance is the sum of accruals minus spends across all TOIL ledger entries.
+            Includes accruals, spending and adjustments across all years.
           </div>
         )}
       </CardContent>

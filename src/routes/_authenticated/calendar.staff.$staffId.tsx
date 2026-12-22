@@ -1,3 +1,4 @@
+import { useLondonToday } from "@/hooks/use-london-today";
 import { RotaWeekEvidence } from "@/components/rota-week-evidence";
 import { QueryErrorNotice } from "@/components/query-state-notice";
 import { loadStaffMonth, validStaffId } from "@/features/calendar/staff-month";
@@ -92,7 +93,8 @@ function StaffCalendarPage() {
   const staffId = params.staffId.toLowerCase();
   const navigate = Route.useNavigate();
   const { date, view: globalView, late, focus } = Route.useSearch();
-  const focusDate = focus ?? date ?? londonDateISO();
+  const today = useLondonToday();
+  const focusDate = focus ?? date ?? today;
   const month = focusDate.slice(0, 7);
   const start = monthStart(month);
   const end = monthEnd(month);
