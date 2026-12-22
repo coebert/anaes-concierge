@@ -230,6 +230,14 @@ export function reviewNights(imported, report, options = {}) {
         shiftIds: [],
         date,
         refs: row.refs,
+        // Keep every source for the evidence list. A staffed role on the same
+        // night is context, so highlight the date and only the affected slot.
+        highlightRefs: [
+          ...(imported.calendarRefs ?? []).filter((p) => p.date === date).map((p) => p.ref),
+          ...duties
+            .filter((s) => !s.group || missing.includes(roles[s.group]))
+            .flatMap((s) => [...(s.refs ?? []), ...(s.request?.refs ?? [])]),
+        ],
         group: missing.join(" and "),
         message: row.detail,
       });

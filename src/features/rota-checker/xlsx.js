@@ -27,6 +27,54 @@ const attrs = (text) =>
       decodeXml(m[3]),
     ]),
   );
+// Preserve solid colours for the browser and the values-only export. The
+// duty parser continues to match the key by fill ID, never by a display tint.
+function fillPalette(styles, theme) {
+  const scheme =
+    /<(?:\w+:)?clrScheme\b[^>]*>([\s\S]*?)<\/(?:\w+:)?clrScheme>/.exec(theme)?.[1] ?? "";
+  const colours = [
+    "lt1",
+    "dk1",
+    "lt2",
+    "dk2",
+    "accent1",
+    "accent2",
+    "accent3",
+    "accent4",
+    "accent5",
+    "accent6",
+    "hlink",
+    "folHlink",
+  ].map((key) => {
+    const tag = new RegExp(
+      "<(?:\\w+:)?" + key + "\\b[^>]*>\\s*<(?:\\w+:)?(?:srgbClr|sysClr)\\b([^>]*)>",
+    ).exec(scheme);
+    const value = attrs(tag?.[1] ?? "");
+    return value.lastClr || value.val;
+  });
+  const fills = /<fills\b[^>]*>([\s\S]*?)<\/fills>/.exec(styles)?.[1] ?? "";
+  return [...fills.matchAll(/<fill\b[^>]*?(?:\/>|>([\s\S]*?)<\/fill>)/g)].map((m) => {
+    const raw = m[1] ?? "";
+    if (!/patternType=["']solid["']/.test(raw)) return null;
+    const fg = attrs(/<fgColor\b([^>]*)>/.exec(raw)?.[1] ?? "");
+    const rgb = /^(?:[\da-f]{2})?([\da-f]{6})$/i.exec(
+      fg.rgb ?? colours[Number(fg.theme)] ?? "",
+    )?.[1];
+    if (!rgb) return null;
+    const tint = Math.min(1, Math.max(-1, Number(fg.tint) || 0));
+    return (
+      "#" +
+      rgb
+        .replace(/../g, (hex) => {
+          const v = parseInt(hex, 16);
+          return Math.round(tint < 0 ? v * (1 + tint) : v + (255 - v) * tint)
+            .toString(16)
+            .padStart(2, "0");
+        })
+        .toUpperCase()
+    );
+  });
+}
 function columnIndex(name) {
   let n = 0;
   for (const c of name) n = n * 26 + c.charCodeAt(0) - 64;
@@ -63,6 +111,7 @@ export function inspectXlsxArchive(input, { maxTotal = MAX_TOTAL, maxEntry = MAX
       collect =
         file.name === "xl/workbook.xml" ||
         file.name === "xl/styles.xml" ||
+        file.name === "xl/theme/theme1.xml" ||
         file.name === "xl/_rels/workbook.xml.rels" ||
         file.name === "[Content_Types].xml" ||
         /^xl\/worksheets\/[^/]+\.xml$/.test(file.name);
@@ -213,6 +262,9 @@ export function inspectXlsxArchive(input, { maxTotal = MAX_TOTAL, maxEntry = MAX
       cells++;
       if (cells > (draft ? MAX_DRAFT_CELLS : MAX_CELLS))
         throw Error("There are too many cells in this workbook.");
+      const style = Number(a.s ?? 0);
+      if (redStyles.has(style)) redByCell[sheet.name][a.r] = true;
+      if (fills[style]) fillByCell[sheet.name][a.r] = fills[style];
       if (text[openEnd - 1] === "/") {
         pos = openEnd + 1;
         continue;
@@ -220,9 +272,6 @@ export function inspectXlsxArchive(input, { maxTotal = MAX_TOTAL, maxEntry = MAX
       const close = text.indexOf("</c>", openEnd);
       if (close < 0) throw Error("A worksheet cell is incomplete.");
       const body = text.slice(openEnd + 1, close);
-      const fill = fills[Number(a.s ?? 0)];
-      if (redStyles.has(Number(a.s ?? 0))) redByCell[sheet.name][a.r] = true;
-      if (fill) fillByCell[sheet.name][a.r] = fill;
       // Excel may cache an error such as #N/A. Never count it as time off.
       if (a.t === "e") excelErrors[sheet.name].push(a.r);
       if (/<f(?:\s|>|\/)/.test(body)) {
@@ -247,6 +296,7 @@ export function inspectXlsxArchive(input, { maxTotal = MAX_TOTAL, maxEntry = MAX
     uncachedFormulas,
     excelErrors,
     fillByCell,
+    palette: fillPalette(styles, xml.get("xl/theme/theme1.xml") ?? ""),
     redByCell,
     sheets: sheets.map((s) => s.name),
   };
@@ -297,7 +347,7 @@ export async function exportRotaReport({ grid, sheetName, grids, report, suggest
       sheetName = source.name;
     const marks = new Map();
     for (const issue of report.issues)
-      for (const ref of issue.refs ?? [])
+      for (const ref of issue.highlightRefs ?? issue.refs ?? [])
         if (ref.sheet === sheetName) {
           const prior = marks.get(ref.address);
           if (!prior || issue.severity === "error") marks.set(ref.address, issue.severity);
@@ -306,10 +356,18 @@ export async function exportRotaReport({ grid, sheetName, grids, report, suggest
       if (cell.sheet === sheetName && !marks.has(cell.address)) marks.set(cell.address, "unknown");
     const original = grid.map((row, r) =>
       row.map((value, c) => {
-        const severity = marks.get(cellAddress(r, c)),
+        const address = cellAddress(r, c),
+          fill = source.view?.palette?.[source.view?.fills?.[address]],
+          severity = marks.get(address),
           cell =
             value instanceof Date
-              ? { value, type: Date, format: "dd/mm/yyyy hh:mm" }
+              ? {
+                  value,
+                  type: Date,
+                  format: value.toISOString().endsWith("T00:00:00.000Z")
+                    ? "dd/mm/yyyy"
+                    : "dd/mm/yyyy hh:mm",
+                }
               : typeof value === "number"
                 ? { value, type: Number }
                 : typeof value === "boolean"
@@ -317,7 +375,8 @@ export async function exportRotaReport({ grid, sheetName, grids, report, suggest
                   : textCell(value);
         return {
           ...cell,
-          ...(redDuties.has(sheetName + "!" + cellAddress(r, c)) ? { textColor: "#FF0000" } : {}),
+          ...(fill ? { backgroundColor: fill } : {}),
+          ...(redDuties.has(sheetName + "!" + address) ? { textColor: "#FF0000" } : {}),
           ...(severity
             ? {
                 backgroundColor:
@@ -327,7 +386,17 @@ export async function exportRotaReport({ grid, sheetName, grids, report, suggest
         };
       }),
     );
-    return { sheet: "Rota " + (index + 1), data: original };
+    const view = source.view,
+      dateRows = view?.layout === "date-rows";
+    return {
+      sheet: "Rota " + (index + 1),
+      data: original,
+      stickyRowsCount: view?.headerRow === 1 ? 1 : 0,
+      stickyColumnsCount: dateRows && view.dateColumn <= 3 ? view.dateColumn + 1 : 0,
+      columns: Array.from({ length: Math.max(0, ...grid.map((row) => row.length)) }, (_, i) => ({
+        width: dateRows && i >= view.firstStaffColumn && i <= view.lastStaffColumn ? 16 : 22,
+      })),
+    };
   });
   const findings = presentFindings(report);
   const issues = [

@@ -29,7 +29,40 @@ const combined = () => {
   }
   return data;
 };
-const sourceGrids = () => [...included.keys()].map((name) => ({ name, grid: selected(name).grid }));
+const sourceGrids = () =>
+  [...included.entries()].map(([name, { config }]) => {
+    const {
+      layout,
+      headerRow,
+      dateColumn,
+      firstDataRow,
+      lastDataRow,
+      firstStaffColumn,
+      lastStaffColumn,
+      personColumn,
+      fields,
+      date1904,
+    } = config;
+    const { redByCell, fillByCell, palette } = book.metadata;
+    return {
+      name,
+      grid: selected(name).grid,
+      view: {
+        layout,
+        headerRow,
+        firstDataRow,
+        lastDataRow,
+        firstStaffColumn,
+        lastStaffColumn,
+        personColumn,
+        date1904,
+        dateColumn: layout === "records" ? fields?.date : dateColumn,
+        red: redByCell?.[name],
+        fills: fillByCell?.[name],
+        palette,
+      },
+    };
+  });
 const selected = (name) => {
   const sheet = book?.sheets.find((s) => s.name === name);
   if (!sheet) throw Error("Choose a worksheet.");
