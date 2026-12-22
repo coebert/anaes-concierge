@@ -8,7 +8,7 @@ import {
   displayDate,
 } from "@/features/rota-checker/findings";
 import FindingList from "./FindingList";
-import SpreadsheetPreview from "./SpreadsheetPreview";
+import WorkbookView from "./WorkbookView";
 const label = (p) =>
   ({
     issues_found: "Issues found",
@@ -27,25 +27,26 @@ function NightCover({ cover, jump }) {
     <section
       aria-label="Night staffing"
       className={
-        "rounded-lg border p-4 text-sm " + (concern ? "border-destructive" : "border-primary/40")
+        "rounded-lg border px-3 py-2 text-sm " +
+        (concern ? "border-destructive bg-destructive-muted" : "border-success/40 bg-success-muted")
       }
     >
-      <h3 className="text-base font-semibold">Night cover · one SHO and one separate SpR</h3>
+      <h3 className="font-semibold">Night cover · one SHO and one separate SpR</h3>
       <p className="mt-1 font-medium" role={concern ? "alert" : "status"}>
         {cover.detail}
       </p>
       {!!cover.rows.length && (
         <>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {displayDate(cover.rows[0].date)} to {displayDate(cover.rows.at(-1).date)} by night
-            start. Includes the final morning. CT and SPR columns identify the scheduled roles. Red
-            senior duties count once as SHO cover. Margin notes alone cannot fill a gap. Verify
-            identities and eligibility locally.
-          </p>
-          <details className="mt-2" open={!!cover.missing}>
+          <details className="mt-1" open={!!cover.missing}>
             <summary className="cursor-pointer font-medium text-primary">
               View night-by-night staffing
             </summary>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {displayDate(cover.rows[0].date)} to {displayDate(cover.rows.at(-1).date)} by night
+              start. Includes the final morning. CT and SPR columns identify the scheduled roles.
+              Red senior duties count once as SHO cover. Margin notes alone cannot fill a gap.
+              Verify identities and eligibility locally.
+            </p>
             <div className="my-3 flex flex-wrap gap-2">
               {[
                 ["gaps", "Needs cover or review", cover.missing],
@@ -117,13 +118,14 @@ export default function CheckResults({ result, onExport, busy, onReview }) {
     questions = inputGroups(all, report.unknownCells ?? []),
     gaps = useMemo(() => missingChecks(report.coverage), [report]),
     peopleFlagged = new Set(flags.map((f) => f.personId).filter(Boolean)).size,
-    [tab, setTab] = useState(flags.length || !questions.length ? "issues" : "input"),
+    [tab, setTab] = useState(
+      sources.length && report.summary.duties ? "sheet" : questions.length ? "input" : "issues",
+    ),
     [person, setPerson] = useState("all"),
     [unassessedOnly, setUnassessedOnly] = useState(false),
     [page, setPage] = useState(0),
-    [focus, setFocus] = useState(null),
-    [sourceName, setSourceName] = useState(sources[0]?.name),
-    [returnTab, setReturnTab] = useState("issues");
+    [cursor, setCursor] = useState(null),
+    [returnTab, setReturnTab] = useState(null);
   const filtered = all.filter((p) => person === "all" || p.personId === person),
     groups =
       person === "all"
@@ -137,22 +139,30 @@ export default function CheckResults({ result, onExport, busy, onReview }) {
         (person === "all" || p.personId === person) &&
         (!unassessedOnly || p.status === "not_assessed"),
     ),
-    selected = sources.find((p) => p.name === sourceName) ?? sources[0],
-    jump = (ref) => {
-      if (!ref) return;
-      setSourceName(ref.sheet);
-      setFocus(ref);
-      setReturnTab(tab);
+    jump = (ref, item) => {
+      if (!ref && !item) return;
+      setCursor({ ref, item, scroll: true, center: true });
+      setReturnTab(tab === "sheet" ? null : tab);
       setTab("sheet");
     };
   return (
-    <section className="space-y-5 rounded-xl border bg-card p-5" aria-label="Rota analysis results">
+    <section
+      className="min-w-0 max-w-full space-y-3 rounded-xl border bg-card p-3 sm:p-5"
+      aria-label="Rota analysis results"
+    >
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="text-xl font-semibold">
-            {!flags.length && questions.length && report.overall !== "insufficient_data"
-              ? "Workbook review needed"
-              : label(report.overall)}
+            {flags.length
+              ? flags.length +
+                " rota finding" +
+                (flags.length === 1 ? "" : "s") +
+                (peopleFlagged
+                  ? " · " + peopleFlagged + " " + (peopleFlagged === 1 ? "doctor" : "doctors")
+                  : "")
+              : questions.length && report.overall !== "insufficient_data"
+                ? "Workbook review needed"
+                : label(report.overall)}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
             {report.window && (
@@ -175,17 +185,17 @@ export default function CheckResults({ result, onExport, busy, onReview }) {
         </button>
       </div>
       {report.nightCover && <NightCover cover={report.nightCover} jump={jump} />}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         {[
           ["Rota findings", flags.length, "issues"],
-          ["Workbook questions", questions.length, "input"],
+          ["Workbook questions", questions.filter((q) => q.type !== "Blank cells").length, "input"],
           ["Checks needing information", gaps.length, "coverage"],
           ["Blank cells", report.summary.unknownCells, "input"],
         ].map(([name, n, view]) => (
           <button
             type="button"
             key={name}
-            className="rounded-lg border bg-muted/40 p-3 text-left hover:bg-accent"
+            className="flex items-center gap-2 rounded-lg border bg-muted/40 p-2 text-left hover:bg-muted"
             onClick={() => {
               setTab(view);
               setUnassessedOnly(view === "coverage");
@@ -193,49 +203,32 @@ export default function CheckResults({ result, onExport, busy, onReview }) {
               setPerson("all");
             }}
           >
-            <strong className="block text-2xl">{n.toLocaleString("en-GB")}</strong>
+            <strong className="block text-xl">{n.toLocaleString("en-GB")}</strong>
             <span className="text-sm">{name}</span>
           </button>
         ))}
       </div>
-      {(peopleFlagged > 0 || gaps.length > 0) && (
-        <div className="space-y-1 text-sm">
-          {peopleFlagged > 0 && (
-            <p>
-              Individual findings affect {peopleFlagged}{" "}
-              {peopleFlagged === 1 ? "doctor" : "doctors"}. One run of duties can trigger several
-              checks.
-            </p>
+      {(questions.length > 0 || gaps.length > 0) && (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+          <strong>Partial check.</strong> Findings use the recorded duties.{" "}
+          {gaps.length > 0 && (
+            <>The {report.summary.notAssessed} incomplete assessments are listed separately. </>
           )}
-          {!!gaps.length && (
-            <p className="text-muted-foreground">
-              {gaps.length} {gaps.length === 1 ? "check needs" : "checks need"} more information
-              across {report.summary.notAssessed} individual{" "}
-              {report.summary.notAssessed === 1 ? "assessment" : "assessments"}. These are separate
-              from the findings.
-            </p>
+          {questions.length > 0 && (
+            <button
+              type="button"
+              className="font-medium underline"
+              onClick={() => {
+                setTab("input");
+                setPerson("all");
+                setPage(0);
+              }}
+            >
+              Review workbook questions
+            </button>
           )}
         </div>
       )}
-      {questions.length > 0 && (
-        <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
-          <strong>Partial check.</strong> The findings use the duties with recorded times. Check any
-          outstanding entries before relying on the totals.{" "}
-          <button
-            type="button"
-            className="font-medium underline"
-            onClick={() => {
-              setTab("input");
-              setPerson("all");
-            }}
-          >
-            Review workbook questions
-          </button>
-        </div>
-      )}
-      <p className="text-xs text-muted-foreground">
-        {report.basis} The checker does not certify full compliance or change the live rota.
-      </p>
       {report.department ? (
         <p role="status" className="rounded-lg border bg-muted/50 p-3 text-sm">
           <strong>
@@ -248,12 +241,7 @@ export default function CheckResults({ result, onExport, busy, onReview }) {
           </strong>{" "}
           {report.department.detail}
         </p>
-      ) : (
-        <p className="text-xs text-muted-foreground">
-          For additional checks on evenings, weekends and bank holidays, enable the wider
-          out-of-hours check.
-        </p>
-      )}
+      ) : null}
       {report.summary.truncated && (
         <p role="alert" className="rounded-lg border bg-amber-50 p-3 text-sm text-amber-950">
           The detailed report reached its issue limit. Correct the input problems or split the
@@ -262,11 +250,11 @@ export default function CheckResults({ result, onExport, busy, onReview }) {
       )}
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Analysis views">
         {[
+          ...(sources.length ? [["sheet", "Rota view"]] : []),
           ["issues", "Rota findings"],
           ["input", "Workbook questions"],
           ["suggestions", "Suggested changes"],
           ["coverage", "Rule coverage"],
-          ["sheet", "Highlighted worksheet"],
           ["hours", "Hours summary"],
         ].map(([id, name]) => (
           <button
@@ -280,6 +268,7 @@ export default function CheckResults({ result, onExport, busy, onReview }) {
             }
             onClick={() => {
               setTab(id);
+              setReturnTab(null);
               setUnassessedOnly(false);
               setPage(0);
             }}
@@ -464,41 +453,33 @@ export default function CheckResults({ result, onExport, busy, onReview }) {
           )}
         </div>
       )}
-      {tab === "sheet" && selected && (
-        <div className="space-y-4">
-          <label className="text-sm">
-            Worksheet
-            <select
-              className="ml-3 rounded border bg-background p-2"
-              value={selected.name}
-              onChange={(e) => {
-                setSourceName(e.target.value);
-                setFocus(null);
-              }}
-            >
-              {sources.map((s) => (
-                <option key={s.name}>{s.name}</option>
-              ))}
-            </select>
-          </label>
-          {focus && (
-            <p className="text-sm font-medium">
-              Selected cell {focus.sheet}!{focus.address}{" "}
-              <button type="button" className="ml-2 underline" onClick={() => setTab(returnTab)}>
-                Back to {returnTab === "input" ? "workbook questions" : "findings"}
-              </button>
-            </p>
-          )}
-          <SpreadsheetPreview
-            grid={selected.grid}
-            issues={report.issues.map((p) => ({
-              ...p,
-              refs: (p.refs ?? []).filter((r) => r.sheet === selected.name),
-            }))}
-            unknown={report.unknownCells.filter((p) => p.sheet === selected.name)}
-            focus={focus}
-          />
-        </div>
+      {tab === "sheet" && !!sources.length && (
+        <WorkbookView
+          sources={sources}
+          report={report}
+          items={all}
+          cursor={cursor}
+          onMove={setCursor}
+          back={
+            returnTab
+              ? {
+                  label:
+                    "Back to " +
+                    ({
+                      input: "workbook questions",
+                      issues: "findings",
+                      coverage: "rule coverage",
+                      hours: "hours summary",
+                      suggestions: "suggested changes",
+                    }[returnTab] ?? "report"),
+                  click: () => {
+                    setTab(returnTab);
+                    setReturnTab(null);
+                  },
+                }
+              : null
+          }
+        />
       )}
       {tab === "hours" && (
         <div className="overflow-auto">
@@ -548,6 +529,12 @@ export default function CheckResults({ result, onExport, busy, onReview }) {
           </p>
         </div>
       )}
+      <p className="text-xs text-muted-foreground">
+        {report.basis} One run can trigger several checks. The checker cannot certify compliance or
+        change the live rota.
+        {!report.department &&
+          " Enable the wider check to review evenings, weekends and bank holidays."}
+      </p>
       <a
         className="inline-block text-xs text-primary underline"
         href={report.ruleset.url}

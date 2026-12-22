@@ -1,0 +1,532 @@
+.rota-book {
+  --wb-line: var(--border);
+  --wb-ink: var(--foreground);
+  --wb-muted: var(--muted-foreground);
+  --wb-accent: #09697a;
+  --wb-tint: #def4f4;
+  --wb-high: #aa2f42;
+  --wb-low: #8a5208;
+  --wb-num: 2.25rem;
+  container-type: inline-size;
+  color: var(--wb-ink);
+  font-size: 0.85rem;
+  min-width: 0;
+  max-width: 100%;
+  scroll-margin-top: 5rem;
+}
+.rota-book :is(button, select) {
+  cursor: pointer;
+  font: inherit;
+}
+.rota-book :is(button, select):focus-visible,
+.wb-scroll:focus-visible {
+  outline: 3px solid #12869b;
+  outline-offset: -3px;
+}
+.rota-book button:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+.wb-tools,
+.wb-switch,
+.wb-step,
+.wb-tools label,
+.wb-links,
+.wb-legend,
+.wb-legend span,
+.wb-id {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.wb-tools {
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+.wb-tools button,
+.wb-step select,
+.wb-tools label select,
+.wb-links button {
+  border: 1px solid var(--wb-line);
+  background: var(--card);
+  border-radius: 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem 0.7rem;
+  gap: 0.45rem;
+  min-height: 2.25rem;
+  line-height: 1.25;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.wb-tools button:hover,
+.wb-other:hover,
+.wb-links button:hover {
+  background: var(--muted);
+}
+.wb-switch button[aria-pressed="true"],
+.wb-links button[aria-pressed="true"] {
+  background: #103753;
+  border-color: #103753;
+  color: white;
+}
+.wb-switch span {
+  font-size: 0.72rem;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  border-radius: 1rem;
+  min-width: 1.25rem;
+  padding: 0.1rem 0.35rem;
+  font-weight: 700;
+}
+.wb-switch {
+  min-width: 0;
+  max-width: 100%;
+}
+.wb-step {
+  gap: 0;
+  min-width: 0;
+  flex-wrap: nowrap;
+  max-width: 100%;
+}
+.wb-step select {
+  border-radius: 0;
+  border-inline: 0;
+  min-width: 0;
+  width: min(23rem, 45cqw);
+  text-overflow: ellipsis;
+}
+.wb-step button {
+  padding-inline: 0.45rem;
+  flex-shrink: 0;
+}
+.wb-step button:first-child {
+  border-radius: 0.5rem 0 0 0.5rem;
+}
+.wb-step button:last-child {
+  border-radius: 0 0.5rem 0.5rem 0;
+}
+.wb-options {
+  justify-content: flex-start;
+  gap: 0.45rem 1rem;
+  margin: 0.65rem 0;
+  font-size: 0.8rem;
+}
+.wb-options label {
+  cursor: pointer;
+  max-width: 100%;
+}
+.wb-options input {
+  accent-color: #087388;
+  width: 1rem;
+  height: 1rem;
+}
+.wb-options label select {
+  padding: 0.25rem 0.4rem;
+  min-height: 2rem;
+}
+.wb-options .wb-back {
+  margin-left: auto;
+  text-decoration: underline;
+  border: 0;
+}
+.wb-legend {
+  font-size: 0.75rem;
+  gap: 0.45rem 0.85rem;
+  color: var(--wb-muted);
+  margin-bottom: 0.55rem;
+}
+.wb-legend span {
+  gap: 0.25rem;
+}
+.wb-legend b {
+  padding: 0 0.25rem;
+  border-radius: 0.2rem;
+  font-size: 0.71rem;
+}
+.wb-legend b,
+.wb-scroll [data-kind="error"] i {
+  background: var(--wb-high);
+  color: white;
+}
+.wb-legend span:nth-child(2) b,
+.wb-scroll [data-kind="review"] i {
+  background: var(--wb-low);
+  color: white;
+}
+.wb-legend span:nth-child(3) b,
+.wb-scroll [data-kind="blank"] i {
+  background: #dcecf8;
+  color: #15588e;
+}
+.wb-legend strong,
+.wb-cross {
+  color: var(--wb-high);
+}
+.wb-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16.5rem, 30%);
+  gap: 0.85rem;
+  align-items: start;
+}
+.wb-grid,
+.wb-panel {
+  min-width: 0;
+}
+.wb-scroll {
+  max-height: clamp(23rem, 57dvh, 40rem);
+  overflow: auto;
+  border: 1px solid #b9ccd6;
+  border-radius: 0.65rem;
+  background: white;
+  position: relative;
+  isolation: isolate;
+  scrollbar-color: #839fad #edf3f6;
+}
+.wb-scroll table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  table-layout: auto;
+  color: #122f47;
+  background: white;
+  font-size: 0.78rem;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.wb-scroll :is(th, td) {
+  padding: 0;
+  min-width: 5.25rem;
+  max-width: 12rem;
+  border-inline-end: 1px solid #dce5eb;
+  border-bottom: 1px solid #dce5eb;
+  position: relative;
+  background: #fff;
+  vertical-align: middle;
+}
+.wb-scroll .wb-row {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  min-width: var(--wb-num);
+  width: var(--wb-num);
+  max-width: var(--wb-num);
+  text-align: center;
+  font-size: 0.68rem;
+  background: #edf3f7;
+  color: #536c80;
+  font-weight: 600;
+}
+.wb-scroll .wb-pin {
+  position: sticky;
+  left: var(--wb-num);
+  z-index: 2;
+  min-width: 8rem;
+  background: #f3f7fa;
+  box-shadow: 2px 0 3px #17385318;
+  font-weight: 600;
+}
+.wb-scroll thead th,
+.wb-scroll thead .wb-row,
+.wb-scroll thead .wb-pin {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  color: white;
+  background: #113953;
+  border-color: #36586f;
+}
+.wb-scroll thead .wb-row,
+.wb-scroll thead .wb-pin {
+  z-index: 6;
+}
+.wb-scroll button {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  align-items: center;
+  justify-content: center;
+  min-width: 100%;
+  width: 100%;
+  padding: 0.35rem 0.55rem;
+  min-height: 2.38rem;
+  position: relative;
+  line-height: 1.15;
+  cursor: pointer;
+}
+.wb-scroll button > span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  max-width: 11rem;
+}
+.wb-scroll thead button {
+  min-height: 3.4rem;
+}
+.wb-scroll small {
+  display: block;
+  color: #a9d8e4;
+  font-size: 0.68rem;
+  font-weight: 500;
+}
+.wb-scroll i {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  font-style: normal;
+  display: grid;
+  place-items: center;
+  min-width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 0.2rem;
+}
+.wb-scroll em {
+  font-size: 0.63rem;
+  color: #116455;
+  background: #d5f4e8;
+  padding: 0.16rem 0.2rem;
+  border-radius: 0.25rem;
+  font-weight: 700;
+  font-style: normal;
+}
+.wb-scroll em[data-alert="true"] {
+  color: #fff;
+  background: var(--wb-high);
+}
+.wb-scroll td.wb-pin button {
+  flex-direction: row;
+  justify-content: space-between;
+  gap: 0.3rem;
+  padding-inline: 0.45rem;
+}
+.wb-scroll [data-weekend] td {
+  background: #eff4f9;
+}
+.wb-scroll [data-weekend] td.wb-pin {
+  background: #e3ebf3;
+}
+.wb-scroll [data-selected] .wb-row {
+  background: #087388;
+  color: white;
+}
+.wb-scroll td[data-kind="error"],
+.wb-scroll th[data-kind="error"] {
+  background: #ffe0e3;
+  color: #772032;
+  font-weight: 700;
+}
+.wb-scroll td[data-kind="review"],
+.wb-scroll th[data-kind="review"] {
+  background: #ffedc2;
+  color: #74470b;
+  font-weight: 600;
+}
+.wb-scroll th[data-kind] small {
+  color: inherit;
+}
+.wb-scroll [data-related="true"] button {
+  box-shadow: inset 0 0 0 2px #b03045;
+}
+.wb-scroll [data-related="true"][data-kind="review"] button {
+  box-shadow: inset 0 0 0 2px #b9821c;
+}
+.wb-scroll [data-active="true"] button,
+.wb-scroll button:hover {
+  outline: 3px solid #007e90;
+  outline-offset: -3px;
+}
+.wb-scroll [data-cross="true"] button > span {
+  color: #ab1424;
+  background: #fff7f6;
+  border-radius: 3px;
+  padding: 0.1rem 0.18rem;
+  font-weight: 750;
+}
+.wb-help,
+.wb-muted {
+  color: var(--wb-muted);
+  font-size: 0.77rem;
+}
+.wb-help {
+  margin: 0.5rem 0;
+}
+.wb-pages {
+  justify-content: flex-start;
+  margin-top: 0.55rem;
+}
+.wb-info {
+  font-size: 0.82rem;
+  line-height: 1.45;
+  border: 1px solid var(--wb-line);
+  border-radius: 0.65rem;
+  overflow-wrap: anywhere;
+}
+.wb-info > * {
+  padding: 0.8rem 0.95rem;
+}
+.wb-info > * + * {
+  border-top: 1px solid var(--wb-line);
+}
+.wb-info p {
+  margin: 0.3rem 0;
+}
+.wb-current {
+  background: var(--muted);
+  border-radius: 0.65rem 0.65rem 0 0;
+}
+.wb-current svg {
+  display: inline;
+  vertical-align: -0.12rem;
+}
+.wb-id {
+  gap: 0.5rem;
+  font-size: 0.77rem;
+  margin-bottom: 0.32rem;
+}
+.wb-id strong {
+  border-radius: 0.3rem;
+  font-family: ui-monospace, monospace;
+  color: var(--wb-accent);
+  background: var(--wb-tint);
+  padding: 0.16rem 0.35rem;
+}
+.wb-tag {
+  color: var(--wb-high);
+  font-weight: 700;
+  font-size: 0.73rem;
+}
+.wb-issue[data-kind="warning"] .wb-tag {
+  color: var(--wb-low);
+}
+.wb-issue h4 {
+  font-weight: 700;
+  font-size: 0.94rem;
+  margin: 0.18rem 0;
+}
+.wb-action {
+  margin: 0.65rem 0;
+  padding: 0.6rem 0.7rem;
+  background: var(--muted);
+  border-radius: 0.45rem;
+}
+.wb-action strong {
+  display: block;
+  margin-bottom: 0.15rem;
+}
+.wb-other {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.44rem;
+  color: var(--primary);
+  padding-top: 0.42rem;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.wb-other svg {
+  flex-shrink: 0;
+}
+.wb-links {
+  gap: 0.25rem;
+  margin-top: 0.46rem;
+}
+.wb-links button {
+  font:
+    500 0.7rem ui-monospace,
+    monospace;
+  min-height: 1.7rem;
+  padding: 0.22rem 0.34rem;
+  border-radius: 0.3rem;
+}
+.wb-night[data-gap="true"] > strong {
+  color: var(--wb-high);
+}
+.wb-body.wb-wide {
+  grid-template-columns: minmax(0, 1fr);
+}
+.wb-wide .wb-info {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+}
+.wb-wide .wb-info > * {
+  border: 0;
+}
+.wb-wide .wb-current {
+  border-radius: 0.65rem;
+}
+.dark .rota-book {
+  --wb-line: #3b5669;
+  --wb-high: #ff9caa;
+  --wb-low: #f8c961;
+}
+.dark .wb-legend b,
+.dark .wb-scroll i,
+.dark .wb-scroll em[data-alert="true"] {
+  color: #142c3c;
+}
+@container (max-width: 800px) {
+  .wb-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.35rem;
+  }
+  .wb-tools .wb-expand {
+    display: none;
+  }
+  .wb-scroll {
+    max-height: clamp(16rem, 40dvh, 26rem);
+  }
+  .wb-step select {
+    width: min(26rem, 55cqw);
+  }
+}
+@container (max-width: 540px) {
+  .wb-step {
+    width: 100%;
+  }
+  .wb-step select {
+    width: 100%;
+    flex: 1;
+    font-size: 0.8rem;
+  }
+  .wb-options {
+    font-size: 0.76rem;
+    gap: 0.45rem 0.75rem;
+  }
+  .wb-options .wb-back {
+    margin: 0;
+  }
+  .wb-legend {
+    font-size: 0.7rem;
+    gap: 0.3rem 0.55rem;
+  }
+  .wb-scroll .wb-pin {
+    min-width: 6.55rem;
+  }
+  .wb-scroll td.wb-pin button {
+    padding: 0.2rem 0.36rem;
+    gap: 0.12rem;
+    font-size: 0.7rem;
+  }
+  .wb-scroll :is(th, td):not(.wb-pin, .wb-row) {
+    min-width: 4.5rem;
+  }
+  .wb-scroll button {
+    padding: 0.24rem 0.34rem;
+  }
+  .rota-book {
+    --wb-num: 1.7rem;
+  }
+  .wb-scroll td.wb-pin button span {
+    max-width: 4.1rem;
+  }
+  .wb-links button {
+    min-height: 2rem;
+  }
+}

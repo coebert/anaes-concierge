@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { targets } from "@/features/rota-checker/worksheet";
 
 function References({ refs, jump }) {
   const [count, more] = useState(12);
@@ -178,7 +179,16 @@ export default function FindingList({ items, groups, review, jump, onReview, sou
           <p className="rounded-md bg-muted/50 px-3 py-2">
             <strong className="block mb-1">Next step</strong> {p.action}
           </p>
-          <References refs={p.refs} jump={jump} />
+          {targets(p).length > 0 && (
+            <button
+              type="button"
+              onClick={() => jump(targets(p)[0], p)}
+              className="rounded-lg bg-primary px-3 py-2 font-medium text-primary-foreground"
+            >
+              Show on rota
+            </button>
+          )}
+          <References refs={p.refs} jump={(ref) => jump(ref, p)} />
           {p.source && <p className="text-xs text-muted-foreground">{p.source}</p>}
         </article>
       ))}
