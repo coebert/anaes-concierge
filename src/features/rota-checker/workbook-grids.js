@@ -33,9 +33,13 @@ const defaultsFor = (definition) => {
   const code=doctorKey(definition.code),shadow=/\(shadow\)$/.test(code),
     long=/^(?:ld|long day)(?: \(shadow\))?$/.test(code);
   const prefix=long?"day":code==="night"?"night":code==="day"?"normal":null;
+  // The hospital workbook has longer normal days than the generator's
+  // example template. Keep these settings local to the checker.
+  const localHours={day:["08:00","18:00"], education:["09:00","17:00"],late:["13:00","20:30"]};
+  const times=Object.hasOwn(localHours,code)?localHours[code]:null;
   const training=code==="education" || shadow;
   return {...definition,...(prefix?{start:DEFAULTS[prefix+"Start"],end:DEFAULTS[prefix+"End"]}:{}),
-    ...(training ? {nonCover:true,fixed:true}:{}),onCall:!shadow&&(long||code==="night")};
+    ...(times?{start:times[0],end:times[1]}:{}),...(training ? {nonCover:true,fixed:true}:{}),onCall:!shadow&&(long||code==="night")};
 };
 export function gridConfig(sheet,metadata) {
   const {grid,name}=sheet;
@@ -134,7 +138,7 @@ export function mapDetectedGrids(book,detected,choices) {
       const user=byCode.get(doctorKey(d.code));
       if(!user)return d;
       return {...d,kind:user.kind,start:user.start,end:user.end,
-        confirmed:!!(user.start&&user.end)||d.confirmed};
+        confirmed:!!(user.start&&user.end)||!["resident","study_leave","nroc"].includes(user.kind)};
     });
     const sheet=book.sheets.find(s=>s.name===name);
     selected.set(name,readMappedSheet(sheet,book.metadata,{...config,

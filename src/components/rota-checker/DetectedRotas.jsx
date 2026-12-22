@@ -34,6 +34,7 @@ export default function DetectedRotas({setup,change,onCheck,onManual,busy,hasImp
       {[...times].map(([time,codes])=><div key={time} className="flex flex-wrap gap-x-4">
         <span className="min-w-28 font-medium tabular-nums">{time}</span><span>{codes.join(", ")}</span>
       </div>)}
+      {definitions.some(d=>d.kind==="not_on_call")&&<p className="text-sm">NOC records a request to avoid on-call work. It adds no duty or rest hours.</p>}
       {definitions.some(d=>d.nonCover)&&<p className="text-xs text-muted-foreground">Timed education and shadow shifts count as work and stay with that doctor. They do not provide independent cover.</p>}
     </div>
     {missing.length>0&&<div role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
@@ -48,7 +49,7 @@ export default function DetectedRotas({setup,change,onCheck,onManual,busy,hasImp
           {definitions.filter(d=>showTimes||!d.confirmed).map(d=><div key={d.code} className="grid grid-cols-2 items-end gap-2 py-3 sm:grid-cols-[minmax(8rem,1fr)_minmax(8rem,1fr)_auto_auto]">
             <p className="self-center break-words text-sm font-medium">{d.code} <span className="font-normal text-muted-foreground">({d.count})</span></p>
             <select aria-label={"Meaning for "+d.code} className={control} value={d.kind} onChange={e=>edit(d,"kind",e.target.value)}>
-              <option value="resident">Work</option><option value="off">Rest / off</option>
+              <option value="resident">Work</option><option value="not_on_call">Not on call</option><option value="off">Rest / off</option>
               <option value="annual_leave">Annual leave</option><option value="study_leave">Study leave</option>
               <option value="sick">Sick leave</option><option value="unavailable">Unavailable</option>
             </select>
@@ -57,7 +58,7 @@ export default function DetectedRotas({setup,change,onCheck,onManual,busy,hasImp
             </label>)}
           </div>)}
         </div>
-        {!showTimes&&definitions.some(d=>d.confirmed)&&<button type="button" className="text-sm underline" onClick={()=>setShowTimes(true)}>Show rest and leave codes</button>}
+        {!showTimes&&definitions.some(d=>d.confirmed)&&<button type="button" className="text-sm underline" onClick={()=>setShowTimes(true)}>Show rest, leave and request codes</button>}
         {count("blanks")>0&&checkbox("blankMeansRest","All "+count("blanks").toLocaleString("en-GB")+" blank duty cells mean rest or no scheduled work. Leave unticked if unsure.")}
         {sheets.some(s=>s.repeated.length>0)&&checkbox("separateConfirmed","Each staff column represents a different person, including repeated initials.")}
         {(count("notes")+count("undated")>0)&&checkbox("notesConfirmed","I have checked the "+count("notes")+" side entries and "+count("undated")+" undated entries. They add no extra duties.")}

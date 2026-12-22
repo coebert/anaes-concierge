@@ -1,6 +1,6 @@
 import { draftRestriction } from "../rota-generator/model.js";
 import { analyzeRota } from "./engine.js";
-import { datesTouched, formatTime, dayNumber } from "./time.js";
+import { datesTouched, formatTime, dayNumber, nightHours } from "./time.js";
 const hardKey = (p) =>
   p.rule + "|" + p.personId + "|" + [...(p.shiftIds ?? [])].sort().join(",") + "|" + p.severity;
 const knownCohort = (value) => (["sho", "registrar"].includes(value) ? value : null);
@@ -20,6 +20,8 @@ function unavailable(imported, personId, rows, options) {
     datesTouched(s.startMs, s.endMs).some(
       (date) =>
         fixed.includes(dayNumber(date)) ||
+        (imported.notOnCall?.some(n=>n.personId===personId&&n.date===date) &&
+          (s.onCall || s.kind==="nroc" || nightHours(s.startMs,s.endMs)>=3)) ||
         (imported.unavailable ?? []).some((u) => u.personId === personId && u.date === date),
     ),
   );

@@ -9,6 +9,7 @@ function nextStep(issue) {
   if(isInput(issue))return issue.needsReview?"Review the referenced cells before confirming the import.":"Check the worksheet mapping and shift times, then rerun the check.";
   if(issue.earliestStartMs)return "Move or reassign the following duty. The earliest restart under the assessed rules is "+formatTime(issue.earliestStartMs)+".";
   const actions={
+    not_on_call:"Check the request with the trainee before confirming the on-call allocation.",
     service_cover:"Check the preceding night and any missing duties, then arrange cover from the required group.",
     working_days:"Break up the run of duties and check recovery time before the next shift.",
     rolling_hours:"Reduce work in this window by at least "+Math.ceil((issue.actualHours-issue.limitHours)*60)+" minutes and recheck adjacent days.",

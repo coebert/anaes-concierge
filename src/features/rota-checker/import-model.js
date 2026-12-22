@@ -200,6 +200,8 @@ export function definitionForCode(code) {
       SL: "study_leave",
       "S/L": "study_leave",
       SICK: "sick",
+      NOC: "not_on_call",
+      "NOT ON CALL": "not_on_call",
     };
   if (upper === "STUDY")
     return { code: name, kind: "study_leave", start: "", end: "", confirmed: false };
@@ -286,6 +288,8 @@ function normalizeKind(value) {
       sl: "study_leave",
       sick: "sick",
       unavailable: "unavailable",
+      not_on_call: "not_on_call",
+      noc: "not_on_call",
     };
   if (!map[k])
     throw Error(
@@ -310,6 +314,7 @@ export function normalizeRota(
       shifts: [],
       people: [],
       unavailable: [],
+      notOnCall: [],
       off: [],
       issues: [],
       unknownCells: [],
@@ -458,6 +463,11 @@ export function normalizeRota(
           column: c,
           personAddress: cellAddress(r, personColumn ?? c),
         };
+      if(kind==="not_on_call"){
+        result.notOnCall.push({personId:p.id,date,refs:[ref]});
+        if(hasTimes)throw Error("A not-on-call request also has duty times. Check whether a separate duty was planned.");
+        return;
+      }
       const study = kind === "study_leave";
       if (["off", "annual_leave", "study_leave", "sick", "unavailable"].includes(kind)) {
         (kind === "off" ? result.off : result.unavailable).push({
@@ -517,7 +527,7 @@ export function normalizeRota(
         code: code || "Work",
         kind: study ? "resident" : kind,
         studyAttendance: study,
-        onCall: onCall ? ["true", "yes", "1"].includes(onCall) : !!definition?.onCall,
+        onCall: onCall ? ["true", "yes", "1"].includes(onCall) : (definition?.onCall ?? /^(?:LD|Long Day|Night)$/i.test(code)),
         covers:
           study || kind === "nroc" || definition?.nonCover
             ? false

@@ -241,6 +241,7 @@ export default function ImportSetup({
                           "study_leave",
                           "sick",
                           "unavailable",
+                          "not_on_call",
                         ].map((v) => (
                           <option key={v} value={v}>
                             {v.replaceAll("_", " ")}

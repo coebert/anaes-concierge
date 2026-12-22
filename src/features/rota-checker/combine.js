@@ -66,6 +66,7 @@ export function combineRotaSheets(imports) {
     shifts: imports.flatMap((p) => p.shifts),
     issues,
     unknownCells: imports.flatMap((p) => p.unknownCells ?? []),
+    notOnCall: imports.flatMap((p) => p.notOnCall ?? []),
     unavailable: imports.flatMap((p) => p.unavailable ?? []),
     off: imports.flatMap((p) => p.off ?? []),
     ignoredBlankRows: imports.reduce((n, p) => n + (p.ignoredBlankRows ?? 0), 0),
