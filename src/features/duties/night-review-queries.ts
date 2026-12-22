@@ -1,4 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
+import { leaveHalvesOn } from "@/features/leave/leave-halves";
 import { addDaysIso, isValidIsoDate } from "@/features/leave/leave-count";
 import { pagedSelect } from "@/lib/paged-select";
 import { chunkIds } from "@/lib/supabase-chunked";
@@ -51,7 +52,8 @@ export function nightLeave(start: string, end: string, rows: NightDuty[] | undef
               !l.staff_id ||
               !isValidIsoDate(l.start_date) ||
               !isValidIsoDate(l.end_date) ||
-              l.end_date < l.start_date,
+              l.end_date < l.start_date ||
+              !leaveHalvesOn(l, l.start_date).size,
           )
         )
           throw Error("Check leave dates and staff details.");

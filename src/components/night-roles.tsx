@@ -16,6 +16,7 @@ export function NightRoleLine({
   weekly?: boolean;
 }) {
   const issue = night.concerns.length > 0;
+  const notes = night.missing.length ? night.concerns.slice(1) : night.concerns;
   const date = night.date;
   const end = addDaysIso(date, 1);
   const label = ending
@@ -42,17 +43,22 @@ export function NightRoleLine({
         </Link>
         {(["sho", "spr"] as const).map((role) => (
           <div key={role} className="flex min-w-0 items-baseline gap-2 md:py-2">
-            <span className="w-9 shrink-0 text-xs font-semibold text-muted-foreground">
+            <span className="w-9 shrink-0 text-xs font-semibold text-foreground">
               {role === "sho" ? "SHO" : "SpR"}
             </span>
             <div className="min-w-0 [overflow-wrap:anywhere]">
-              {!night[role].length && <strong>Not listed</strong>}
+              {!night[role].length && (
+                <strong className="inline-flex items-center gap-1">
+                  <TriangleAlert aria-hidden className="size-3.5" />
+                  Not listed
+                </strong>
+              )}
               {night[role].map((p) => (
                 <div key={p.id}>
                   {p.name ?? "Name unavailable"}
                   {p.leaveDates.length > 0 && (
                     <span className="block text-xs font-semibold">
-                      Check leave on {p.leaveDates.map((d) => formatDateGB(d)).join(", ")}
+                      Leave · {p.leaveDates.map((d) => formatDateGB(d)).join(", ")}
                     </span>
                   )}
                 </div>
@@ -61,12 +67,10 @@ export function NightRoleLine({
           </div>
         ))}
       </div>
-      {(issue || verify) && (
+      {(notes.length > 0 || verify) && (
         <p className="flex items-start gap-1 text-xs font-semibold">
           <TriangleAlert aria-hidden className="size-4 shrink-0" />
-          <span>
-            {[...night.concerns, ...(verify ? ["Verify this week in CLWRota"] : [])].join(" · ")}
-          </span>
+          <span>{[...notes, ...(verify ? ["Verify this week in CLWRota"] : [])].join(" · ")}</span>
         </p>
       )}
     </div>

@@ -16,6 +16,7 @@ export type NightReport = {
   sho: Person[];
   spr: Person[];
   missing: ("SHO" | "SpR")[];
+  identityIssue: boolean;
   concerns: string[];
   leaveConflict: boolean;
 };
@@ -78,9 +79,10 @@ export function nightReports(
       }
       names.set(name, p.id);
     }
+    const identityIssue = concerns.length > (missing.length ? 1 : 0);
     const leaveConflict = all.some((p) => p.leaveDates.length > 0);
     if (leaveConflict) concerns.push("Approved leave overlaps");
-    return { date, sho, spr, missing, concerns, leaveConflict };
+    return { date, sho, spr, missing, concerns, identityIssue, leaveConflict };
   });
 }
 

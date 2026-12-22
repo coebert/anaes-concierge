@@ -17,7 +17,7 @@ type Props = {
   directoryError: unknown;
   refreshDirectory: () => void;
 };
-type Filter = "review" | "sho" | "spr" | "leave" | "all";
+type Filter = "review" | "sho" | "spr" | "leave" | "identity" | "all";
 
 // Only mounted on the coordinator/admin dashboard, alongside its weekly import evidence.
 export function NightReview({ today, profiles, directoryError, refreshDirectory }: Props) {
@@ -48,10 +48,14 @@ export function NightReview({ today, profiles, directoryError, refreshDirectory 
           leave.error ? [] : leave.data,
         );
   const flagged = review.filter((n) => n.concerns.length || check(n.date) || leave.error);
+  const identities = review.filter((n) => n.identityIssue);
   const labels: { key: Filter; label: string; items: typeof review }[] = [
     { key: "review", label: "Needs review", items: flagged },
     { key: "sho", label: "SHO not listed", items: review.filter((n) => n.missing.includes("SHO")) },
     { key: "spr", label: "SpR not listed", items: review.filter((n) => n.missing.includes("SpR")) },
+    ...(identities.length
+      ? [{ key: "identity" as const, label: "Check names", items: identities }]
+      : []),
     ...(!leave.error
       ? [
           {
@@ -71,15 +75,15 @@ export function NightReview({ today, profiles, directoryError, refreshDirectory 
       aria-label="Seven-night review"
       className="min-w-0 space-y-3 rounded-xl border bg-card p-4 text-card-foreground shadow-sm"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
           <h3 className="flex items-center gap-2 text-base font-semibold">
             <Moon aria-hidden className="size-4 text-primary" />
             Night cover · next 7 nights
           </h3>
           <p className="mt-1 text-xs text-muted-foreground">
-            {formatShortDayMonthGB(today)} to {formatShortDayMonthGB(end)} by night start. One SHO
-            and a separate SpR.
+            {formatShortDayMonthGB(today)} to {formatShortDayMonthGB(end)} · One SHO and a separate
+            SpR per night.
           </p>
         </div>
         <Button
@@ -88,7 +92,7 @@ export function NightReview({ today, profiles, directoryError, refreshDirectory 
           aria-label="Refresh night review"
           onClick={refresh}
           disabled={refreshing}
-          className="size-11"
+          className="size-11 shrink-0"
         >
           <RefreshCw
             aria-hidden
@@ -141,8 +145,8 @@ export function NightReview({ today, profiles, directoryError, refreshDirectory 
             ))}
           </div>
           <p className="text-xs text-muted-foreground">
-            Each date counts once under Needs review. This includes missing or conflicting entries,
-            approved leave and weeks with uncertain data. Select a date to open the rota.
+            Each night counts once under Needs review, including nights with uncertain data. Select
+            a start date to open the rota.
           </p>
           <div className="space-y-2">
             {(limited ? active.items.slice(0, 3) : active.items).map((n) => (

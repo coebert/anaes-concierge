@@ -29,13 +29,12 @@ export function NightJumps({
     <details className="rounded-lg border border-warning/50 bg-warning-muted text-sm">
       <summary className="min-h-11 cursor-pointer px-3 py-3 font-semibold">
         <Moon aria-hidden className="mx-1 inline size-4" />
-        {issues.length} of {nights.length} {issues.length === 1 ? "night needs" : "nights need"} a
-        role check
+        {issues.length} of {nights.length} nights to check
       </summary>
       <div className="space-y-2 px-3 pb-3">
         <p className="text-xs">
-          Checks SHO and SpR entries across all visible dates, regardless of search. Check week
-          status, timings and leave separately. Choose a date to go to its night cell.
+          Select a date to jump to the SHO and SpR entries. Search filters do not affect this count.
+          Check week status, timings and leave separately.
         </p>
         <div className="grid max-h-60 gap-1 overflow-auto sm:grid-cols-2 lg:grid-cols-3">
           {issues.map((n) => (
