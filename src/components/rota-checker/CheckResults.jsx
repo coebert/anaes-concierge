@@ -522,14 +522,46 @@ export default function CheckResults({ result, onExport, busy, onReview }) {
                   <tr key={p.personId} className="border-t">
                     {[
                       p.name,
-                      p.shifts,
-                      p.totalHours,
-                      p.observedAverage,
+                      p.shifts || "None recorded",
+                      p.totalHours ?? "Not assessed",
+                      p.observedAverage ?? "Not assessed",
                       p.adjustedAverage ?? "Not assessed",
-                      p.peak168,
+                      p.peak168 ?? "Not assessed",
                     ].map((v, i) => (
-                      <td key={i} className="p-3">
-                        {v}
+                      <td
+                        key={i}
+                        className={
+                          "p-3 " +
+                          (i === 5 && p.peak168 > 72 ? "bg-red-100 text-red-950 font-semibold" : "")
+                        }
+                      >
+                        {i === 5 &&
+                        p.peak168 > 72 &&
+                        flags.some(
+                          (item) =>
+                            item.personId === p.personId &&
+                            item.rule === "rolling_hours" &&
+                            Math.abs(item.actualHours - p.peak168) < 0.01,
+                        ) ? (
+                          <button
+                            type="button"
+                            className="underline"
+                            aria-label={p.name + " · show " + v + " hours on rota"}
+                            onClick={() => {
+                              const issue = flags.find(
+                                (item) =>
+                                  item.personId === p.personId &&
+                                  item.rule === "rolling_hours" &&
+                                  Math.abs(item.actualHours - p.peak168) < 0.01,
+                              );
+                              if (issue) jump(issue.refs?.[0], issue);
+                            }}
+                          >
+                            {v} h
+                          </button>
+                        ) : (
+                          v
+                        )}
                       </td>
                     ))}
                   </tr>
@@ -547,7 +579,8 @@ export default function CheckResults({ result, onExport, busy, onReview }) {
       <p className="text-xs text-muted-foreground">
         {report.basis} One run can trigger several checks. The checker cannot certify compliance or
         change the live rota.
-        {!report.department &&
+        {onReview &&
+          !report.department &&
           " Enable the wider check to review evenings, weekends and bank holidays."}
       </p>
       <a

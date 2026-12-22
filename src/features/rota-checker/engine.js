@@ -289,6 +289,19 @@ export function analyzeRota(imported, options = {}) {
       dayLimit = agreementValid(options.eightDaysAgreement, endDate, startDate) ? 8 : 7;
     if (!central.length) {
       unknown("boundaries", "No work duties overlap the analysis period.");
+      // Keep the same roster in the table and the export. No recorded shifts
+      // cannot establish a zero-hour average or a safe maximum.
+      stats.push({
+        personId: person.id,
+        name: person.name,
+        grade: person.grade,
+        shifts: 0,
+        totalHours: null,
+        observedAverage: null,
+        adjustedAverage: null,
+        peak168: null,
+        workedWeekends: null,
+      });
       continue;
     }
     const duplicates = new Map();
