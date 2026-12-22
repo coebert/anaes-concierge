@@ -1,3 +1,5 @@
+import { useLondonToday } from "@/hooks/use-london-today";
+import { reportPeriod } from "@/features/analytics/report-period";
 import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { QueryErrorNotice } from "@/components/query-state-notice";
 import { pagedRows } from "@/lib/paged-select";
@@ -24,7 +26,7 @@ import { computeShortNotice, type ShortNoticeRow } from "@/features/analytics/an
 export const Route = createFileRoute("/_authenticated/admin/analytics/short-notice")({
   head: () => ({
     meta: [
-      { title: "Short-notice changes league — HR analytics" },
+      { title: "Short-notice changes — HR analytics" },
       {
         name: "description",
         content:
@@ -37,14 +39,20 @@ export const Route = createFileRoute("/_authenticated/admin/analytics/short-noti
 
 function ShortNoticePage() {
   const { hasRole, loading } = useAuth();
+  const today = useLondonToday();
+  const period = useMemo(() => reportPeriod(today, "year"), [today]);
   const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ["admin-analytics-short-notice"],
+    queryKey: ["admin-analytics-short-notice", today],
+    enabled: !loading && hasRole("admin"),
     queryFn: async () => {
-      const since = new Date();
-      since.setUTCFullYear(since.getUTCFullYear() - 1);
       const [changeRes, profRes] = await Promise.all([
         pagedRows("rota_change_log", "staff_id,action,hours_before_session,changed_at", {
-          filter: (q) => q.gte("changed_at", since.toISOString()).lte("hours_before_session", 48),
+          filter: (q) =>
+            q
+              .gte("changed_at", period.from)
+              .lt("changed_at", period.until)
+              .gte("hours_before_session", 0)
+              .lte("hours_before_session", 48),
           order: ["changed_at", "id"],
         }),
         pagedRows("profiles", "id,full_name,grade,active", {
@@ -87,8 +95,11 @@ function ShortNoticePage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Short-notice changes league"
-        description="Rota changes affecting a doctor's assignment within 48 hours of the session, last 12 months. Top-decile threshold highlights doctors absorbing a disproportionate share."
+        title="Short-notice changes"
+        description={
+          period.label +
+          " · Changes recorded in the 48 hours before a session for active staff. Highlighting shows the top tenth by number of changes."
+        }
       />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Doctors affected" value={view.length} icon={Clock} />

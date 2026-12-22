@@ -1,3 +1,5 @@
+import { useLondonToday } from "@/hooks/use-london-today";
+import { reportPeriod } from "@/features/analytics/report-period";
 import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { QueryErrorNotice } from "@/components/query-state-notice";
 import { pagedRows } from "@/lib/paged-select";
@@ -37,13 +39,13 @@ export const Route = createFileRoute("/_authenticated/admin/analytics/allocation
 
 function AllocationFairnessPage() {
   const { hasRole, loading } = useAuth();
+  const today = useLondonToday();
+  const period = useMemo(() => reportPeriod(today, "year"), [today]);
   const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ["admin-analytics-alloc"],
+    queryKey: ["admin-analytics-alloc", today],
+    enabled: !loading && hasRole("admin"),
     queryFn: async () => {
-      const since = new Date();
-      since.setUTCFullYear(since.getUTCFullYear() - 1);
-      const sinceIso = since.toISOString().slice(0, 10);
-      const [profRes, rotaRes, tsRes, specRes] = await Promise.all([
+      const [profRes, rotaRes, tsRes] = await Promise.all([
         pagedRows("profiles", "id,full_name,grade,active", {
           filter: (q) => q.eq("active", true),
           order: ["id"],
@@ -51,19 +53,23 @@ function AllocationFairnessPage() {
         pagedRows(
           "rota_assignments",
           "staff_id,session_date,duty_type,role_on_list,theatre_session_id",
-          { filter: (q) => q.gte("session_date", sinceIso), order: ["session_date", "id"] },
+          {
+            filter: (q) => q.gte("session_date", period.start).lte("session_date", period.end),
+            order: ["session_date", "id"],
+          },
         ),
-        pagedRows("theatre_sessions", "id,specialty_id", { order: ["session_date", "id"] }),
-        pagedRows("specialties", "id,name", { order: ["id"] }),
+        pagedRows("theatre_sessions", "id,specialty_id", {
+          filter: (q) => q.gte("session_date", period.start).lte("session_date", period.end),
+          order: ["session_date", "id"],
+        }),
       ]);
       if (profRes.error) throw profRes.error;
       if (rotaRes.error) throw rotaRes.error;
       if (tsRes.error) throw tsRes.error;
-      if (specRes.error) throw specRes.error;
+
       const tsById = new Map<string, string | null>();
       for (const t of tsRes.data ?? []) tsById.set(t.id, t.specialty_id);
-      const specById = new Map<string, string>();
-      for (const s of specRes.data ?? []) specById.set(s.id, s.name);
+
       const rows: AllocRotaRow[] = (rotaRes.data ?? [])
         .filter((r) => r.staff_id)
         .map((r) => ({
@@ -73,7 +79,7 @@ function AllocationFairnessPage() {
           role_on_list: r.role_on_list,
           specialty_id: r.theatre_session_id ? (tsById.get(r.theatre_session_id) ?? null) : null,
         }));
-      return { rows, profiles: profRes.data ?? [], specById };
+      return { rows, profiles: profRes.data ?? [] };
     },
   });
 
@@ -101,7 +107,10 @@ function AllocationFairnessPage() {
     <div className="space-y-6">
       <PageHeader
         title="Allocation fairness"
-        description="Rolling 12 months. Higher list-type Gini = more skewed exposure across specialties. Weekend and on-call shares are per-doctor totals."
+        description={
+          period.label +
+          " · Allocation by rostered session. A higher Gini indicates a less even distribution. Weekend and on-call shares refer to individual schedules."
+        }
       />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Doctors with rota (12m)" value={view.rows.length} icon={Scale} />

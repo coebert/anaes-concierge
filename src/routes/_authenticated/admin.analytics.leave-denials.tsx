@@ -1,3 +1,5 @@
+import { useLondonToday } from "@/hooks/use-london-today";
+import { reportPeriod } from "@/features/analytics/report-period";
 import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { QueryErrorNotice } from "@/components/query-state-notice";
 import { pagedRows } from "@/lib/paged-select";
@@ -28,31 +30,39 @@ export const Route = createFileRoute("/_authenticated/admin/analytics/leave-deni
 
 function DenialsPage() {
   const { hasRole, loading } = useAuth();
+  const today = useLondonToday();
+  const period = useMemo(() => reportPeriod(today, "year"), [today]);
   const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ["admin-analytics-denials"],
+    queryKey: ["admin-analytics-denials", today],
+    enabled: !loading && hasRole("admin"),
     queryFn: async () => {
-      const since = new Date();
-      since.setUTCFullYear(since.getUTCFullYear() - 1);
       const [lrRes, profRes] = await Promise.all([
         pagedRows("leave_requests", "staff_id,status,decided_at,decision_notes", {
-          filter: (q) => q.gte("decided_at", since.toISOString()).eq("status", "rejected"),
-          order: ["start_date", "id"],
+          filter: (q) =>
+            q
+              .gte("decided_at", period.from)
+              .lt("decided_at", period.until)
+              .eq("status", "rejected"),
+          order: ["decided_at", "id"],
         }),
         pagedRows("profiles", "id,grade", { order: ["id"] }),
       ]);
       if (lrRes.error) throw lrRes.error;
       if (profRes.error) throw profRes.error;
       const gradeById = new Map((profRes.data ?? []).map((p) => [p.id, p.grade]));
-      return (lrRes.data ?? []).map((r) => ({
-        status: r.status,
-        decided_at: r.decided_at,
-        decision_notes: r.decision_notes,
-        grade: r.staff_id ? (gradeById.get(r.staff_id) ?? null) : null,
-      }));
+      // Keep free text out of the query cache.
+      return computeDenials(
+        (lrRes.data ?? []).map((r) => ({
+          status: r.status,
+          decided_at: r.decided_at,
+          decision_notes: r.decision_notes,
+          grade: r.staff_id ? (gradeById.get(r.staff_id) ?? null) : null,
+        })),
+      );
     },
   });
 
-  const agg = useMemo(() => (data ? computeDenials(data) : null), [data]);
+  const agg = data;
 
   if (loading) return <PageLoading />;
   if (!hasRole("admin")) return <Navigate to="/" />;
@@ -64,7 +74,10 @@ function DenialsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Leave denials — reason taxonomy"
-        description="Rolling 12 months. Reasons are inferred from decision-notes keywords; edit rules in features/analytics/analyses.ts to refine."
+        description={
+          period.label +
+          " · Reasons are estimates from words in decision notes. Check the original decision before interpreting a pattern."
+        }
       />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <StatCard label="Total denials" value={agg.total} icon={XCircle} />
