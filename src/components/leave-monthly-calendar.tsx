@@ -9,7 +9,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ChevronLeft, ChevronRight, CalendarDays, Search } from "lucide-react";
-import { cn, formatDateWithWeekdayGB } from "@/lib/utils";
+import { cn, formatDateWithWeekdayGB, formatMonthYearGB } from "@/lib/utils";
 import { gradeLabel } from "@/features/leave/tabs/shared";
 import { matchesName } from "@/features/leave/department-leave";
 import type { ForecastDay } from "@/features/audit/leave-forecast";
@@ -171,11 +171,7 @@ export function LeaveMonthlyCalendar({
   description,
   notice,
 }: Props) {
-  const title = new Date(month + "T12:00:00Z").toLocaleDateString("en-GB", {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+  const title = formatMonthYearGB(new Date(month + "T12:00:00Z"), "UTC");
   return (
     <Card className="min-w-0">
       <CardHeader className="space-y-2 p-3 sm:p-5">
