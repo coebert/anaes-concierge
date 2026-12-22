@@ -27,6 +27,8 @@ import {
   type Shift,
   type ShiftEntry,
 } from "@/features/duties/daily-lists";
+import { nightReports } from "@/features/duties/night-roles";
+import { DailyNightRoles } from "@/components/night-roles";
 import { dayAssignments } from "@/features/duties/day-assignments";
 import { addDaysIso, isValidIsoDate } from "@/features/leave/leave-count";
 import { cn, formatDateWithWeekdayGB, formatShortDayMonthGB } from "@/lib/utils";
@@ -41,7 +43,8 @@ export function TodayInHospital({ clock }: { clock: ReturnType<typeof dashboardC
   const previous = addDaysIso(date, -1);
   const next = addDaysIso(date, 1);
   const isToday = date === clock.today;
-  const start = late ? previous : date;
+  const handover = isToday && clock.morning;
+  const start = late || handover ? previous : date;
   const queryClient = useQueryClient();
   const listStaff = useServerFn(listActiveStaffSafe);
   const rota = useQuery(dayAssignments(date));
@@ -68,6 +71,10 @@ export function TodayInHospital({ clock }: { clock: ReturnType<typeof dashboardC
     void order;
     return dailyLists(rota.data ?? [], staff.data ?? [], date, search);
   }, [rota.data, staff.data, date, search, order]);
+  const roleRows = useMemo(() => {
+    const dates = handover ? [previous, date] : late ? [date, previous] : [date];
+    return nightReports(dates, rota.data ?? [], new Map((staff.data ?? []).map((p) => [p.id, p])));
+  }, [rota.data, staff.data, previous, date, late, handover]);
   const day: Shift[] = ["am", "pm"];
   const night: Shift[] =
     isToday && clock.morning ? ["handover", "eve", "night"] : ["eve", "night", "handover"];
@@ -228,6 +235,7 @@ export function TodayInHospital({ clock }: { clock: ReturnType<typeof dashboardC
           </div>
         </div>
         <RotaWeekEvidence start={start} end={date} />
+        {ready && !rota.error && !staff.error && <DailyNightRoles nights={roleRows} date={date} />}
       </CardHeader>
       <CardContent className="space-y-3 p-4 pt-0 sm:p-5 sm:pt-0">
         {(rota.error || staff.error) && (

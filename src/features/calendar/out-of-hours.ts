@@ -1,3 +1,4 @@
+import { nightReports, roleSearchTerm } from "@/features/duties/night-roles";
 import { dutyName, type Slot, slotNames } from "@/features/duties/display";
 
 type Row = { staff_id: string; session_date: string; duty_type: string; session: Slot };
@@ -37,10 +38,11 @@ export function outOfHoursRows(
     group.set(row.staff_id + ":" + row.duty_type, row);
     slots.set(key, group);
   }
+  const nights = nightReports(dates, assignments, staff);
   return (["eve", "night"] as const).map((slot) => ({
     slot,
     label: slotNames[slot],
-    cells: dates.map((date) => {
+    cells: dates.map((date, index) => {
       const key = slot + "-" + date;
       const people = Array.from(slots.get(key)?.values() ?? [])
         .map((row) => {
@@ -60,7 +62,10 @@ export function outOfHoursRows(
         key,
         date,
         staff: people,
-        parts: people.map((p) => [slotNames[slot], p.tag, dutyName(p.duty), p.fullName].join(" ")),
+        night: slot === "night" ? nights[index] : null,
+        parts: people.map((p) =>
+          [slotNames[slot], p.tag, dutyName(p.duty), roleSearchTerm(p.duty), p.fullName].join(" "),
+        ),
       };
     }),
   }));

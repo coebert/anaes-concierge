@@ -2,6 +2,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { buildSearchTokens, cellMatchesSearch } from "@/lib/calendar-search";
 import { compareBySurname } from "@/lib/name-sort";
 import { londonDateISO, londonHourOfDay } from "@/lib/utils";
+import { roleSearchTerm } from "./night-roles";
 import { dutyName, entriesForDate, slotNames, type Slot } from "./display";
 
 type Tables = Database["public"]["Tables"];
@@ -32,7 +33,12 @@ type DirectoryEntry = Omit<DayStaff, "full_name"> & { full_name: string | null }
 
 export function dashboardClock(now = new Date()) {
   const hour = londonHourOfDay(now);
-  return { today: londonDateISO(now), late: hour < 8 || hour >= 17, morning: hour < 8 };
+  // The day view starts at 08:00. Keep the previous night visible through the 08:30 handover (London and UTC share minutes).
+  return {
+    today: londonDateISO(now),
+    late: hour < 8 || hour >= 17,
+    morning: hour < 8 || (hour === 8 && now.getUTCMinutes() < 30),
+  };
 }
 
 const excluded = new Set(["spa", "admin", "non_clinical", "teaching"]);
@@ -81,6 +87,7 @@ export function dailyLists(
         person?.training_level,
         person?.grade,
         duty,
+        roleSearchTerm(a.duty_type),
         theatre,
         theatre?.replaceAll("-", " "),
         newHall ? "NHH New Hall" : null,
