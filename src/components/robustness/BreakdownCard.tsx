@@ -51,7 +51,13 @@ const METRIC_META: Record<MetricKey, { label: string; chipClass: string; explain
 
 const CATEGORY_META: Record<
   StaffStatusCategory,
-  { label: string; tone: string; iconName: IconName; order: number; metric: MetricKey }
+  {
+    label: string;
+    tone: string;
+    iconName: IconName;
+    order: number;
+    metric: MetricKey;
+  }
 > = {
   free_consultant: {
     label: "Free consultants (solo-capable)",
@@ -194,7 +200,7 @@ export function BreakdownCard({
 
   return (
     <TooltipProvider>
-      <Card>
+      <Card className="min-w-0 [overflow-wrap:anywhere]">
         <CardHeader>
           <CardTitle className="text-base">{label}</CardTitle>
           <CardDescription>
@@ -274,12 +280,14 @@ export function BreakdownCard({
                             entryBorder,
                           )}
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="flex items-center gap-1.5">
+                          <div className="flex min-w-0 flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2">
+                            <span className="flex min-w-0 flex-wrap items-center gap-1.5">
                               <span className="font-medium text-sm">{p.staffName}</span>
                               <GradeBadge grade={p.grade} trainingLevel={p.trainingLevel} />
                             </span>
-                            <span className="text-right text-muted-foreground">{p.reason}</span>
+                            <span className="min-w-0 text-muted-foreground sm:text-right">
+                              {p.reason}
+                            </span>
                           </div>
                           {p.trainingNote ? <TrainingNoteBadge note={p.trainingNote} /> : null}
                         </li>

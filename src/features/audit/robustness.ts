@@ -1,3 +1,11 @@
+import {
+  fixedDayOff,
+  indexStaffingLeave,
+  halfAbsences,
+  conflictingHalf,
+  leaveDescription,
+  type StaffingLeave,
+} from "./staffing-leave";
 import { compareBySurname } from "@/lib/name-sort";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRowsPaged, idKey, rotaAssignmentKey, type PaginateOptions } from "./paginate";
@@ -265,7 +273,40 @@ export async function computeRobustness(
   totalStaffByGrade: Record<Grade, number>;
   poolRulesSource: PoolRulesSource;
 }> {
-  const requireRosterEvidence = options.requireRosterEvidence ?? true;
+  const { days, totalStaffByGrade, poolRulesSource } = await computeCoverageModel(
+    rangeStart,
+    rangeEnd,
+    extraAbsences,
+    options,
+  );
+  return { days, totalStaffByGrade, poolRulesSource };
+}
+
+type ListAssignment = {
+  staff_id: string;
+  session_date: string;
+  session: string;
+  duty_type: string;
+  theatre_session_id: string | null;
+};
+
+// A single dataset and eligibility decision for both capacity and list coverage.
+async function computeCoverageModel(
+  rangeStart: string,
+  rangeEnd: string,
+  extraAbsences: ExtraAbsence[],
+  options: RobustnessOptions,
+) {
+  return calculateCoverageModel(
+    await loadCoverageInputs(rangeStart, rangeEnd),
+    rangeStart,
+    rangeEnd,
+    extraAbsences,
+    options,
+  );
+}
+
+async function loadCoverageInputs(rangeStart: string, rangeEnd: string) {
   const poolSets = await loadDutyPoolSets();
 
   const [profiles, leave, theatreSessionsRaw, assignments, specialtiesAll] = await Promise.all([
@@ -284,27 +325,21 @@ export async function computeRobustness(
           .range(from, to),
       { rowKey: idKey, label: "robustness.profiles" },
     ),
-    fetchAllRows<{
-      staff_id: string;
-      start_date: string;
-      end_date: string;
-      status: string;
-    }>(
+    fetchAllRows<StaffingLeave>(
       (from, to) =>
         supabase
           .from("leave_requests")
-          .select("staff_id, start_date, end_date, status")
+          .select("id, staff_id, start_date, end_date, status, half_day_start, half_day_end")
           .eq("status", "approved")
           .lte("start_date", rangeEnd)
           .gte("end_date", rangeStart)
           .order("staff_id", { ascending: true })
           .order("start_date", { ascending: true })
           .order("end_date", { ascending: true })
+          .order("id", { ascending: true })
           .range(from, to),
-      {
-        rowKey: (r) => `${r.staff_id}|${r.start_date}|${r.end_date}`,
-        label: "robustness.leave_requests",
-      },
+      // The index unions sessions after paging. Separate requests may have identical dates.
+      { label: "robustness.leave_requests" },
     ),
     fetchAllRows<{
       id: string;
@@ -369,6 +404,33 @@ export async function computeRobustness(
         .range(from, to),
     { rowKey: idKey, label: "robustness.inactive_theatres" },
   );
+  return {
+    profiles,
+    leave,
+    theatreSessionsRaw,
+    assignments,
+    specialtiesAll,
+    inactiveTheatreRows,
+    poolSets,
+  };
+}
+
+function calculateCoverageModel(
+  {
+    profiles,
+    leave,
+    theatreSessionsRaw,
+    assignments,
+    specialtiesAll,
+    inactiveTheatreRows,
+    poolSets,
+  }: Awaited<ReturnType<typeof loadCoverageInputs>>,
+  rangeStart: string,
+  rangeEnd: string,
+  extraAbsences: ExtraAbsence[],
+  options: RobustnessOptions,
+) {
+  const requireRosterEvidence = options.requireRosterEvidence ?? true;
   const inactiveTheatreIds = new Set(inactiveTheatreRows.map((t) => t.id));
 
   const emergencySpecialtyIds = new Set(
@@ -402,17 +464,52 @@ export async function computeRobustness(
     totalStaffByGrade[g] = (totalStaffByGrade[g] ?? 0) + 1;
   }
 
-  // staff_id -> set of dates on approved leave
-  const leaveByDate = new Map<string, Set<string>>();
-  for (const l of leave) {
-    const from = new Date((l.start_date < rangeStart ? rangeStart : l.start_date) + "T00:00:00Z");
-    const to = new Date((l.end_date > rangeEnd ? rangeEnd : l.end_date) + "T00:00:00Z");
-    for (let d = new Date(from); d <= to; d.setUTCDate(d.getUTCDate() + 1)) {
-      const iso = d.toISOString().slice(0, 10);
-      const set = leaveByDate.get(iso) ?? new Set();
-      set.add(l.staff_id);
-      leaveByDate.set(iso, set);
-    }
+  const leaveByDate = indexStaffingLeave(leave, rangeStart, rangeEnd);
+
+  // Hypothetical absences
+  const extraStaffOff = new Set<string>();
+  const extraByGrade: Record<Grade, number> = {
+    consultant: 0,
+    sas: 0,
+    trainee: 0,
+    unknown: 0,
+  };
+  for (const x of extraAbsences) {
+    if (x.staffId) extraStaffOff.add(x.staffId);
+    else if (x.grade) extraByGrade[x.grade] = (extraByGrade[x.grade] ?? 0) + (x.count ?? 1);
+  }
+
+  const profilesById = new Map(staff.map((p) => [p.id, p]));
+  const plannedById = new Map(theatreSessions.map((t) => [t.id, t]));
+  const coverageBySession = new Map<string, { hasSolo: boolean; hasSupervised: boolean }>();
+  const isList = (a: ListAssignment) =>
+    a.duty_type === "theatre" || poolSets.clinicalList.has(a.duty_type);
+
+  function absenceConflict(a: ListAssignment): string | undefined {
+    const p = profilesById.get(a.staff_id);
+    if (!p) return "No active staff profile";
+    if (conflictingHalf(leaveByDate, a.session_date, a.staff_id, a.session))
+      return "Overlaps approved leave";
+    if (fixedDayOff(p.ltft_days_off, new Date(a.session_date + "T00:00:00Z").getUTCDay()))
+      return "Fixed LTFT non-working day";
+    if (extraStaffOff.has(a.staff_id)) return "Absent in this scenario";
+  }
+
+  function coverageConflict(a: ListAssignment): string | undefined {
+    const absence = absenceConflict(a);
+    if (absence) return absence;
+    const target = a.theatre_session_id && plannedById.get(a.theatre_session_id);
+    if (
+      !target ||
+      target.session_date !== a.session_date ||
+      target.session !== a.session ||
+      (a.session !== "am" && a.session !== "pm")
+    )
+      return "Assignment does not match this list's date and session";
+    const profile = profilesById.get(a.staff_id);
+    if (!isList(a)) return "Not a planned-list duty";
+    if (profile?.grade !== "consultant" && profile?.grade !== "trainee" && profile?.grade !== "sas")
+      return "Staff grade not verified";
   }
 
   // theatre lists requiring cover per date (emergency / CEPOD already removed)
@@ -451,26 +548,33 @@ export async function computeRobustness(
       continue;
     }
 
-    // Any non-emergency assignment is evidence this person is at work today.
+    // Absence overrides conflicting recorded duties, including theatre coverage.
+    // A conflicting row alone cannot establish availability in the opposite half.
+    if (absenceConflict(a)) continue;
+
     const wt = workingToday.get(date) ?? new Set<string>();
     wt.add(sid);
     workingToday.set(date, wt);
 
-    if (dt === "theatre" && a.theatre_session_id && (sess === "am" || sess === "pm")) {
+    const isClinicalList = isList(a);
+    if (
+      isClinicalList &&
+      a.theatre_session_id &&
+      (sess === "am" || sess === "pm") &&
+      !coverageConflict(a)
+    ) {
       const cur = filledMap.get(date) ?? { am: new Set<string>(), pm: new Set<string>() };
-      (sess === "am" ? cur.am : cur.pm).add(a.theatre_session_id);
+      cur[sess].add(a.theatre_session_id);
       filledMap.set(date, cur);
-    }
 
-    // Anyone on a configured clinical-list duty (e.g. theatre, POAC, pain
-    // clinic, future activities) for a specific half-day is removed from
-    // that half's pool.
-    const isClinicalList = poolSets.clinicalList.has(dt);
-
-    if (isClinicalList && a.theatre_session_id && (sess === "am" || sess === "pm")) {
-      const cur = filledMap.get(date) ?? { am: new Set<string>(), pm: new Set<string>() };
-      (sess === "am" ? cur.am : cur.pm).add(a.theatre_session_id as string);
-      filledMap.set(date, cur);
+      const profile = profilesById.get(sid)!;
+      const coverage = coverageBySession.get(a.theatre_session_id) ?? {
+        hasSolo: false,
+        hasSupervised: false,
+      };
+      if (isSoloCapable(profile.grade, profile.training_level)) coverage.hasSolo = true;
+      else coverage.hasSupervised = true;
+      coverageBySession.set(a.theatre_session_id, coverage);
     }
 
     if (poolSets.unavailable.has(dt)) {
@@ -482,7 +586,7 @@ export async function computeRobustness(
       const sm = staffStateByDateSession.get(key) ?? new Map<string, AsnState>();
       // SPA-style flex only flags the specific half-day it covers
       if (sess === "am" || sess === "pm") {
-        sm.set(sid, "spa");
+        if (sm.get(sid) !== "theatre") sm.set(sid, "spa");
         staffStateByDateSession.set(key, sm);
         const set = dailySpa.get(`${date}|${sess}`) ?? new Set<string>();
         set.add(sid);
@@ -496,28 +600,16 @@ export async function computeRobustness(
     }
   }
 
-  // Hypothetical absences
-  const extraStaffOff = new Set<string>();
-  const extraByGrade: Record<Grade, number> = {
-    consultant: 0,
-    sas: 0,
-    trainee: 0,
-    unknown: 0,
-  };
-  for (const x of extraAbsences) {
-    if (x.staffId) extraStaffOff.add(x.staffId);
-    else if (x.grade) extraByGrade[x.grade] = (extraByGrade[x.grade] ?? 0) + (x.count ?? 1);
-  }
-
   const days: DayCapacity[] = [];
   for (const date of eachWeekday(rangeStart, rangeEnd)) {
     const dow = new Date(date + "T00:00:00Z").getUTCDay();
-    const offToday = leaveByDate.get(date) ?? new Set<string>();
     const otherDutyToday = dailyUnavailable.get(date) ?? new Set<string>();
     const rosteredToday = workingToday.get(date) ?? new Set<string>();
 
     const mkHalf = (req: number, half: SessionHalf): HalfDayCapacity => {
       const halfKey = `${date}|${half}`;
+      const offThisHalf = halfAbsences(leaveByDate, date, half);
+      for (const id of extraStaffOff) offThisHalf.add(id);
       const spaThisHalf = dailySpa.get(halfKey) ?? new Set<string>();
       const stateThisHalf = staffStateByDateSession.get(halfKey) ?? new Map<string, AsnState>();
       let consultants = 0,
@@ -528,9 +620,8 @@ export async function computeRobustness(
       const extraRemainingByGrade: Record<Grade, number> = { ...extraByGrade };
 
       for (const s of staff) {
-        if (offToday.has(s.id)) continue;
-        if (extraStaffOff.has(s.id)) continue;
-        if ((s.ltft_days_off ?? []).includes(dow)) continue;
+        if (offThisHalf.has(s.id)) continue;
+        if (fixedDayOff(s.ltft_days_off, dow)) continue;
         if (otherDutyToday.has(s.id)) continue;
         // Only count staff who have evidence of being rostered to work today.
         // CLWRota records a row for every working slot, so no rows = not on
@@ -538,7 +629,7 @@ export async function computeRobustness(
         if (requireRosterEvidence && !rosteredToday.has(s.id)) continue;
 
         const grade = (s.grade as Grade) ?? "unknown";
-        const isSpa = spaThisHalf.has(s.id);
+        const isSpa = spaThisHalf.has(s.id) && stateThisHalf.get(s.id) !== "theatre";
         // Anyone already on a clinical list this half-day (theatre/POAC/
         // pain clinic — any theatre_session) is NOT free to redeploy.
         const onClinicalList = stateThisHalf.get(s.id) === "theatre";
@@ -566,7 +657,7 @@ export async function computeRobustness(
       seniorTrainees = sub(seniorTrainees, traineeKnockdown - fromJuniors);
 
       const onLeaveCount =
-        offToday.size + extraStaffOff.size + Object.values(extraByGrade).reduce((a, b) => a + b, 0);
+        offThisHalf.size + Object.values(extraByGrade).reduce((a, b) => a + b, 0);
 
       const filledCount = filledMap.get(date)?.[half]?.size ?? 0;
       const unfilled = Math.max(0, req - filledCount);
@@ -593,7 +684,17 @@ export async function computeRobustness(
     });
   }
 
-  return { days, totalStaffByGrade, poolRulesSource: poolSets.source };
+  return {
+    days,
+    totalStaffByGrade,
+    poolRulesSource: poolSets.source,
+    theatreSessions,
+    coverageBySession,
+    coverageConflict,
+    absenceConflict,
+    isList,
+    poolSets,
+  };
 }
 
 /* --------------------------------------------------------------------------
@@ -606,7 +707,7 @@ export interface HalfDayListCoverage {
   soloCapable: number;
   /** Filled lists with only junior trainees / SAS (no solo-capable staff). */
   supervised: number;
-  /** Lists with no assignments at all. */
+  /** Planned lists with no eligible recorded assignment. */
   unfilled: number;
   /** Whether the half-day is classified as spa_required. */
   spaNeeded: boolean;
@@ -624,121 +725,43 @@ export async function computeListCoverage(
   rangeEnd: string,
   options: RobustnessOptions = {},
 ): Promise<DayListCoverage[]> {
-  const [sessionsRaw, specialtiesAll, inactiveTheatreRows] = await Promise.all([
-    fetchAllRows<{
-      id: string;
-      session_date: string;
-      session: string;
-      specialty_id: string | null;
-      surgical_consultant: string | null;
-      theatre_id: string | null;
-    }>(
-      (from, to) =>
-        supabase
-          .from("theatre_sessions")
-          .select("id, session_date, session, specialty_id, surgical_consultant, theatre_id")
-          .gte("session_date", rangeStart)
-          .lte("session_date", rangeEnd)
-          .order("id", { ascending: true })
-          .range(from, to),
-      { rowKey: idKey, label: "list-coverage.theatre_sessions" },
-    ),
-    fetchAllRows<{ id: string; name: string }>(
-      (from, to) =>
-        supabase
-          .from("specialties")
-          .select("id, name")
-          .order("id", { ascending: true })
-          .range(from, to),
-      { rowKey: idKey, label: "list-coverage.specialties" },
-    ),
-    fetchAllRows<{ id: string }>(
-      (from, to) =>
-        supabase
-          .from("theatres")
-          .select("id")
-          .eq("active", false)
-          .order("id", { ascending: true })
-          .range(from, to),
-      { rowKey: idKey, label: "list-coverage.inactive_theatres" },
-    ),
-  ]);
+  return buildListCoverage(await computeCoverageModel(rangeStart, rangeEnd, [], options));
+}
 
-  const emergencySpecialtyIds = new Set(
-    specialtiesAll.filter((s) => /emergenc|cepod/i.test(s.name ?? "")).map((s) => s.id),
-  );
-  const inactiveTheatreIds = new Set(
-    (inactiveTheatreRows as Array<{ id: string }>).map((t) => t.id),
-  );
-  const sessions = sessionsRaw.filter(
-    (t) =>
-      !isEmergencyTheatreSession(t, emergencySpecialtyIds) &&
-      !(t.theatre_id && inactiveTheatreIds.has(t.theatre_id)),
-  );
+export async function computeCoverageReport(
+  rangeStart: string,
+  rangeEnd: string,
+  options: RobustnessOptions = {},
+) {
+  const model = await computeCoverageModel(rangeStart, rangeEnd, [], options);
+  return {
+    days: model.days,
+    listCoverage: buildListCoverage(model),
+    totalStaffByGrade: model.totalStaffByGrade,
+    poolRulesSource: model.poolRulesSource,
+  };
+}
 
-  const tsIds = sessions.map((s) => s.id);
+// Compare two scenarios over the same input snapshot, not two independent reads.
+export async function computeRobustnessComparison(
+  rangeStart: string,
+  rangeEnd: string,
+  extraAbsences: ExtraAbsence[],
+  options: RobustnessOptions = {},
+) {
+  const inputs = await loadCoverageInputs(rangeStart, rangeEnd);
+  return {
+    base: calculateCoverageModel(inputs, rangeStart, rangeEnd, [], options).days,
+    scenario: calculateCoverageModel(inputs, rangeStart, rangeEnd, extraAbsences, options).days,
+  };
+}
 
-  const asns: Array<{
-    theatre_session_id: string;
-    session_date: string;
-    session: string;
-    profiles: { grade: string | null; training_level: string | null };
-  }> = [];
-
-  if (tsIds.length > 0) {
-    // `.in()` URL-encoded list is bounded by URL length; chunk to be safe.
-    const CHUNK = 200;
-    for (let i = 0; i < tsIds.length; i += CHUNK) {
-      const slice = tsIds.slice(i, i + CHUNK);
-      const rows = await fetchAllRows<(typeof asns)[number]>(
-        (from, to) =>
-          supabase
-            .from("rota_assignments")
-            .select(
-              `theatre_session_id, session_date, session, profiles!rota_assignments_staff_id_fkey!inner(grade, training_level)`,
-            )
-            .in("theatre_session_id", slice)
-            .eq("duty_type", "theatre")
-            .order("id", { ascending: true })
-            .range(from, to) as unknown as PromiseLike<{
-            data: (typeof asns)[number][] | null;
-            error: unknown;
-          }>,
-      );
-      asns.push(...rows);
-    }
-  }
-
-  // Map theatre_session_id -> set of assigned staff grades/levels
-  const coverageBySession = new Map<string, { hasSolo: boolean; hasSupervised: boolean }>();
-  for (const a of asns) {
-    const tsId = a.theatre_session_id;
-    const cur = coverageBySession.get(tsId) ?? {
-      hasSolo: false,
-      hasSupervised: false,
-    };
-    const grade = a.profiles.grade;
-    const level = a.profiles.training_level;
-    if (isSoloCapable(grade, level)) {
-      cur.hasSolo = true;
-    } else if (grade === "trainee" || grade === "sas") {
-      cur.hasSupervised = true;
-    }
-    coverageBySession.set(tsId, cur);
-  }
-
-  // Also need SPA-needed flags from robustness
-  const { days } = await computeRobustness(rangeStart, rangeEnd, [], options);
-
-  // Build per-date required totals
-  const requiredMap = new Map<string, { am: number; pm: number }>();
-  for (const s of sessions ?? []) {
-    const r = requiredMap.get(s.session_date as string) ?? { am: 0, pm: 0 };
-    const half = s.session as string;
-    if (half === "am") r.am += 1;
-    if (half === "pm") r.pm += 1;
-    requiredMap.set(s.session_date as string, r);
-  }
+function buildListCoverage({
+  theatreSessions: sessions,
+  coverageBySession,
+  days,
+}: ReturnType<typeof calculateCoverageModel>): DayListCoverage[] {
+  const dayByDate = new Map(days.map((day) => [day.date, day]));
 
   // Group sessions by date + session
   const sessionIdsByHalf = new Map<string, Set<string>>();
@@ -750,9 +773,8 @@ export async function computeListCoverage(
   }
 
   const out: DayListCoverage[] = [];
-  for (const date of eachWeekday(rangeStart, rangeEnd)) {
-    const dow = new Date(date + "T00:00:00Z").getUTCDay();
-    const dayRobust = days.find((d) => d.date === date);
+  for (const { date, dow } of days) {
+    const dayRobust = dayByDate.get(date);
 
     const mkHalf = (half: SessionHalf): HalfDayListCoverage => {
       const halfKey = `${date}|${half}`;
@@ -810,6 +832,7 @@ export interface DayDetailSession {
     role: string;
     grade: Grade;
     trainingLevel: string | null;
+    coverageConflict?: string;
   }>;
   unfilled: boolean;
   /** Emergency / CEPOD list — covered by on-call, not part of planned demand. */
@@ -824,6 +847,7 @@ export interface PersonRef {
 }
 
 export interface LeaveDetail extends PersonRef {
+  period: string;
   type: string;
   status: string;
 }
@@ -882,9 +906,6 @@ export interface DayDetail {
 }
 
 export async function loadDayDetail(date: string): Promise<DayDetail> {
-  const { days } = await computeRobustness(date, date);
-  const day = days[0];
-
   const poolSets = await loadDutyPoolSets();
 
   // Every read below fails loudly (the page shows Retry) — an ignored error
@@ -904,7 +925,7 @@ export async function loadDayDetail(date: string): Promise<DayDetail> {
     ltft_days_off: number[] | null;
     active: boolean;
   };
-  type LeaveRow = { id: string; staff_id: string; type: string; status: string };
+  type LeaveRow = StaffingLeave & { id: string; type: string };
   type AsnRow = {
     id: string;
     staff_id: string;
@@ -946,7 +967,7 @@ export async function loadDayDetail(date: string): Promise<DayDetail> {
       (from, to) =>
         supabase
           .from("leave_requests")
-          .select("id, staff_id, type, status")
+          .select("id, staff_id, type, status, start_date, end_date, half_day_start, half_day_end")
           .eq("status", "approved")
           .lte("start_date", date)
           .gte("end_date", date)
@@ -998,7 +1019,10 @@ export async function loadDayDetail(date: string): Promise<DayDetail> {
               .select(cols)
               .in("id", slice)
               .order("id", { ascending: true })
-              .range(from, to) as unknown as PromiseLike<{ data: T[] | null; error: unknown }>,
+              .range(from, to) as unknown as PromiseLike<{
+              data: T[] | null;
+              error: unknown;
+            }>,
           { rowKey: idKey, label: `day-detail.${table}` },
         )),
       );
@@ -1013,6 +1037,23 @@ export async function loadDayDetail(date: string): Promise<DayDetail> {
     ),
     byIds<{ id: string; name: string }>("specialties", "id, name", specialtyIds),
   ]);
+
+  const model = calculateCoverageModel(
+    {
+      profiles,
+      leave,
+      theatreSessionsRaw: theatreSessions.map((t) => ({ ...t, session_date: date })),
+      assignments: assignments.map((a) => ({ ...a, session_date: date })),
+      specialtiesAll: specialties,
+      inactiveTheatreRows: theatres.filter((t) => t.active === false),
+      poolSets,
+    },
+    date,
+    date,
+    [],
+    {},
+  );
+  const day = model.days[0];
 
   const theatreNameById = new Map((theatres ?? []).map((t) => [t.id, t.name]));
   const inactiveTheatreIds = new Set(
@@ -1032,10 +1073,12 @@ export async function loadDayDetail(date: string): Promise<DayDetail> {
   );
   // Roster evidence (same gate as computeRobustness): any non-emergency
   // assignment today means the person is on duty.
+  const indexedLeave = indexStaffingLeave(leave, date, date);
+  const dayLeave = indexedLeave.get(date);
   const rosteredToday = new Set<string>();
   for (const a of assignments) {
     if (a.theatre_session_id && emergencySessionIdsDay.has(a.theatre_session_id)) continue;
-    rosteredToday.add(a.staff_id);
+    if (!model.absenceConflict({ ...a, session_date: date })) rosteredToday.add(a.staff_id);
   }
 
   const profById = new Map(
@@ -1062,7 +1105,13 @@ export async function loadDayDetail(date: string): Promise<DayDetail> {
 
   const asnByTheatreSession = new Map<
     string,
-    Array<{ staffName: string; role: string; grade: Grade; trainingLevel: string | null }>
+    Array<{
+      staffName: string;
+      role: string;
+      grade: Grade;
+      trainingLevel: string | null;
+      coverageConflict?: string;
+    }>
   >();
   const otherDutyMap = new Map<string, OtherDutyDetail>(); // dedupe by staff
   const spa = { am: [] as OtherDutyDetail[], pm: [] as OtherDutyDetail[] };
@@ -1072,7 +1121,7 @@ export async function loadDayDetail(date: string): Promise<DayDetail> {
     const dt = a.duty_type as string;
     const sess = a.session as string;
 
-    if (dt === "theatre" && a.theatre_session_id) {
+    if (model.isList({ ...a, session_date: date }) && a.theatre_session_id) {
       const prof = profById.get(sid);
       const arr = asnByTheatreSession.get(a.theatre_session_id as string) ?? [];
       arr.push({
@@ -1080,19 +1129,34 @@ export async function loadDayDetail(date: string): Promise<DayDetail> {
         role: a.role_on_list as string,
         grade: prof?.grade ?? "unknown",
         trainingLevel: prof?.training_level ?? null,
+        coverageConflict: emergencySessionIdsDay.has(a.theatre_session_id)
+          ? undefined
+          : model.coverageConflict({ ...a, session_date: date }),
       });
       asnByTheatreSession.set(a.theatre_session_id as string, arr);
-    } else if (poolSets.unavailable.has(dt)) {
-      otherDutyMap.set(sid + "|" + dt, { ...mkRef(sid), duty: dt, session: sess });
+    } else if (
+      !model.absenceConflict({ ...a, session_date: date }) &&
+      poolSets.unavailable.has(dt)
+    ) {
+      otherDutyMap.set(sid + "|" + dt, {
+        ...mkRef(sid),
+        duty: dt,
+        session: sess,
+      });
     } else if (poolSets.flex.has(dt) && (sess === "am" || sess === "pm")) {
       const ref = mkRef(sid);
       if ((profById.get(sid)?.grade ?? "unknown") === "consultant") {
-        (sess === "am" ? spa.am : spa.pm).push({ ...ref, duty: dt, session: sess });
+        (sess === "am" ? spa.am : spa.pm).push({
+          ...ref,
+          duty: dt,
+          session: sess,
+        });
       }
     }
   }
 
   const sessions: DayDetailSession[] = ts
+    .filter((t) => t.session === "am" || t.session === "pm")
     .map((t) => {
       const asns = asnByTheatreSession.get(t.id as string) ?? [];
       return {
@@ -1104,7 +1168,9 @@ export async function loadDayDetail(date: string): Promise<DayDetail> {
           : null,
         surgicalConsultant: (t.surgical_consultant as string | null) ?? null,
         assignments: asns,
-        unfilled: asns.length === 0,
+        unfilled: emergencySessionIdsDay.has(t.id)
+          ? asns.length === 0
+          : !model.coverageBySession.has(t.id),
         emergency: emergencySessionIdsDay.has(t.id),
       };
     })
@@ -1116,17 +1182,15 @@ export async function loadDayDetail(date: string): Promise<DayDetail> {
           : 1,
     );
 
-  const onLeave: LeaveDetail[] = (leave ?? [])
-    .map((l) => ({
-      ...mkRef(l.staff_id as string),
-      type: l.type as string,
-      status: l.status as string,
-    }))
-    .sort((a, b) => compareBySurname(a.staffName, b.staffName));
+  const onLeave: LeaveDetail[] = Array.from(dayLeave ?? [], ([id, parts]) => ({
+    ...mkRef(id),
+    ...leaveDescription(parts),
+    status: "approved",
+  })).sort((a, b) => compareBySurname(a.staffName, b.staffName));
 
   const dow = new Date(date + "T00:00:00Z").getUTCDay();
   const ltftOff: PersonRef[] = [...profById.entries()]
-    .filter(([, p]) => p.ltft_days_off.includes(dow))
+    .filter(([, p]) => fixedDayOff(p.ltft_days_off, dow))
     .map(([id]) => mkRef(id))
     .sort((a, b) => compareBySurname(a.staffName, b.staffName));
 
@@ -1153,7 +1217,11 @@ export async function loadDayDetail(date: string): Promise<DayDetail> {
   // ----- Per-half-day per-staff breakdown -----
   const tsInfoById = new Map<
     string,
-    { theatreName: string; specialty: string | null; specialtyId: string | null }
+    {
+      theatreName: string;
+      specialty: string | null;
+      specialtyId: string | null;
+    }
   >();
   for (const t of ts) {
     tsInfoById.set(t.id as string, {
@@ -1161,11 +1229,6 @@ export async function loadDayDetail(date: string): Promise<DayDetail> {
       specialty: t.specialty_id ? (specialtyNameById.get(t.specialty_id as string) ?? null) : null,
       specialtyId: (t.specialty_id as string | null) ?? null,
     });
-  }
-
-  const leaveTypeByStaff = new Map<string, string>();
-  for (const l of leave ?? []) {
-    leaveTypeByStaff.set(l.staff_id as string, l.type as string);
   }
 
   type HalfAssn =
@@ -1183,6 +1246,7 @@ export async function loadDayDetail(date: string): Promise<DayDetail> {
     const dt = a.duty_type as string;
     const sess = a.session as string;
     if (a.theatre_session_id && emergencySessionIdsDay.has(a.theatre_session_id)) continue;
+    if (model.absenceConflict({ ...a, session_date: date })) continue;
     if (poolSets.unavailable.has(dt)) {
       if (!excludedAllDay.has(sid)) excludedAllDay.set(sid, dt);
       continue;
@@ -1193,7 +1257,7 @@ export async function loadDayDetail(date: string): Promise<DayDetail> {
     // person from the pool whether or not it is linked to a theatre session.
     if (dt === "clinic" && poolSets.clinicalList.has(dt)) {
       halfAssn[half].set(sid, { kind: "clinic" });
-    } else if (poolSets.clinicalList.has(dt)) {
+    } else if (model.isList({ ...a, session_date: date })) {
       halfAssn[half].set(sid, {
         kind: "theatre",
         theatreSessionId: (a.theatre_session_id as string | null) ?? null,
@@ -1305,16 +1369,17 @@ export async function loadDayDetail(date: string): Promise<DayDetail> {
         grade: p.grade,
         trainingLevel: p.training_level,
       };
-      if (leaveTypeByStaff.has(id)) {
+      const off = dayLeave?.get(id)?.[half];
+      if (off?.size) {
         entries.push({
           ...ref,
           category: "on_leave",
-          reason: `${leaveTypeByStaff.get(id)} leave (approved)`,
+          reason: [...off].sort().join(", ") + " leave (approved)",
           countsToSolo: false,
         });
         continue;
       }
-      if (p.ltft_days_off.includes(dow)) {
+      if (fixedDayOff(p.ltft_days_off, dow)) {
         entries.push({
           ...ref,
           category: "ltft_off",
@@ -1330,7 +1395,10 @@ export async function loadDayDetail(date: string): Promise<DayDetail> {
           category: "on_excluded_duty",
           reason: formatDutyLabel(exDuty),
           countsToSolo: false,
-          trainingNote: traineeNote(ref, { kind: "excluded", reason: formatDutyLabel(exDuty) }),
+          trainingNote: traineeNote(ref, {
+            kind: "excluded",
+            reason: formatDutyLabel(exDuty),
+          }),
         });
         continue;
       }
@@ -1392,6 +1460,14 @@ export async function loadDayDetail(date: string): Promise<DayDetail> {
     return { session: half, entries };
   };
 
+  const amBreakdown = buildBreakdown("am");
+  const pmBreakdown = buildBreakdown("pm");
+  for (const group of [amBreakdown, pmBreakdown]) {
+    const eligible = new Set(
+      group.entries.filter((e) => e.category === "on_spa").map((e) => e.staffId),
+    );
+    spa[group.session] = spa[group.session].filter((p) => eligible.has(p.staffId));
+  }
   return {
     date,
     dow,
@@ -1402,8 +1478,8 @@ export async function loadDayDetail(date: string): Promise<DayDetail> {
     consultantsOnSpa: spa,
     am: day?.am ?? empty,
     pm: day?.pm ?? empty,
-    amBreakdown: buildBreakdown("am"),
-    pmBreakdown: buildBreakdown("pm"),
+    amBreakdown,
+    pmBreakdown,
   };
 }
 

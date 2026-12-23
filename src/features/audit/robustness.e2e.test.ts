@@ -257,9 +257,16 @@ describe("computeRobustness — end-to-end pipeline", () => {
           a.theatre_session_id === `ts-${wed}-am-1`
         ),
     );
-    // And shrink the pool so the gap cannot be absorbed by spare capacity.
-    fixture.profiles = (fixture.profiles as Row[]).filter((p) =>
-      ["c1", "c2", "st6-1", "st7-1"].includes(p.id as string),
+    // Remove Wednesday AM spare capacity, not staff profiles (which would
+    // invalidate their genuine assignments on other days). Preserve PM cover.
+    fixture.leave_requests.push(
+      ...["c3", "c4", "c5", "st6-1", "st7-1"].map((id) => ({
+        staff_id: id,
+        start_date: wed,
+        end_date: wed,
+        status: "approved",
+        half_day_end: "am",
+      })),
     );
     // Reassign Wed AM lists 0 and 2 to the remaining consultants so only
     // list 1 is actually unfilled.
