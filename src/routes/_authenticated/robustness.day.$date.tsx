@@ -115,7 +115,8 @@ function DayDetailPage() {
         {totalUnfilled > 0 && (
           <div className="rounded-md border border-warning/40 bg-warning-muted/40 p-3 text-sm dark:bg-amber-950/20">
             <AlertTriangle className="mr-1 inline h-4 w-4 text-warning" />
-            {totalUnfilled} theatre session(s) have no staff assigned yet.
+            {totalUnfilled} theatre session(s) have no eligible recorded cover. Check any
+            conflicting assignments with the rota coordinator.
           </div>
         )}
 
@@ -304,7 +305,7 @@ function HalfSummary({ label, h }: { label: string; h: HalfDayCapacity }) {
             <TooltipContent side="top">
               <p className="max-w-[18rem]">
                 {riskLabel(h.risk)}: {h.soloCapable} solo-capable staff vs {h.unfilled} list(s)
-                still without anyone assigned (of {h.required} planned). Tight means headroom 0–
+                without eligible recorded cover (of {h.required} planned). Tight means headroom 0–
                 {RISK_TIGHT}.
                 {h.consultantsOnSpa > 0 &&
                   ` ${h.consultantsOnSpa} consultant(s) on SPA could be flexed.`}
@@ -330,7 +331,11 @@ function HalfSummary({ label, h }: { label: string; h: HalfDayCapacity }) {
             value={h.soloCapable}
             tooltip={`${COVER_TEXT.soloCapable} Only these can lead a new list alone.`}
           />
-          <Stat label="Unfilled" value={h.unfilled} tooltip="Lists with no staff assigned yet." />
+          <Stat
+            label="Unfilled"
+            value={h.unfilled}
+            tooltip="Planned lists without an eligible recorded anaesthetist. Approved leave, fixed LTFT days and unverified assignments do not count."
+          />
         </div>
         <div className="grid grid-cols-4 gap-2 text-center text-[11px]">
           <Stat
@@ -420,7 +425,7 @@ function SessionsCard({ title, sessions }: { title: string; sessions: DayDetailS
                   </Badge>
                 ) : (
                   <Badge variant="secondary" className="text-[10px]">
-                    {s.assignments.length} assigned
+                    {s.assignments.filter((a) => !a.coverageConflict).length} eligible
                   </Badge>
                 )}
               </div>
@@ -431,12 +436,20 @@ function SessionsCard({ title, sessions }: { title: string; sessions: DayDetailS
               {s.assignments.length > 0 && (
                 <ul className="mt-1 space-y-0.5 text-xs">
                   {s.assignments.map((a, i) => (
-                    <li key={i} className="flex items-center justify-between">
-                      <span>{a.staffName}</span>
-                      <span className="flex items-center gap-1.5 text-muted-foreground">
-                        <span className="capitalize">{a.role}</span>
-                        <GradeBadge grade={a.grade} trainingLevel={a.trainingLevel} />
-                      </span>
+                    <li key={i} className="space-y-1 py-1">
+                      <div className="flex flex-wrap items-center justify-between gap-1">
+                        <span>{a.staffName}</span>
+                        <span className="flex flex-wrap items-center gap-1.5 text-muted-foreground">
+                          <span className="capitalize">{a.role}</span>
+                          <GradeBadge grade={a.grade} trainingLevel={a.trainingLevel} />
+                        </span>
+                      </div>
+                      {a.coverageConflict && (
+                        <div className="rounded border border-warning/40 bg-warning-muted/40 px-2 py-1 text-xs">
+                          <AlertTriangle className="mr-1 inline h-3 w-3 text-warning" />
+                          Not counted: {a.coverageConflict}
+                        </div>
+                      )}
                     </li>
                   ))}
                 </ul>

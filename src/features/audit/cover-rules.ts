@@ -77,7 +77,7 @@ export const COVER_TEXT = {
   soloCapableShort: `consultants + ${levels} trainees`,
   soloCapable: `Solo-capable = free consultants and free ${levels} trainees. SAS doctors and other trainees are shown for context but never count toward headroom.`,
   headroom:
-    "Headroom = solo-capable staff who are free that half-day, minus planned lists still without anyone assigned.",
+    "Headroom = solo-capable staff who are free that half-day, minus planned lists without eligible recorded cover. Conflicting leave or fixed LTFT assignments are not credited.",
   spa: "Consultants on SPA are a separate contingency: never part of headroom, used only to tell “SPA needed” from “Shortfall”.",
   rostered:
     "Only staff with at least one rota entry that day count; no entry means not on duty, not spare capacity.",
@@ -125,4 +125,4 @@ export function scenarioVerdict(
 
 /** How the simulator removes hypothetical absences (matches computeRobustness). */
 export const SIMULATOR_ABSENCE_TEXT =
-  "Consultant absences come off free consultants (not those on SPA). Trainee absences come off junior trainees first, then ST6–ST8. SAS absences are shown but don't change headroom, because SAS doctors aren't counted as solo-capable.";
+  "This estimates loss from the free pool only, not staff already assigned to lists or on SPA. Consultant absences come off free consultants. Trainee absences come off junior trainees first, then ST6–ST8. SAS absences are shown but don't change headroom, because SAS doctors aren't counted as solo-capable.";

@@ -320,7 +320,7 @@ function RobustnessPage() {
                       <th className="px-2 py-1 text-center font-medium">AM lists</th>
                       <ThTooltip
                         label="AM unfilled"
-                        tooltip="Theatre lists with no anaesthetist assigned (AM)."
+                        tooltip="Theatre lists without eligible recorded cover (AM)."
                       />
                       <ThTooltip
                         label="AM headroom"
@@ -333,7 +333,7 @@ function RobustnessPage() {
                       <th className="px-2 py-1 text-center font-medium">PM lists</th>
                       <ThTooltip
                         label="PM unfilled"
-                        tooltip="Theatre lists with no anaesthetist assigned (PM)."
+                        tooltip="Theatre lists without eligible recorded cover (PM)."
                       />
                       <ThTooltip
                         label="PM headroom"
