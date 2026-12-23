@@ -297,7 +297,16 @@ async function computeCoverageModel(
   extraAbsences: ExtraAbsence[],
   options: RobustnessOptions,
 ) {
-  const requireRosterEvidence = options.requireRosterEvidence ?? true;
+  return calculateCoverageModel(
+    await loadCoverageInputs(rangeStart, rangeEnd),
+    rangeStart,
+    rangeEnd,
+    extraAbsences,
+    options,
+  );
+}
+
+async function loadCoverageInputs(rangeStart: string, rangeEnd: string) {
   const poolSets = await loadDutyPoolSets();
 
   const [profiles, leave, theatreSessionsRaw, assignments, specialtiesAll] = await Promise.all([
@@ -395,6 +404,33 @@ async function computeCoverageModel(
         .range(from, to),
     { rowKey: idKey, label: "robustness.inactive_theatres" },
   );
+  return {
+    profiles,
+    leave,
+    theatreSessionsRaw,
+    assignments,
+    specialtiesAll,
+    inactiveTheatreRows,
+    poolSets,
+  };
+}
+
+function calculateCoverageModel(
+  {
+    profiles,
+    leave,
+    theatreSessionsRaw,
+    assignments,
+    specialtiesAll,
+    inactiveTheatreRows,
+    poolSets,
+  }: Awaited<ReturnType<typeof loadCoverageInputs>>,
+  rangeStart: string,
+  rangeEnd: string,
+  extraAbsences: ExtraAbsence[],
+  options: RobustnessOptions,
+) {
+  const requireRosterEvidence = options.requireRosterEvidence ?? true;
   const inactiveTheatreIds = new Set(inactiveTheatreRows.map((t) => t.id));
 
   const emergencySpecialtyIds = new Set(
@@ -689,11 +725,42 @@ export async function computeListCoverage(
   rangeEnd: string,
   options: RobustnessOptions = {},
 ): Promise<DayListCoverage[]> {
-  const {
-    theatreSessions: sessions,
-    coverageBySession,
-    days,
-  } = await computeCoverageModel(rangeStart, rangeEnd, [], options);
+  return buildListCoverage(await computeCoverageModel(rangeStart, rangeEnd, [], options));
+}
+
+export async function computeCoverageReport(
+  rangeStart: string,
+  rangeEnd: string,
+  options: RobustnessOptions = {},
+) {
+  const model = await computeCoverageModel(rangeStart, rangeEnd, [], options);
+  return {
+    days: model.days,
+    listCoverage: buildListCoverage(model),
+    totalStaffByGrade: model.totalStaffByGrade,
+    poolRulesSource: model.poolRulesSource,
+  };
+}
+
+// Compare two scenarios over the same input snapshot, not two independent reads.
+export async function computeRobustnessComparison(
+  rangeStart: string,
+  rangeEnd: string,
+  extraAbsences: ExtraAbsence[],
+  options: RobustnessOptions = {},
+) {
+  const inputs = await loadCoverageInputs(rangeStart, rangeEnd);
+  return {
+    base: calculateCoverageModel(inputs, rangeStart, rangeEnd, [], options).days,
+    scenario: calculateCoverageModel(inputs, rangeStart, rangeEnd, extraAbsences, options).days,
+  };
+}
+
+function buildListCoverage({
+  theatreSessions: sessions,
+  coverageBySession,
+  days,
+}: ReturnType<typeof calculateCoverageModel>): DayListCoverage[] {
   const dayByDate = new Map(days.map((day) => [day.date, day]));
 
   // Group sessions by date + session
@@ -706,8 +773,7 @@ export async function computeListCoverage(
   }
 
   const out: DayListCoverage[] = [];
-  for (const date of eachWeekday(rangeStart, rangeEnd)) {
-    const dow = new Date(date + "T00:00:00Z").getUTCDay();
+  for (const { date, dow } of days) {
     const dayRobust = dayByDate.get(date);
 
     const mkHalf = (half: SessionHalf): HalfDayListCoverage => {
@@ -840,9 +906,7 @@ export interface DayDetail {
 }
 
 export async function loadDayDetail(date: string): Promise<DayDetail> {
-  const model = await computeCoverageModel(date, date, [], {});
-  const day = model.days[0];
-  const { poolSets } = model;
+  const poolSets = await loadDutyPoolSets();
 
   // Every read below fails loudly (the page shows Retry) — an ignored error
   // used to read as "no lists / no staff / no targets".
@@ -973,6 +1037,23 @@ export async function loadDayDetail(date: string): Promise<DayDetail> {
     ),
     byIds<{ id: string; name: string }>("specialties", "id, name", specialtyIds),
   ]);
+
+  const model = calculateCoverageModel(
+    {
+      profiles,
+      leave,
+      theatreSessionsRaw: theatreSessions.map((t) => ({ ...t, session_date: date })),
+      assignments: assignments.map((a) => ({ ...a, session_date: date })),
+      specialtiesAll: specialties,
+      inactiveTheatreRows: theatres.filter((t) => t.active === false),
+      poolSets,
+    },
+    date,
+    date,
+    [],
+    {},
+  );
+  const day = model.days[0];
 
   const theatreNameById = new Map((theatres ?? []).map((t) => [t.id, t.name]));
   const inactiveTheatreIds = new Set(

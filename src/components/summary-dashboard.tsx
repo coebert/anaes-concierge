@@ -24,7 +24,7 @@ import {
   type CoordinatorProfile,
   type TheatreRow,
 } from "@/features/duties/daily-summary";
-import { computeRobustness, computeListCoverage, riskLabel } from "@/features/audit/robustness";
+import { computeCoverageReport, riskLabel } from "@/features/audit/robustness";
 import { COVER_TEXT, worseRisk } from "@/features/audit/cover-rules";
 import { addDaysIso } from "@/features/leave/leave-count";
 import { NightReview } from "./night-review";
@@ -97,7 +97,7 @@ export function SummaryDashboard({ today }: { today: string }) {
   } = useQuery({
     queryKey: ["summary-robustness", today, in6],
     refetchInterval: 300000,
-    queryFn: () => computeRobustness(today, in6),
+    queryFn: () => computeCoverageReport(today, in6),
   });
 
   useNameSortDirection();
@@ -140,16 +140,10 @@ export function SummaryDashboard({ today }: { today: string }) {
     select: soloLists,
   });
 
-  const {
-    data: listCoverage,
-    isLoading: cLoading,
-    error: cLoadingErr,
-    refetch: cLoadingRetry,
-  } = useQuery({
-    queryKey: ["summary-list-coverage", today, in6],
-    refetchInterval: 300000,
-    queryFn: () => computeListCoverage(today, in6),
-  });
+  const listCoverage = robustness?.listCoverage;
+  const cLoading = rLoading;
+  const cLoadingErr = rLoadingErr;
+  const cLoadingRetry = rLoadingRetry;
 
   const assignments = useQuery(dayAssignments(today));
   const directory = useQuery({
@@ -486,8 +480,8 @@ export function SummaryDashboard({ today }: { today: string }) {
               List coverage breakdown — next 7 days
             </CardTitle>
             <CardDescription>
-              Per-day totals of lists with solo-capable cover, unfilled lists, and SPA half-days
-              (SPA is reported separately and never folded into headroom).
+              Planned lists by eligible recorded cover. Supervision-only lists are not solo-capable;
+              conflicting leave and fixed days off do not count. SPA is a separate contingency.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -517,6 +511,7 @@ export function SummaryDashboard({ today }: { today: string }) {
                       <th className="pb-2 pr-4 font-medium">Day</th>
                       <th className="pb-2 pr-4 font-medium text-right">Lists</th>
                       <th className="pb-2 pr-4 font-medium text-right">Solo-capable</th>
+                      <th className="pb-2 pr-4 font-medium text-right">Supervision only</th>
                       <th className="pb-2 pr-4 font-medium text-right">Unfilled</th>
                       <th className="pb-2 pr-4 font-medium text-right text-orange-700">
                         SPA (separate)
@@ -529,6 +524,7 @@ export function SummaryDashboard({ today }: { today: string }) {
                       const totalLists = d.am.total + d.pm.total;
                       const totalSolo = d.am.soloCapable + d.pm.soloCapable;
                       const totalUnfilled = d.am.unfilled + d.pm.unfilled;
+                      const totalSupervised = d.am.supervised + d.pm.supervised;
                       const robustDay = days.find((r) => r.date === d.date);
                       const amSpa = robustDay?.am.consultantsOnSpa ?? 0;
                       const pmSpa = robustDay?.pm.consultantsOnSpa ?? 0;
@@ -585,6 +581,25 @@ export function SummaryDashboard({ today }: { today: string }) {
                                       Total supervised: {d.am.supervised + d.pm.supervised}
                                     </>
                                   )}
+                                </p>
+                              </TooltipContent>
+                            </Tooltip>
+                          </td>
+                          <td
+                            className={cn(
+                              "py-2 pr-4 text-right",
+                              totalSupervised > 0 && "font-medium text-warning",
+                            )}
+                          >
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <span className="cursor-help">{totalSupervised}</span>
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                <p className="text-xs">
+                                  AM: {d.am.supervised} supervision only
+                                  <br />
+                                  PM: {d.pm.supervised} supervision only
                                 </p>
                               </TooltipContent>
                             </Tooltip>
