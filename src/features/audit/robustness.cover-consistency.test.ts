@@ -6,8 +6,10 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 type Row = Record<string, unknown>;
 const db: Record<string, Row[]> = {};
 const failing = new Set<string>();
+const reads: Record<string, number> = {};
 
 function chain(table: string) {
+  reads[table] = (reads[table] ?? 0) + 1;
   const filters: Array<(r: Row) => boolean> = [];
   const c: Record<string, unknown> = {};
   c.select = () => c;
@@ -37,6 +39,8 @@ vi.mock("@/integrations/supabase/client", () => ({
 import {
   computeRobustness,
   computeListCoverage,
+  computeCoverageReport,
+  computeRobustnessComparison,
   loadDayDetail,
   type HalfBreakdown,
 } from "./robustness";
@@ -68,6 +72,7 @@ const asn = (
 
 beforeEach(() => {
   failing.clear();
+  for (const key of Object.keys(reads)) delete reads[key];
   db.duty_type_pool_rules = [
     { duty_type: "theatre", category: "clinical_list" },
     { duty_type: "spa", category: "flex" },
@@ -419,5 +424,39 @@ describe("eligible recorded cover — overview, list report, day detail and simu
     expect(sim.am.unfilled).toBe(0);
     expect(sim.pm.unfilled).toBe(0);
     expect(sim.pm.consultantsAvailable).toBe(1);
+  });
+});
+
+describe("coherent report inputs", () => {
+  it("home coverage and headroom are derived from one read per core table", async () => {
+    const report = await computeCoverageReport(DATE, DATE);
+    expect(report.days[0].am.unfilled).toBe(report.listCoverage[0].am.unfilled);
+    expect(report.days[0].pm.unfilled).toBe(report.listCoverage[0].pm.unfilled);
+    for (const table of [
+      "profiles",
+      "leave_requests",
+      "theatre_sessions",
+      "rota_assignments",
+      "duty_type_pool_rules",
+    ]) {
+      expect(reads[table]).toBe(1);
+    }
+  });
+  it("scenario and baseline share one input read and compare the same demand", async () => {
+    const result = await computeRobustnessComparison(DATE, DATE, [{ staffId: "c1" }]);
+    expect(result.base[0].am.required).toBe(result.scenario[0].am.required);
+    expect(result.base[0].am.unfilled).toBe(0);
+    expect(result.scenario[0].am.unfilled).toBe(1);
+    expect(reads.rota_assignments).toBe(1);
+    expect(reads.leave_requests).toBe(1);
+  });
+  it("day drilldown derives coverage and decoded assignments from a single read", async () => {
+    const day = await loadDayDetail(DATE);
+    expect(day.am.unfilled).toBe(
+      day.sessions.filter((s) => s.session === "am" && !s.emergency && s.unfilled).length,
+    );
+    expect(reads.rota_assignments).toBe(1);
+    expect(reads.profiles).toBe(1);
+    expect(reads.leave_requests).toBe(1);
   });
 });

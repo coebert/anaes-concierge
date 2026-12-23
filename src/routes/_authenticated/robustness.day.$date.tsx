@@ -22,7 +22,7 @@ import {
 } from "@/features/audit/robustness";
 import { BreakdownCard } from "@/components/robustness/BreakdownCard";
 import { QueryErrorNotice } from "@/components/query-state-notice";
-import { COVER_TEXT, RISK_TIGHT } from "@/features/audit/cover-rules";
+import { COVER_TEXT, RISK_TIGHT, isSoloCapable } from "@/features/audit/cover-rules";
 import { DayWeekContext } from "@/features/audit/DayWeekContext";
 import { SessionChip } from "@/components/rota-views";
 
@@ -425,7 +425,11 @@ function SessionsCard({ title, sessions }: { title: string; sessions: DayDetailS
                   </Badge>
                 ) : (
                   <Badge variant="secondary" className="text-[10px]">
-                    {s.assignments.filter((a) => !a.coverageConflict).length} eligible
+                    {s.assignments.some(
+                      (a) => !a.coverageConflict && isSoloCapable(a.grade, a.trainingLevel),
+                    )
+                      ? "Solo-capable cover"
+                      : "Supervision only"}
                   </Badge>
                 )}
               </div>
