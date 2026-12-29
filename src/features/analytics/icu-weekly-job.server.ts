@@ -11,6 +11,8 @@
 // One CLWRota download per invocation keeps the Worker inside its memory
 // budget — the same constraint that governs the daily ICU feed sync.
 
+import { icuRunRecord } from "./icu-run-record";
+
 const DAY_MS = 86_400_000;
 const DEFAULT_SLICE_DAYS = 14;
 const MAX_SLICE_DAYS = 28;
@@ -136,24 +138,36 @@ export async function runIcuWeeklyAuditJob(opts?: {
       const startedAt = Date.now();
 
       // Re-downloads CLWRota for the slice, re-classifies ICU sessions and
-      // refreshes the stored source traces.
-      const verify = await verifyIcuWindow({ startIso: sliceStart, endIso: sliceEnd });
+      // refreshes the stored source traces. Changes no rota rows.
+      let verify: Awaited<ReturnType<typeof verifyIcuWindow>>;
+      try {
+        verify = await verifyIcuWindow({ startIso: sliceStart, endIso: sliceEnd });
+      } catch (e) {
+        const failed = await supabaseAdmin.from("icu_sync_runs").insert({
+          window_start: sliceStart,
+          window_end: sliceEnd,
+          ok: false,
+          error: (e instanceof Error ? e.message : String(e)).slice(0, 300),
+          duration_ms: Date.now() - startedAt,
+        });
+        if (failed.error) console.error("[icu.weekly] failure record not saved", failed.error.code);
+        throw e;
+      }
 
+      const record = icuRunRecord(verify);
       const runInsert = await supabaseAdmin
         .from("icu_sync_runs")
         .insert({
           window_start: sliceStart,
           window_end: sliceEnd,
-          source_count: verify.sourceCount,
-          audit_count: verify.auditCount,
-          traces_written: verify.sourceCount,
-          diverged: verify.diverged,
-          ok: true,
+          ...record,
           duration_ms: Date.now() - startedAt,
         })
         .select("id")
         .single();
       if (runInsert.error) throw new Error(runInsert.error.message);
+      // Evidence that did not save is a failed run: keep the cursor and retry.
+      if (verify.evidence.error) throw new Error(record.error ?? verify.evidence.error);
 
       if (verify.diverged) {
         divergences += 1;
@@ -167,6 +181,7 @@ export async function runIcuWeeklyAuditJob(opts?: {
             missingFromAudit: verify.missingFromAudit,
             extraInAudit: verify.extraInAudit,
             byStaff: verify.byStaff.filter((r) => r.diff !== 0),
+            unverified: verify.unverified,
           },
         });
         if (alertInsert.error) throw new Error(alertInsert.error.message);
@@ -176,7 +191,7 @@ export async function runIcuWeeklyAuditJob(opts?: {
       cursor = addDays(sliceEnd, 1);
       slicesProcessed += 1;
       const passComplete = cursor > horizon;
-      await supabaseAdmin
+      const progress = await supabaseAdmin
         .from("icu_audit_job_state")
         .update({
           cursor_start: passComplete ? null : cursor,
@@ -186,6 +201,7 @@ export async function runIcuWeeklyAuditJob(opts?: {
           consecutive_failures: 0,
         })
         .eq("id", 1);
+      if (progress.error) throw new Error("ICU audit progress could not be saved.");
     }
 
     const passComplete = cursor > horizon;

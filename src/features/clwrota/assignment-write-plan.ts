@@ -23,6 +23,8 @@ export function planAssignmentWrites(
   stored: StoredAssignment[],
   window: { from: string; to: string },
   observed: ReadonlySet<string>,
+  /** Source keys whose owner is unverified this run: their rows stay put. */
+  unverifiedKeys: ReadonlySet<string> = new Set(),
 ) {
   const byExternalId = new Map<string, StoredAssignment>();
   const bySlot = new Map<string, StoredAssignment>();
@@ -30,6 +32,7 @@ export function planAssignmentWrites(
   const blocked = new Set<string>();
   const outside = new Set<string>();
   const protectedSlots = new Set<string>();
+  const reviewSlots = new Set<string>();
   const inScope = (date: string) => date >= window.from && date <= window.to && observed.has(date);
   for (const row of stored) {
     const slot = assignmentNaturalKey(row);
@@ -37,6 +40,10 @@ export function planAssignmentWrites(
     if (row.clwrota_external_id) byExternalId.set(row.clwrota_external_id, row);
     if (row.locally_modified !== false || row.source !== "clwrota" || !row.clwrota_external_id) {
       protectedSlots.add(slot);
+    }
+    if (row.clwrota_external_id && unverifiedKeys.has(row.clwrota_external_id)) {
+      protectedSlots.add(slot);
+      reviewSlots.add(slot);
     }
   }
   for (const next of incoming) {
@@ -58,6 +65,13 @@ export function planAssignmentWrites(
     const prior = byExternalId.get(next.clwrota_external_id);
     if (prior) protectedSlots.add(assignmentNaturalKey(prior));
   }
+  const heldForReview = new Set<string>();
+  for (const next of incoming) {
+    const id = next.clwrota_external_id;
+    if (blocked.has(id) && !outside.has(id) && reviewSlots.has(assignmentNaturalKey(next))) {
+      heldForReview.add(id);
+    }
+  }
   const staleIds = new Set<string>();
   const preExisting = new Set<string>();
   for (const next of incoming) {
@@ -67,5 +81,5 @@ export function planAssignmentWrites(
     if (occupied && occupied.clwrota_external_id !== id) staleIds.add(occupied.id);
   }
   for (const [id, row] of byExternalId) if (!staleIds.has(row.id)) preExisting.add(id);
-  return { blocked, outside, staleIds, preExisting, protectedSlots };
+  return { blocked, outside, staleIds, preExisting, protectedSlots, heldForReview };
 }

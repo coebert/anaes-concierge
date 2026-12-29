@@ -7,12 +7,19 @@ import { creditedStaffIds } from "./icu-workload";
 // This module re-fetches the CLWRota report for the same window, classifies
 // each row with the same admin-configured duty-type mappings the sync uses,
 // and diffs the two sets so an admin can see exactly which sessions are
-// missing or extra. Read-only — it never writes rota data.
+// missing or extra.
+//
+// COMPARISON ONLY. This check never inserts, updates or deletes canonical rota
+// rows: a difference is not proof that a stored duty is stale (this check reads
+// a narrower view of the feed than the importer). Only the primary importer
+// reconciles `rota_assignments`, under its own guards. The only writes here are
+// source evidence upserts; evidence is never deleted either.
 import {
   classifyDutyType,
   ensureRotaReportFields,
   explicitDateWindow,
   fetchReportRaw,
+  looksLikeTutorialLabel,
   normaliseDate,
   normaliseSession,
   parsePaCredit,
@@ -21,6 +28,17 @@ import {
   splitPersonNames,
 } from "@/features/clwrota/parsing";
 import { loadDutyTypeMappings } from "@/features/clwrota/parsing.server";
+import {
+  buildIdentityIndex,
+  needsCoordinatorConfirmation,
+  readRowPerson,
+  resolvePerson,
+  type IdentityReview,
+} from "@/features/clwrota/person-identity";
+import { extractAssignmentSourceDetails } from "@/features/clwrota/source-details";
+import { placedOnCallDuty, resolveImportedDuty } from "@/features/clwrota/source-duty";
+import { isNonWorkingRotaLabel } from "@/lib/clwrota-labels";
+import { drainPages } from "@/lib/paged-fetch-core";
 import { fetchAllPaged } from "@/lib/supabase-chunked";
 import { ICU_DUTY_TYPES } from "./icu-workload";
 
@@ -32,6 +50,8 @@ export type IcuSessionKey = {
   session: string;
   dutyType: string;
   label: string | null;
+  /** Why a stored duty the check did not find deserves care before acting. */
+  note?: "added in the app" | "edited in the app" | "date not fully checked" | undefined;
 };
 
 export type IcuStaffCompareRow = {
@@ -50,11 +70,20 @@ export type IcuVerifyResult = {
   missingFromAudit: IcuSessionKey[];
   extraInAudit: IcuSessionKey[];
   byStaff: IcuStaffCompareRow[];
+  /** Session keys differ (even when the two counts happen to be equal). */
   diverged: boolean;
-  /** Stale traces removed so the stored feed matches CLWRota exactly. */
-  tracesDeleted: number;
-  /** Stale ICU rota rows removed so the audit tally matches CLWRota exactly. */
-  assignmentsDeleted: number;
+  /** False when any ICU-relevant source row could not be attributed. */
+  coverageVerified: boolean;
+  unverified: {
+    rows: number;
+    dates: string[];
+    reasons: Partial<Record<IdentityReview | "unreadable_date_or_session", number>>;
+  };
+  evidence: { attempted: number; saved: number; error: string | null };
+  /** Earlier source records this check did not see. Kept, never deleted. */
+  unseenTraceCount: number;
+  /** Today-or-later duties held by people marked inactive or departed. */
+  needsConfirmation: IcuSessionKey[];
 };
 
 // Must mirror the CLWRota sync's `dutyLabels` exactly — same fields, same
@@ -165,33 +194,47 @@ export async function verifyIcuWindow(opts: {
   const apiKey = process.env["CLWROTA_API_KEY"] ?? "";
   if (!apiKey) throw new Error("CLWROTA_API_KEY is not configured.");
 
-  // Consultant / SAS staff only — the grades whose ICU PAs the audit tracks.
-  const profRes = await supabaseAdmin
-    .from("profiles")
-    .select("id,email,full_name,clwrota_external_id,grade,training_level")
-    .in("grade", ["consultant", "sas"])
-    .range(0, 9999);
-  if (profRes.error) throw new Error(profRes.error.message);
-  const profiles = profRes.data ?? [];
+  // Identity is resolved against EVERY profile (so a trainee's ID can never
+  // fall through to a consultant by name); the tally is consultant / SAS only.
+  type Profile = {
+    id: string;
+    email: string | null;
+    full_name: string | null;
+    clwrota_external_id: string | null;
+    grade: string | null;
+    training_level: string | null;
+    active: boolean | null;
+    left_at: string | null;
+  };
+  const allProfiles = await drainPages<Profile>(
+    (from, to) =>
+      supabaseAdmin
+        .from("profiles")
+        .select("id,email,full_name,clwrota_external_id,grade,training_level,active,left_at")
+        .order("id", { ascending: true })
+        .range(from, to),
+    { label: "icu-check.profiles" },
+  );
+  const identity = buildIdentityIndex(allProfiles);
+  const profiles = allProfiles.filter((p) => p.grade === "consultant" || p.grade === "sas");
 
-  const byEmail = new Map<string, string>();
-  const byExtId = new Map<string, string>();
   const byName = new Map<string, string>();
   const nameById = new Map<string, string>();
-  const profById = new Map<string, { grade: string | null; training_level: string | null }>();
+  const profById = new Map<string, Profile>();
   for (const p of profiles) {
-    if (p.email) byEmail.set(String(p.email).toLowerCase(), p.id);
-    if (p.clwrota_external_id) byExtId.set(String(p.clwrota_external_id), p.id);
     if (p.full_name) byName.set(normaliseName(String(p.full_name)), p.id);
     nameById.set(p.id, String(p.full_name ?? p.email ?? p.id));
-    profById.set(p.id, { grade: p.grade ?? null, training_level: p.training_level ?? null });
+    profById.set(p.id, p);
   }
 
   const dutyMappings = await loadDutyTypeMappings();
 
   const windowedUrl = explicitDateWindow(ensureRotaReportFields(url), opts.startIso, opts.endIso);
   const text = await fetchReportRaw(windowedUrl, apiKey, { extendFutureWindow: false });
-  const { rows } = parseRows(text);
+  const { rows, parseError } = parseRows(text);
+  // An unreadable or empty download says nothing about the rota.
+  if (parseError) throw new Error(`CLWRota report could not be read: ${parseError.slice(0, 200)}`);
+  if (rows.length === 0) throw new Error("CLWRota returned no rows, so nothing was compared.");
 
   const icuTypes = new Set<string>(ICU_DUTY_TYPES);
   const source = new Map<string, IcuSessionKey>();
@@ -214,6 +257,24 @@ export async function verifyIcuWindow(opts: {
   };
   const evidence = new Map<string, Evidence>();
 
+  let unverifiedRows = 0;
+  const unverifiedDates = new Set<string>();
+  const reasons: IcuVerifyResult["unverified"]["reasons"] = {};
+  const unverified = (reason: keyof typeof reasons, date: string | null) => {
+    unverifiedRows += 1;
+    reasons[reason] = (reasons[reason] ?? 0) + 1;
+    if (date) unverifiedDates.add(date);
+  };
+  // Could this row be intensive care for somebody, whoever they turn out to be?
+  const mightBeIcu = (row: Record<string, unknown>) => {
+    const labels = LABEL_GROUPS.map((keys) => pick(row, keys));
+    const placed = placedOnCallDuty(extractAssignmentSourceDetails(row));
+    if (placed) return icuTypes.has(placed);
+    return ["consultant", "sas", "trainee"].some((grade) =>
+      icuTypes.has(classifyDutyType(labels, grade, null, dutyMappings)),
+    );
+  };
+
   for (const row of rows) {
     const session_date = normaliseDate(
       pick(row, ["date", "session_date", "Date", "rota_date", "day"]) ?? null,
@@ -234,39 +295,44 @@ export async function verifyIcuWindow(opts: {
         "start_time",
       ]) ?? null,
     );
-    if (!session_date || !session) continue;
-    if (session_date < opts.startIso || session_date > opts.endIso) continue;
-
-    const email = pick(row, ["person.email", "email", "person_email", "Email"]);
-    const extId = pick(row, [
-      "person.local_id",
-      "person.esr_employee_number",
-      "person.assignment_number",
-      "person_id",
-      "local_id",
-      "staff_id",
-    ]);
-    const nameRaw =
-      pick(row, [
-        "person.rota_name",
-        "person",
-        "person_name",
-        "name",
-        "staff",
-        "Name",
-        "full_name",
-      ]) ??
-      [pick(row, ["person.first_name"]), pick(row, ["person.last_name"])].filter(Boolean).join(" ");
-
-    const staffId =
-      (email ? byEmail.get(email.toLowerCase()) : undefined) ??
-      (extId ? byExtId.get(String(extId)) : undefined) ??
-      (nameRaw ? byName.get(normaliseName(String(nameRaw))) : undefined);
-    if (!staffId) continue;
+    if (session_date && (session_date < opts.startIso || session_date > opts.endIso)) continue;
+    if (!session_date || !session) {
+      if (mightBeIcu(row)) unverified("unreadable_date_or_session", session_date);
+      continue;
+    }
 
     const labels = LABEL_GROUPS.map((keys) => pick(row, keys));
+    // Same "not working" rule the importer applies, on the same kind of fields.
+    if (
+      isNonWorkingRotaLabel([
+        pick(row, ["slot_titles", "consultant", "Consultant"]),
+        pick(row, ["role.name", "assignment_type.name", "place_category.name", "role", "duty"]),
+        pick(row, ["slot_speciality", "service.local_name", "specialty", "service"]),
+        pick(row, ["place.name", "theatre", "location", "room", "list"]),
+        pick(row, ["slot_notes", "notes", "note", "comment"]),
+      ])
+    ) {
+      continue;
+    }
+
+    const source_person = readRowPerson(row);
+    const nameRaw = source_person.name;
+    const who = resolvePerson(source_person, identity);
+    if (!who.matched) {
+      if (mightBeIcu(row)) unverified(who.reason, session_date);
+      continue;
+    }
+    const staffId = who.id;
     const prof = profById.get(staffId);
-    const dutyType = classifyDutyType(labels, prof?.grade, prof?.training_level, dutyMappings);
+    if (!prof) continue; // not consultant / SAS
+
+    // Place-based on-call positions take priority, exactly as in the importer.
+    const details = extractAssignmentSourceDetails(row);
+    const dutyType = resolveImportedDuty(
+      details,
+      classifyDutyType(labels, prof.grade, prof.training_level, dutyMappings),
+      looksLikeTutorialLabel(labels),
+    );
     if (!icuTypes.has(dutyType)) continue;
 
     // ICU rows can name several consultants in the slot text ("Dr Hogan &
@@ -292,7 +358,7 @@ export async function verifyIcuWindow(opts: {
       (l) =>
         !!l &&
         l.trim() !== "" &&
-        classifyDutyType([l], prof?.grade, prof?.training_level, dutyMappings) === dutyType,
+        classifyDutyType([l], prof.grade, prof.training_level, dutyMappings) === dutyType,
     );
     const attendeeIds = [...attendees];
     for (const id of attendees) {
@@ -348,11 +414,13 @@ export async function verifyIcuWindow(opts: {
       .lte("session_date", opts.endIso)
       .in("duty_type", [...ICU_DUTY_TYPES])
       .order("session_date", { ascending: true })
-      .order("staff_id", { ascending: true }),
+      .order("staff_id", { ascending: true })
+      .order("id", { ascending: true }),
   );
 
   const audit = new Map<string, IcuSessionKey>();
   const assignmentIdByKey = new Map<string, string>();
+  const originByKey = new Map<string, IcuSessionKey["note"]>();
   for (const r of auditRows) {
     if (!nameById.has(r.staff_id)) continue; // non consultant/SAS — out of scope
     // Credit every attending consultant stored on the row, exactly as the
@@ -363,6 +431,14 @@ export async function verifyIcuWindow(opts: {
       const key = `${id}|${r.session_date}|${r.session}`;
       if (audit.has(key)) continue;
       assignmentIdByKey.set(key, r.id);
+      originByKey.set(
+        key,
+        r.source !== "clwrota"
+          ? "added in the app"
+          : r.locally_modified
+            ? "edited in the app"
+            : undefined,
+      );
       audit.set(key, {
         key,
         staffId: id,
@@ -397,87 +473,60 @@ export async function verifyIcuWindow(opts: {
     detected_at: nowIso,
     updated_at: nowIso,
   }));
+  // Upsert only. Previously collected evidence is never deleted here: a record
+  // missing from one download is not proof that the session did not happen.
+  let saved = 0;
+  let evidenceError: string | null = null;
   for (let i = 0; i < evidenceRows.length; i += 200) {
-    const { error } = await supabaseAdmin
-      .from("icu_detection_matches")
-      .upsert(evidenceRows.slice(i, i + 200), {
-        onConflict: "staff_id,session_date,session",
-      });
+    const chunk = evidenceRows.slice(i, i + 200);
+    const { error } = await supabaseAdmin.from("icu_detection_matches").upsert(chunk, {
+      onConflict: "staff_id,session_date,session",
+    });
     if (error) {
-      console.error("ICU evidence upsert failed:", error.message);
+      console.error("[icu.check] evidence upsert failed", error.code ?? "unknown");
+      evidenceError = "Source evidence could not be saved.";
       break;
     }
+    saved += chunk.length;
   }
 
-  // Rebase the stored feed onto CLWRota: anything previously detected inside
-  // this window that CLWRota no longer reports as ICU is dropped, so the
-  // dashboard's session/PA totals always equal the source of truth.
-  let tracesDeleted = 0;
-  const existing = await fetchAllPaged<{
-    id: string;
+  const stored = await fetchAllPaged<{
     staff_id: string;
     session_date: string;
     session: string;
   }>(() =>
     supabaseAdmin
       .from("icu_detection_matches")
-      .select("id,staff_id,session_date,session")
+      .select("staff_id,session_date,session")
       .gte("session_date", opts.startIso)
       .lte("session_date", opts.endIso)
-      .order("session_date", { ascending: true }),
+      .order("session_date", { ascending: true })
+      .order("id", { ascending: true }),
   );
-  const staleIds = existing
-    .filter((r) => !evidence.has(`${r.staff_id}|${r.session_date}|${r.session}`))
-    .map((r) => r.id);
-  for (let i = 0; i < staleIds.length; i += 200) {
-    const chunk = staleIds.slice(i, i + 200);
-    const { error } = await supabaseAdmin.from("icu_detection_matches").delete().in("id", chunk);
-    if (error) {
-      console.error("ICU stale trace cleanup failed:", error.message);
-      break;
-    }
-    tracesDeleted += chunk.length;
-  }
+  const unseenTraceCount = stored.filter(
+    (r) => !evidence.has(`${r.staff_id}|${r.session_date}|${r.session}`),
+  ).length;
 
-  // Rebase the audit side too: ICU rota rows that CLWRota no longer reports
-  // (typically halves left behind by an older classification — the sync only
-  // ever upserts, so it can never retire them) are removed, so the audit
-  // tally equals CLWRota's own count. Locally edited rows are left alone, and
-  // nothing is removed when the download came back empty.
-  let assignmentsDeleted = 0;
-  if (source.size > 0) {
-    const staleAssignmentIds = auditRows
-      .filter(
-        (r) =>
-          r.source === "clwrota" &&
-          !r.locally_modified &&
-          !source.has(`${r.staff_id}|${r.session_date}|${r.session}`),
-      )
-      .map((r) => r.id);
-    const staleSet = new Set(staleAssignmentIds);
-    for (let i = 0; i < staleAssignmentIds.length; i += 200) {
-      const chunk = staleAssignmentIds.slice(i, i + 200);
-      const { error } = await supabaseAdmin.from("rota_assignments").delete().in("id", chunk);
-      if (error) {
-        console.error("ICU stale assignment cleanup failed:", error.message);
-        break;
-      }
-      assignmentsDeleted += chunk.length;
-    }
-    if (assignmentsDeleted > 0) {
-      for (const [key] of audit) {
-        const id = assignmentIdByKey.get(key);
-        if (id && staleSet.has(id)) audit.delete(key);
-      }
-    }
-  }
-
-  const missingFromAudit = [...source.values()]
-    .filter((s) => !audit.has(s.key))
-    .sort((a, b) => a.session_date.localeCompare(b.session_date));
+  const byDate = (a: IcuSessionKey, b: IcuSessionKey) =>
+    a.session_date.localeCompare(b.session_date) || a.key.localeCompare(b.key);
+  const missingFromAudit = [...source.values()].filter((s) => !audit.has(s.key)).sort(byDate);
   const extraInAudit = [...audit.values()]
     .filter((a) => !source.has(a.key))
-    .sort((a, b) => a.session_date.localeCompare(b.session_date));
+    .map((a) => ({
+      ...a,
+      note:
+        originByKey.get(a.key) ??
+        (unverifiedDates.has(a.session_date) ? ("date not fully checked" as const) : undefined),
+    }))
+    .sort(byDate);
+
+  const today = new Date().toISOString().slice(0, 10);
+  const needsConfirmation = [...new Map([...audit, ...source]).values()]
+    .filter((k) => {
+      const p = profById.get(k.staffId);
+      return !!p && k.session_date >= today && needsCoordinatorConfirmation(p, k.session_date);
+    })
+    .sort(byDate);
 
   const staffTally = new Map<string, IcuStaffCompareRow>();
   const bump = (id: string, field: "sourceCount" | "auditCount") => {
@@ -505,6 +554,25 @@ export async function verifyIcuWindow(opts: {
         a.staffName.localeCompare(b.staffName),
     );
 
+  // Counts only: no names, IDs or feed text.
+  console.info(
+    "[icu.check]",
+    JSON.stringify({
+      from: opts.startIso,
+      to: opts.endIso,
+      rows: rows.length,
+      source: source.size,
+      app: audit.size,
+      missing: missingFromAudit.length,
+      extra: extraInAudit.length,
+      unverified: unverifiedRows,
+      reasons,
+      evidenceSaved: saved,
+      evidenceAttempted: evidenceRows.length,
+      unseenTraces: unseenTraceCount,
+    }),
+  );
+
   return {
     windowStart: opts.startIso,
     windowEnd: opts.endIso,
@@ -514,7 +582,10 @@ export async function verifyIcuWindow(opts: {
     extraInAudit,
     byStaff,
     diverged: missingFromAudit.length > 0 || extraInAudit.length > 0,
-    tracesDeleted,
-    assignmentsDeleted,
+    coverageVerified: unverifiedRows === 0,
+    unverified: { rows: unverifiedRows, dates: [...unverifiedDates].sort(), reasons },
+    evidence: { attempted: evidenceRows.length, saved, error: evidenceError },
+    unseenTraceCount,
+    needsConfirmation,
   };
 }

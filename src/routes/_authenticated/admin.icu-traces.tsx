@@ -239,6 +239,11 @@ function IcuTracesPage() {
                       <tr key={t.id} className="border-t align-top">
                         <td className="py-2 pr-3 whitespace-nowrap">
                           {formatDateWithWeekdayGB(t.sessionDate)}
+                          {t.superseded && (
+                            <span className="block text-xs font-medium">
+                              Older record – not seen in a later check
+                            </span>
+                          )}
                         </td>
                         <td className="py-2 pr-3">{SESSION_LABEL[t.session] ?? t.session}</td>
                         <td className="py-2 pr-3">{t.staffName}</td>

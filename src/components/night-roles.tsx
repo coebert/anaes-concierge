@@ -55,7 +55,7 @@ export function NightRoleLine({
               )}
               {night[role].map((p) => (
                 <div key={p.id}>
-                  {p.name ?? "Name unavailable"}
+                  {p.name ?? (p.id ? "Assigned · name unavailable" : "Name unavailable")}
                   {p.leaveDates.length > 0 && (
                     <span className="block text-xs font-semibold">
                       Leave · {p.leaveDates.map((d) => formatDateGB(d)).join(", ")}

@@ -10,6 +10,13 @@ import {
   clampDateWindow,
 } from "./parsing";
 import { getEnv } from "./settings.functions";
+import { drainPages } from "@/lib/paged-fetch-core";
+import {
+  IDENTITY_REVIEW_TEXT,
+  buildIdentityIndex,
+  readRowPerson,
+  resolvePerson,
+} from "./person-identity";
 
 // Pure classifiers are in their own module so they can be unit-tested and so
 // the professional-vs-study split survives every CLWRota upsert.
@@ -113,20 +120,22 @@ export async function performLeaveSync() {
     return { ...emptyResult, message: "Leave URL returned 0 rows.", rawPreview, sampleKeys };
   }
 
-  // Build staff lookup maps.
-  const { data: profiles, error: profErr } = await supabaseAdmin
-    .from("profiles")
-    .select("id, email, full_name, clwrota_external_id");
-  if (profErr) throw new Error(profErr.message);
-
-  const profByEmail = new Map<string, string>();
-  const profByExtId = new Map<string, string>();
-  const profByName = new Map<string, string>();
-  for (const p of profiles ?? []) {
-    if (p.email) profByEmail.set(p.email.toLowerCase(), p.id);
-    if (p.clwrota_external_id) profByExtId.set(String(p.clwrota_external_id), p.id);
-    if (p.full_name) profByName.set(p.full_name.toLowerCase().trim(), p.id);
-  }
+  // Staff lookup: same stable-ID rules as the rota import.
+  const profiles = await drainPages<{
+    id: string;
+    email: string | null;
+    full_name: string | null;
+    clwrota_external_id: string | null;
+  }>(
+    (from, to) =>
+      supabaseAdmin
+        .from("profiles")
+        .select("id, email, full_name, clwrota_external_id")
+        .order("id", { ascending: true })
+        .range(from, to),
+    { label: "leave-sync.profiles" },
+  );
+  const identity = buildIdentityIndex(profiles);
 
   const skipped: Array<{ label: string; reason: string }> = [];
   const errors: Array<{ label: string; error: string }> = [];
@@ -258,18 +267,17 @@ export async function performLeaveSync() {
         continue;
       }
 
-      let staffId: string | undefined;
-      if (personEmail) staffId = profByEmail.get(personEmail.toLowerCase());
-      if (!staffId && personExtId) staffId = profByExtId.get(personExtId);
-      if (!staffId && personName) staffId = profByName.get(personName.toLowerCase().trim());
-      if (!staffId) {
+      const who = resolvePerson({ ...readRowPerson(row), name: personName }, identity);
+      if (!who.matched) {
+        // Existing leave is never removed by this import, so it stays as it is.
         unmatchedStaff.add(personName ?? personEmail ?? personExtId ?? "(unknown)");
         skipped.push({
           label,
-          reason: `staff not found (email=${personEmail ?? "-"}, extId=${personExtId ?? "-"}, name=${personName ?? "-"})`,
+          reason: `staff identity needs review: ${IDENTITY_REVIEW_TEXT[who.reason]}`,
         });
         continue;
       }
+      const staffId = who.id;
 
       // Several feed rows (one per leave day) share one request id: keep the
       // widest span seen rather than whichever row came last.

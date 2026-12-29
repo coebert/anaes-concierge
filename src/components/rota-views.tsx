@@ -974,7 +974,7 @@ export function GlobalWeekGrid({
             return {
               id: a.id,
               staffId: a.staff_id,
-              fullName: sp?.full_name ?? "—",
+              fullName: sp?.full_name ?? "Name unavailable",
               grade: sp?.grade ?? null,
               trainingLevel: sp?.training_level ?? null,
               roleOnList: a.role_on_list,
@@ -1054,7 +1054,7 @@ export function GlobalWeekGrid({
             return {
               id: a.id,
               staffId: a.staff_id,
-              fullName: sp?.full_name ?? "—",
+              fullName: sp?.full_name ?? "Name unavailable",
               grade: sp?.grade ?? null,
               trainingLevel: sp?.training_level ?? null,
               medicalExaminer:
@@ -1189,7 +1189,7 @@ export function GlobalWeekGrid({
             return {
               id: a.id,
               staffId: a.staff_id,
-              fullName: sp?.full_name ?? "—",
+              fullName: sp?.full_name ?? "Name unavailable",
               grade: sp?.grade ?? null,
               trainingLevel: sp?.training_level ?? null,
               tag: dutyTag(a.duty_type),
@@ -1223,7 +1223,7 @@ export function GlobalWeekGrid({
         seen.add(a.staff_id);
         uniqueStaff.push({
           id: a.staff_id,
-          fullName: staffMap.get(a.staff_id)?.full_name ?? "—",
+          fullName: staffMap.get(a.staff_id)?.full_name ?? "Name unavailable",
         });
       }
       cells.push({

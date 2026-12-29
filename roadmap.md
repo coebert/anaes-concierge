@@ -54,3 +54,10 @@ Done: security follow-up, accuracy A–E, TCS honesty, frontend F–I, baseline 
 - [x] Appraisal-year page counts each worked date once (119), shared rule with My practice summary (preview; not yet published)
 - [x] Live run 12 Nov 11:46 (rota 25 Nov–1 Feb): 284 stale rows removed by the guarded pass, but the data-loss check didn't allow for them and marked the run partial — fixed (check now subtracts guarded removals), published, re-run 11:52 clean
 - [x] Leave import re-run 12 Nov 11:48: 12,175 pulled, 4,673 saved, 0 errors; 461 skipped for 15 people not in the app
+
+## ICU data integrity and staff matching (29 Dec, draft)
+- [x] ICU check is comparison-only; stable-ID staff matching in rota, leave, staff, ICU and tutorial paths; honest run/coverage records; confirmation list for inactive/departed assignees — synthetic tests
+- [ ] Rob: accept the draft and publish; then the recovery checks (coordinator identity review, next scheduled import, source re-comparison, watch two ICU runs)
+- [ ] Before release: confirm the rota and staff reports include `person.local_id` / `local_id`
+- [ ] Historical 21 Dec PM / 23 Dec AM Day Surgery omission: cause unconfirmed — needs the stored source rows for those dates
+

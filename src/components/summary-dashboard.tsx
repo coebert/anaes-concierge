@@ -28,6 +28,7 @@ import { computeRobustness, computeListCoverage, riskLabel } from "@/features/au
 import { COVER_TEXT, worseRisk } from "@/features/audit/cover-rules";
 import { addDaysIso } from "@/features/leave/leave-count";
 import { NightReview } from "./night-review";
+import { ConfirmDutiesNotice } from "./confirm-duties-notice";
 import { RotaWeekEvidence } from "@/components/rota-week-evidence";
 import { formatDateGB, cn } from "@/lib/utils";
 import { useNameSortDirection } from "@/lib/name-sort";
@@ -183,6 +184,7 @@ export function SummaryDashboard({ today }: { today: string }) {
           Today &amp; the week ahead
         </h2>
         <RotaWeekEvidence start={addDaysIso(today, -1)} end={in6} />
+        <ConfirmDutiesNotice today={today} />
         <NightReview
           key={today}
           today={today}

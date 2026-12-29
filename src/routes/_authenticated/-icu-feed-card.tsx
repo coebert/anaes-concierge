@@ -105,7 +105,7 @@ export function IcuFeedCard({ startIso, endIso }: { startIso: string; endIso: st
 
               {data.alerts.length === 0 ? (
                 <p className="mt-2 text-sm text-muted-foreground">
-                  No count differences have been flagged.
+                  No differences have been flagged.
                 </p>
               ) : (
                 <ul className="mt-2 space-y-1" data-testid="icu-audit-alerts">
@@ -119,6 +119,7 @@ export function IcuFeedCard({ startIso, endIso }: { startIso: string; endIso: st
                       >
                         {a.windowStart} → {a.windowEnd}: CLWRota {a.sourceCount} vs audit{" "}
                         {a.auditCount}
+                        {a.sourceCount === a.auditCount ? " (different sessions)" : ""}
                       </span>
                       {a.acknowledgedAt ? (
                         <span className="text-xs text-muted-foreground">Seen</span>
@@ -161,7 +162,7 @@ export function IcuFeedCard({ startIso, endIso }: { startIso: string; endIso: st
                           {!r.ok ? (
                             <span className="text-destructive">{r.error ?? "Failed"}</span>
                           ) : r.diverged ? (
-                            <span className="text-amber-600">Counts differ</span>
+                            <span className="text-amber-600">Sessions differ</span>
                           ) : (
                             "Matched"
                           )}
@@ -201,6 +202,11 @@ export function IcuFeedCard({ startIso, endIso }: { startIso: string; endIso: st
                         <tr key={s.id} className="border-t align-top">
                           <td className="px-2 py-1 whitespace-nowrap">
                             {formatDateWithWeekdayGB(s.sessionDate)}
+                            {s.superseded && (
+                              <span className="block text-xs font-medium">
+                                Older record – not seen in a later check
+                              </span>
+                            )}
                           </td>
                           <td className="px-2 py-1">{SESSION_LABEL[s.session] ?? s.session}</td>
                           <td className="px-2 py-1">{s.staffName}</td>

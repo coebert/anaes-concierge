@@ -32,6 +32,8 @@ export type IcuFeedSession = {
   matchedValue: string | null;
   paCredit: number | null;
   clwrotaExternalId: string | null;
+  /** A later verified check did not see this record. Kept as history. */
+  superseded: boolean;
 };
 
 export type IcuAuditAlert = {
@@ -97,21 +99,26 @@ export const getIcuFeedStatus = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<IcuFeedStatus> => {
     await assertCoordinator(context as never);
 
+    const { isTraceSuperseded, loadVerifiedIcuRuns } = await import("./icu-trace-currency");
+    const verifiedRuns = await loadVerifiedIcuRuns(context.supabase, data.startIso, data.endIso);
+
     const [stateRes, runsRes, sessionsRes, countRes, weeklyRes, alertsRes] = await Promise.all([
       context.supabase.from("icu_sync_state").select("*").eq("id", 1).maybeSingle(),
       context.supabase
         .from("icu_sync_runs")
         .select("*")
         .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
         .limit(20),
       context.supabase
         .from("icu_detection_matches")
         .select(
-          "id,session_date,session,duty_type,place_name,matched_value,pa_credit,clwrota_external_id,staff_id,person_label",
+          "id,session_date,session,duty_type,place_name,matched_value,pa_credit,clwrota_external_id,staff_id,person_label,detected_at",
         )
         .gte("session_date", data.startIso)
         .lte("session_date", data.endIso)
         .order("session_date", { ascending: false })
+        .order("id", { ascending: true })
         .limit(500),
       context.supabase
         .from("icu_detection_matches")
@@ -123,12 +130,14 @@ export const getIcuFeedStatus = createServerFn({ method: "POST" })
         .from("icu_audit_alerts")
         .select("*")
         .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
         .limit(20),
     ]);
 
     if (stateRes.error) throw new Error(stateRes.error.message);
     if (runsRes.error) throw new Error(runsRes.error.message);
     if (sessionsRes.error) throw new Error(sessionsRes.error.message);
+    if (countRes.error) throw new Error(countRes.error.message);
     if (weeklyRes.error) throw new Error(weeklyRes.error.message);
     if (alertsRes.error) throw new Error(alertsRes.error.message);
 
@@ -136,10 +145,11 @@ export const getIcuFeedStatus = createServerFn({ method: "POST" })
     const ids = [...new Set(rows.map((r: { staff_id: string }) => r.staff_id))];
     const nameById = new Map<string, string>();
     if (ids.length > 0) {
-      const { data: profiles } = await context.supabase
+      const { data: profiles, error: nameError } = await context.supabase
         .from("profiles")
         .select("id,full_name")
         .in("id", ids);
+      if (nameError) throw new Error(nameError.message);
       for (const p of profiles ?? []) nameById.set(p.id, p.full_name);
     }
 
@@ -178,6 +188,10 @@ export const getIcuFeedStatus = createServerFn({ method: "POST" })
         matchedValue: (r.matched_value as string | null) ?? null,
         paCredit: (r.pa_credit as number | null) ?? null,
         clwrotaExternalId: (r.clwrota_external_id as string | null) ?? null,
+        superseded: isTraceSuperseded(
+          { session_date: r.session_date as string, detected_at: r.detected_at as string },
+          verifiedRuns,
+        ),
       })),
       weekly: {
         enabled: weeklyRes.data?.enabled ?? true,

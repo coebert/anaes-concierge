@@ -108,9 +108,13 @@ export const Route = createFileRoute("/api/public/hooks/clwrota-sync")({
         const result: Record<string, unknown> = {};
         const errors: Record<string, string> = {};
 
+        // A step that returned but reported failures is not a success.
+        const reportedFailure = new Set<Step>();
         for (const step of steps) {
           try {
-            result[step] = await runners[step]();
+            const outcome = await runners[step]();
+            result[step] = outcome;
+            if ((outcome as { ok?: boolean } | null)?.ok === false) reportedFailure.add(step);
           } catch (e) {
             errors[`${step}Error`] = e instanceof Error ? e.message : String(e);
           }
@@ -118,8 +122,8 @@ export const Route = createFileRoute("/api/public/hooks/clwrota-sync")({
 
         // Leave is best-effort; staff/rota failures fail the run.
         const blockingFailure =
-          (steps.includes("staff") && errors.staffError) ||
-          (steps.includes("rota") && errors.rotaError);
+          (steps.includes("staff") && (errors.staffError || reportedFailure.has("staff"))) ||
+          (steps.includes("rota") && (errors.rotaError || reportedFailure.has("rota")));
         const ok = !blockingFailure;
 
         return new Response(JSON.stringify({ ok, steps, ...result, ...errors }), {

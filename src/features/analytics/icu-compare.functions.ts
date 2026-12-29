@@ -59,6 +59,8 @@ export type IcuTraceRow = {
   personLabel: string | null;
   paCredit: number | null;
   detectedAt: string;
+  /** A later verified check did not see this record. Kept as history. */
+  superseded: boolean;
   sourceRow: string;
 };
 
@@ -79,6 +81,8 @@ export const listIcuTraces = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }): Promise<IcuTraceRow[]> => {
     const { fetchAllPages } = await import("./fetch-all-pages");
+    const { isTraceSuperseded, loadVerifiedIcuRuns } = await import("./icu-trace-currency");
+    const runs = await loadVerifiedIcuRuns(context.supabase, data.startIso, data.endIso);
     const { data: rows, error } = await fetchAllPages((from, to) =>
       context.supabase
         .from("icu_detection_matches")
@@ -96,10 +100,11 @@ export const listIcuTraces = createServerFn({ method: "POST" })
     const ids = [...new Set((rows ?? []).map((r) => r.staff_id))];
     const nameById = new Map<string, string>();
     if (ids.length > 0) {
-      const { data: profiles } = await context.supabase
+      const { data: profiles, error: nameError } = await context.supabase
         .from("profiles")
         .select("id,full_name")
         .in("id", ids);
+      if (nameError) throw new Error(nameError.message);
       for (const p of profiles ?? []) nameById.set(p.id, p.full_name);
     }
 
@@ -119,6 +124,7 @@ export const listIcuTraces = createServerFn({ method: "POST" })
       personLabel: r.person_label,
       paCredit: r.pa_credit,
       detectedAt: r.detected_at,
+      superseded: isTraceSuperseded(r, runs),
       sourceRow: JSON.stringify(r.source_row, null, 2),
     }));
   });

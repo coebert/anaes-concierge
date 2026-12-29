@@ -327,7 +327,9 @@ function IcuEvidencePage() {
                           {s.paCredit != null ? s.paCredit.toFixed(2) : "—"}
                         </TableCell>
                         <TableCell>
-                          {s.hasSourceRecord ? (
+                          {s.sourceRecordSuperseded ? (
+                            <Badge variant="outline">Older record – confirm</Badge>
+                          ) : s.hasSourceRecord ? (
                             <Badge variant="secondary">
                               CLWRota {s.clwrotaExternalId ?? "record"}
                             </Badge>

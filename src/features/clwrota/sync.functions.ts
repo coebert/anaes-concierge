@@ -55,6 +55,14 @@ import {
 } from "./source-labels";
 import { WeekStatusCollector, persistWeekStatus, type WeekStatusClient } from "./week-status";
 import { successfulAssignmentCounts } from "./sync-counts";
+import {
+  IDENTITY_REVIEW_TEXT,
+  buildIdentityIndex,
+  needsCoordinatorConfirmation,
+  planStaffRow,
+  readRowPerson,
+  resolvePerson,
+} from "./person-identity";
 import { drainPages } from "@/lib/paged-fetch-core";
 import {
   buildSyncWindowRecord,
@@ -158,20 +166,40 @@ export async function performStaffSync() {
     };
   }
 
-  // Load existing profiles once, indexed by lower-cased email AND by
-  // CLWRota external id so we can fall back when the email in CLWRota has
-  // changed (otherwise the insert path trips profiles_clwrota_external_id_key).
-  const { data: profiles, error: profErr } = await supabaseAdmin
-    .from("profiles")
-    .select("id, email, clwrota_external_id");
-  if (profErr) throw new Error(profErr.message);
-  const byEmail = new Map<string, string>();
-  const byExtId = new Map<string, { id: string; email: string | null }>();
-  for (const p of profiles ?? []) {
-    if (p.email) byEmail.set(p.email.toLowerCase(), p.id);
-    if (p.clwrota_external_id)
-      byExtId.set(String(p.clwrota_external_id), { id: p.id, email: p.email ?? null });
+  // Every profile (paged): a short read would look like "new person" and
+  // create duplicates.
+  const profiles = await drainPages<{
+    id: string;
+    email: string | null;
+    full_name: string | null;
+    clwrota_external_id: string | null;
+  }>(
+    (from, to) =>
+      supabaseAdmin
+        .from("profiles")
+        .select("id, email, full_name, clwrota_external_id")
+        .order("id", { ascending: true })
+        .range(from, to),
+    { label: "staff-sync.profiles" },
+  );
+  const identity = buildIdentityIndex(profiles);
+  const stableIdOf = (row: Record<string, unknown>) =>
+    pick(row, ["person.local_id", "local_id", "Local ID"]);
+  // One CLWRota ID on two different emails in the same report is not trusted.
+  const emailsByFeedId = new Map<string, Set<string>>();
+  for (const row of rows) {
+    const id = stableIdOf(row);
+    const email = pick(row, ["email", "email_address", "Email", "e_mail", "EmailAddress"]);
+    if (!id || !email) continue;
+    emailsByFeedId.set(
+      id,
+      (emailsByFeedId.get(id) ?? new Set<string>()).add(email.toLowerCase()),
+    );
   }
+  const duplicatedFeedIds = new Set(
+    [...emailsByFeedId].filter(([, emails]) => emails.size > 1).map(([id]) => id),
+  );
+  const emailDiffersList: string[] = [];
 
   let matched = 0;
   let updated = 0;
@@ -225,7 +253,7 @@ export async function performStaffSync() {
       ]) ??
       composed ??
       "";
-    const externalId = pick(row, ["local_id", "id", "person_id", "external_id", "Local ID"]);
+    const externalId = stableIdOf(row);
     const gmc = pick(row, ["gmc_number", "gmc", "GMC", "gmc_no"]);
     const startDate = pick(row, ["start_date", "employment_start", "Start Date"]);
     const endDate = pick(row, ["end_date", "employment_end", "End Date"]);
@@ -329,24 +357,27 @@ export async function performStaffSync() {
     const isEndedPast =
       endDate != null && !Number.isNaN(Date.parse(endDate)) && Date.parse(endDate) < Date.now();
 
-    let profileId = byEmail.get(emailLower);
+    const plan = planStaffRow(
+      {
+        stableId: externalId,
+        hasOtherId: !externalId && !!pick(row, ["id", "person_id", "external_id"]),
+        email: emailTrimmed,
+        name: fullName || null,
+      },
+      identity,
+      duplicatedFeedIds,
+    );
 
-    // Fall back to clwrota_external_id when the email in CLWRota has changed
-    // for an already-known staff member. Without this we'd try to INSERT a
-    // new profile carrying the same external id and hit the unique constraint
-    // profiles_clwrota_external_id_key.
-    if (!profileId && externalId) {
-      const byExt = byExtId.get(externalId);
-      if (byExt) {
-        profileId = byExt.id;
-        // Refresh maps so a later row in this run sees the new linkage.
-        byEmail.set(emailLower, byExt.id);
-        if (byExt.email) byEmail.delete(byExt.email.toLowerCase());
-        byExtId.set(externalId, { id: byExt.id, email: emailTrimmed });
-      }
+    if (plan.action === "review") {
+      // Nothing is written for this person; a coordinator decides.
+      skipped.push({
+        label,
+        reason: `staff identity needs review: ${IDENTITY_REVIEW_TEXT[plan.reason]}`,
+      });
+      continue;
     }
 
-    if (!profileId) {
+    if (plan.action === "insert") {
       const newRow: {
         id: string;
         email: string;
@@ -382,17 +413,23 @@ export async function performStaffSync() {
       } else {
         insertedList.push({ name: fullName || emailTrimmed, email: emailTrimmed });
         if (insData?.id) {
-          byEmail.set(emailLower, insData.id);
-          if (externalId) byExtId.set(externalId, { id: insData.id, email: emailTrimmed });
+          identity.add({
+            id: insData.id,
+            email: emailTrimmed,
+            full_name: newRow.full_name,
+            clwrota_external_id: externalId,
+          });
         }
       }
       continue;
     }
 
     matched++;
+    const profileId = plan.id;
+    // Email is login identity: never copied across automatically.
+    if (plan.emailDiffers) emailDiffersList.push(label);
     const patch: {
       full_name?: string;
-      email?: string;
       clwrota_external_id?: string;
       gmc_number?: string;
       start_date?: string;
@@ -401,17 +438,13 @@ export async function performStaffSync() {
       active?: boolean;
     } = {};
     if (fullName) patch.full_name = fullName;
-    if (externalId) patch.clwrota_external_id = externalId;
-    // If we matched this row via external id, the email in CLWRota differs
-    // from the stored one — propagate the new email.
-    if (externalId) {
-      const tracked = byExtId.get(externalId);
-      if (
-        tracked &&
-        tracked.id === profileId &&
-        (tracked.email ?? "").toLowerCase() !== emailLower
-      ) {
-        patch.email = emailTrimmed;
+    // Only ever fills an empty ID; an existing different one is a review case.
+    if (plan.linkStableId && externalId) {
+      patch.clwrota_external_id = externalId;
+      const linked = profiles.find((p) => p.id === profileId);
+      if (linked) {
+        linked.clwrota_external_id = externalId;
+        identity.byId.set(externalId, [linked]);
       }
     }
     if (gmc) patch.gmc_number = gmc;
@@ -444,6 +477,13 @@ export async function performStaffSync() {
     emailFieldsTried,
     detectedEmailFields: Array.from(detectedEmailFields),
   };
+
+  for (const label of emailDiffersList) {
+    skipped.push({
+      label,
+      reason: "email differs from the staff record and was not changed: update it by hand if right",
+    });
+  }
 
   const inserted = insertedList.length;
   const summary = `Staff sync: ${rows.length} rows · ${inserted} added · ${updated} updated · ${unchangedCount} unchanged · ${skipped.length} skipped · ${errors.length} errors`;
@@ -618,6 +658,8 @@ type RotaSyncOpts = { from?: string; to?: string; daysBack?: number; daysAhead?:
 interface RotaSyncTrace {
   requested?: { from: string; to: string; explicit: boolean };
   rows?: Record<string, unknown>[];
+  /** Working rows that could not be attributed or read, so were not stored. */
+  unverifiedRows?: number;
 }
 
 /**
@@ -654,7 +696,10 @@ export async function performRotaSync(opts: RotaSyncOpts = {}) {
     await record(true, 0, 0);
     throw err;
   }
-  if (trace.requested) await record(false, result.skipped.length, result.errors.length);
+  // Rows left for review count as not stored: the window is "partial", never a
+  // fully verified import.
+  if (trace.requested)
+    await record(false, result.skipped.length, result.errors.length + (trace.unverifiedRows ?? 0));
   return result;
 }
 
@@ -811,11 +856,15 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
       clwrota_external_id: string | null;
       grade: string | null;
       training_level: string | null;
+      active: boolean | null;
+      left_at: string | null;
     }>(
       (from, to) =>
         supabaseAdmin
           .from("profiles")
-          .select("id, email, full_name, clwrota_external_id, grade, training_level")
+          .select(
+            "id, email, full_name, clwrota_external_id, grade, training_level, active, left_at",
+          )
           .order("id", { ascending: true })
           .range(from, to),
       { label: "rota-sync.profiles" },
@@ -842,16 +891,15 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
     loadTheatreNameAliases(),
   ]);
 
-  const profByEmail = new Map<string, string>();
-  const profByExtId = new Map<string, string>();
+  // Who a row belongs to is decided by ./person-identity (stable ID first).
+  // profByName below only credits extra consultants named in slot text.
+  const identity = buildIdentityIndex(profiles);
   const profByName = new Map<string, string>();
-  const profById = new Map<string, { grade: string | null; training_level: string | null }>();
+  const profById = new Map<string, (typeof profiles)[number]>();
   const nameByStaffId = new Map<string, string>();
   for (const p of profiles ?? []) {
-    if (p.email) profByEmail.set(p.email.toLowerCase(), p.id);
-    if (p.clwrota_external_id) profByExtId.set(String(p.clwrota_external_id), p.id);
     if (p.full_name) profByName.set(p.full_name.toLowerCase().trim(), p.id);
-    profById.set(p.id, { grade: p.grade ?? null, training_level: p.training_level ?? null });
+    profById.set(p.id, p);
     nameByStaffId.set(p.id, p.full_name ?? p.email ?? p.id);
   }
 
@@ -934,6 +982,15 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
   const observedDates = new Set<string>();
   const uncertainDates = new Set<string>();
   let undatedRow = false;
+  // Keys of rows whose owner could not be established. Whatever is stored under
+  // them is left exactly as it is until someone reviews the identity.
+  const unverifiedKeys = new Set<string>();
+  const today = new Date().toISOString().slice(0, 10);
+  let unverifiedRows = 0;
+  let identityReviewRows = 0;
+  let emailElsewhereRows = 0;
+  const confirmationDates = new Set<string>();
+  let confirmationRows = 0;
 
   // --- Pass 1: parse rows, match staff/theatre, collect work in memory. -----
   type SessionDraft = {
@@ -1212,6 +1269,7 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
 
     if (!session_date) {
       undatedRow = true;
+      unverifiedRows++;
       labelCollector.markUncertain(null);
       skipped.push({ label, reason: `cannot parse date "${dateRaw ?? ""}"` });
       continue;
@@ -1221,12 +1279,14 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
     weekStatusCollector.observeRow(session_date, row);
     observedDates.add(session_date);
     if (!session) {
+      unverifiedRows++;
       uncertainDates.add(session_date);
       labelCollector.markUncertain(session_date);
       skipped.push({ label, reason: `cannot parse session "${sessRaw ?? ""}"` });
       continue;
     }
     if (!externalId) {
+      unverifiedRows++;
       uncertainDates.add(session_date);
       labelCollector.markUncertain(session_date);
       skipped.push({
@@ -1268,21 +1328,36 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
     // delete the stored working row for it.
     workingRowExtIds.add(externalId);
 
-    let staffId: string | undefined;
-    if (personEmail) staffId = profByEmail.get(personEmail.toLowerCase());
-    if (!staffId && personExtId) staffId = profByExtId.get(personExtId);
-    if (!staffId && personName) staffId = profByName.get(personName.toLowerCase().trim());
-    if (!staffId) {
+    const who = resolvePerson({ ...readRowPerson(row), name: personName }, identity);
+    if (!who.matched) {
       // The row may belong to a list we DO import from another row, so a
       // blank title on this date can't be treated as a confirmed blank.
       uncertainDates.add(session_date);
       labelCollector.markUncertain(session_date);
+      // The stored copy of this duty (and its synthesised halves) is kept.
+      for (const key of [externalId, `${externalId}|am`, `${externalId}|pm`]) {
+        unverifiedKeys.add(key);
+      }
+      unverifiedRows++;
+      identityReviewRows++;
       unmatchedStaff.add(personName ?? personEmail ?? personExtId ?? "(unknown)");
       skipped.push({
         label,
-        reason: `staff not found (email=${personEmail ?? "-"}, extId=${personExtId ?? "-"}, name=${personName ?? "-"})`,
+        reason: `staff identity needs review: ${IDENTITY_REVIEW_TEXT[who.reason]}`,
       });
       continue;
+    }
+    const staffId = who.id;
+    if (who.emailElsewhere) emailElsewhereRows++;
+    const matchedProfile = profById.get(staffId);
+    if (
+      matchedProfile &&
+      session_date >= today &&
+      needsCoordinatorConfirmation(matchedProfile, session_date)
+    ) {
+      // Still stored as the source assigned it; flagged, never moved.
+      confirmationRows++;
+      confirmationDates.add(session_date);
     }
 
     // Track date range for prefetching existing assignments later.
@@ -1765,9 +1840,21 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
   const {
     blocked,
     outside,
+    heldForReview,
     staleIds: staleNaturalConflictIds,
     preExisting: preExistingExtIds,
-  } = planAssignmentWrites(dedupedDrafts, [...storedById.values()], requested, observedDates);
+  } = planAssignmentWrites(
+    dedupedDrafts,
+    [...storedById.values()],
+    requested,
+    observedDates,
+    unverifiedKeys,
+  );
+  if (heldForReview.size)
+    warnings.push({
+      label: "Duties held for identity review",
+      reason: `${heldForReview.size} duty(ies) were not saved because the slot holds a duty whose staff identity needs review. Nothing stored was changed.`,
+    });
   if (outside.size)
     errors.push({
       label: "(assignment window)",
@@ -1836,7 +1923,7 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
     });
   }
 
-  const lockedSkipped = blocked.size - outside.size;
+  const lockedSkipped = blocked.size - outside.size - heldForReview.size;
   const uniqueAssignments = dedupedDrafts
     .filter((a) => !blocked.has(a.clwrota_external_id))
     .map((a) => ({
@@ -2219,6 +2306,25 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
     if (!verdict.ok) {
       errors.push({ label: "(historical safeguard)", error: verdict.error });
     }
+  }
+
+  trace.unverifiedRows = unverifiedRows;
+  if (unverifiedRows > 0)
+    warnings.push({
+      label: "Import not fully verified",
+      reason: `${unverifiedRows} feed row(s) were not stored (${identityReviewRows} need a staff identity check). Stored duties on those dates were kept.`,
+    });
+  if (emailElsewhereRows > 0)
+    warnings.push({
+      label: "Check staff records",
+      reason: `${emailElsewhereRows} row(s) matched by CLWRota ID carry an email that belongs to another staff record.`,
+    });
+  if (confirmationRows > 0) {
+    const dates = [...confirmationDates].sort();
+    warnings.push({
+      label: "Coordinator confirmation needed",
+      reason: `${confirmationRows} current or future duty row(s) are assigned to people marked inactive or departed (${dates[0]} to ${dates[dates.length - 1]}). These are not gaps in cover; no one was reactivated or moved.`,
+    });
   }
 
   // Count unmapped Medical Examiner sessions separately so admins see

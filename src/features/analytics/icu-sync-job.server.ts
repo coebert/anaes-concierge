@@ -8,6 +8,9 @@
 // the window. One slice per invocation keeps the Worker inside its memory
 // budget.
 
+import { drainPages } from "@/lib/paged-fetch-core";
+import { icuRunRecord, latestRunByWindow } from "./icu-run-record";
+
 const DAY_MS = 86_400_000;
 const DEFAULT_SLICE_DAYS = 3;
 // The forward sweep only covers the near horizon so newly published dates are
@@ -135,22 +138,28 @@ export async function runIcuSyncJob(opts?: {
     futureCursor = today;
   }
 
-  // Coverage so far: which slice windows already matched CLWRota exactly.
-  const runsRes = await supabaseAdmin
-    .from("icu_sync_runs")
-    .select("window_start,diverged,ok,created_at")
-    .gte("window_start", windowStart)
-    .lte("window_start", windowEnd)
-    .eq("ok", true)
-    .order("created_at", { ascending: true })
-    .limit(1000);
-  const runs = new Map<string, SliceRun>();
-  for (const r of runsRes.data ?? []) {
-    runs.set(r.window_start as string, {
-      diverged: Boolean(r.diverged),
-      ranAt: Date.parse(r.created_at as string),
-    });
-  }
+  // Coverage so far. Read every run (oldest first, stable order): a capped
+  // read would silently drop the newest ones, and a failed read must stop the
+  // job rather than look like "nothing checked yet".
+  const runRows = await drainPages<{
+    window_start: string;
+    diverged: boolean | null;
+    ok: boolean | null;
+    created_at: string;
+  }>(
+    (from, to) =>
+      supabaseAdmin
+        .from("icu_sync_runs")
+        .select("window_start,diverged,ok,created_at")
+        .gte("window_start", windowStart)
+        .lte("window_start", windowEnd)
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to),
+    { label: "ICU check history" },
+  );
+  const runs = latestRunByWindow(runRows);
+  let unverifiedWindows = 0;
 
   const { verifyIcuWindow } = await import("./icu-verify.server");
   const windows: IcuSyncJobResult["windows"] = [];
@@ -188,49 +197,50 @@ export async function runIcuSyncJob(opts?: {
     const sliceEnd = addDays(sliceStart, Math.min(sliceDays - 1, remaining));
     const startedAt = Date.now();
 
+    let record: ReturnType<typeof icuRunRecord>;
     try {
       const result = await verifyIcuWindow({ startIso: sliceStart, endIso: sliceEnd });
-      await supabaseAdmin.from("icu_sync_runs").insert({
+      record = icuRunRecord(result);
+      const inserted = await supabaseAdmin.from("icu_sync_runs").insert({
         window_start: sliceStart,
         window_end: sliceEnd,
-        source_count: result.sourceCount,
-        audit_count: result.auditCount,
-        traces_written: result.sourceCount,
-        diverged: result.diverged,
-        ok: true,
+        ...record,
         duration_ms: Date.now() - startedAt,
       });
+      if (inserted.error) throw new Error("The ICU check result could not be recorded.");
       windows.push({
         start: sliceStart,
         end: sliceEnd,
         sourceCount: result.sourceCount,
         auditCount: result.auditCount,
       });
+      if (result.evidence.error) {
+        lastError = record.error;
+        break; // same window is retried next run
+      }
+      if (!record.ok) unverifiedWindows += 1;
     } catch (e) {
-      lastError = e instanceof Error ? e.message : String(e);
-      await supabaseAdmin.from("icu_sync_runs").insert({
+      lastError = (e instanceof Error ? e.message : String(e)).slice(0, 300);
+      const failed = await supabaseAdmin.from("icu_sync_runs").insert({
         window_start: sliceStart,
         window_end: sliceEnd,
         ok: false,
         error: lastError,
         duration_ms: Date.now() - startedAt,
       });
+      if (failed.error) console.error("[icu.sync] failure record not saved", failed.error.code);
       break;
     }
 
     if (forward) {
       futureCursor = sliceEnd >= forwardEnd ? today : addDays(sliceEnd, 1);
     } else {
-      const last = windows[windows.length - 1];
-      runs.set(sliceStart, {
-        diverged: !last || last.sourceCount !== last.auditCount,
-        ranAt: Date.now(),
-      });
+      runs.set(sliceStart, { diverged: record.diverged || !record.ok, ranAt: Date.now() });
       cursor = sliceEnd >= windowEnd ? windowStart : addDays(sliceEnd, 1);
     }
   }
 
-  await supabaseAdmin
+  const stateWrite = await supabaseAdmin
     .from("icu_sync_state")
     .update({
       cursor_start: cursor,
@@ -242,6 +252,7 @@ export async function runIcuSyncJob(opts?: {
       updated_at: new Date().toISOString(),
     })
     .eq("id", 1);
+  if (stateWrite.error && !lastError) lastError = "ICU sync progress could not be saved.";
 
   if (lastError) {
     return {
@@ -261,7 +272,9 @@ export async function runIcuSyncJob(opts?: {
 
   return {
     status: "ran",
-    message: `Processed ${windows.length} ICU slice${windows.length === 1 ? "" : "s"}.`,
+    message: `Processed ${windows.length} ICU slice${windows.length === 1 ? "" : "s"}.${
+      unverifiedWindows ? ` ${unverifiedWindows} not fully verified.` : ""
+    }`,
     slicesProcessed: windows.length,
     windows,
     cursor,

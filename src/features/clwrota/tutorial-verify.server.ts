@@ -10,6 +10,7 @@ import {
   pick,
 } from "./parsing";
 import { pagedRows } from "@/lib/paged-select";
+import { buildIdentityIndex, readRowPerson, resolvePerson } from "./person-identity";
 import { fetchAllPaged } from "@/lib/supabase-chunked";
 import { isTutorialAuditCandidate } from "./tutorial-audit";
 
@@ -70,15 +71,6 @@ const NOTE_KEYS = [
   "extra_type.description",
 ];
 
-function normaliseName(raw: string): string {
-  return raw
-    .toLowerCase()
-    .replace(/^dr\.?\s+/, "")
-    .replace(/[^a-z\s]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
 /**
  * Compare the tutorial deliveries CLWRota reports for a window against the
  * rows the tutorial audit shows for the same window. Read-only: it never
@@ -111,23 +103,19 @@ export async function verifyTutorialWindow(opts: {
   );
   const { rows } = parseRows(text);
 
-  // Consultant / SAS staff — the only grades whose tutorial delivery we audit.
+  // Identity is resolved against everyone; only consultant / SAS delivery is
+  // audited, so another grade's ID can never fall through to a namesake.
   const profRes = await pagedRows("profiles", "id,email,full_name,clwrota_external_id,grade", {
     client: supabaseAdmin,
-    filter: (q) => q.in("grade", ["consultant", "sas"]),
     order: ["id"],
     source: "profiles",
   });
   if (profRes.error) throw new Error(profRes.error.message);
 
-  const byEmail = new Map<string, string>();
-  const byExtId = new Map<string, string>();
-  const byName = new Map<string, string>();
+  const identity = buildIdentityIndex(profRes.data ?? []);
   const nameById = new Map<string, string>();
   for (const p of profRes.data ?? []) {
-    if (p.email) byEmail.set(String(p.email).toLowerCase(), p.id);
-    if (p.clwrota_external_id) byExtId.set(String(p.clwrota_external_id), p.id);
-    if (p.full_name) byName.set(normaliseName(String(p.full_name)), p.id);
+    if (p.grade !== "consultant" && p.grade !== "sas") continue;
     nameById.set(p.id, String(p.full_name ?? p.email ?? p.id));
   }
 
@@ -161,7 +149,6 @@ export async function verifyTutorialWindow(opts: {
     // Trainee attendee rows ("Tutorial (attending)") are not deliveries.
     if (labels.some((l) => l && /tutorial\s*\(attending\)/i.test(l))) continue;
 
-    const email = pick(row, ["person.email", "email", "person_email", "Email"]);
     const extId = pick(row, [
       "person.local_id",
       "person.esr_employee_number",
@@ -170,24 +157,12 @@ export async function verifyTutorialWindow(opts: {
       "local_id",
       "staff_id",
     ]);
-    const nameRaw =
-      pick(row, [
-        "person.rota_name",
-        "person",
-        "person_name",
-        "name",
-        "staff",
-        "Name",
-        "full_name",
-      ]) ??
-      [pick(row, ["person.first_name"]), pick(row, ["person.last_name"])].filter(Boolean).join(" ");
-
-    const staffId =
-      (email ? byEmail.get(email.toLowerCase()) : undefined) ??
-      (extId ? byExtId.get(String(extId)) : undefined) ??
-      (nameRaw ? byName.get(normaliseName(String(nameRaw))) : undefined);
-    // Not a consultant/SAS profile we track — out of audit scope.
-    if (!staffId) continue;
+    const person = readRowPerson(row);
+    const nameRaw = person.name;
+    const who = resolvePerson(person, identity);
+    // Unverified identity, or not a consultant/SAS we track: out of scope.
+    if (!who.matched || !nameById.has(who.id)) continue;
+    const staffId = who.id;
 
     const key = `${staffId}|${session_date}|${session}`;
     const matchedIdx = labels.findIndex((l) => l && looksLikeTutorialLabel([l]));

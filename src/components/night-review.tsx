@@ -183,8 +183,8 @@ export function NightReview({ today, profiles, directoryError, refreshDirectory 
           </div>
           <div className="flex flex-wrap items-center justify-between gap-x-3 text-xs text-muted-foreground">
             <p className="max-w-prose">
-              Based on recorded night roles. Confirm timings, eligibility and any changes with the
-              rota team.
+              Based on night roles stored in this app, not a live CLWRota comparison. Confirm
+              timings, eligibility and any changes with the rota team.
             </p>
             <Link
               to="/calendar"

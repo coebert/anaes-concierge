@@ -195,13 +195,73 @@ function IcuDashboardPage() {
                   <div className="text-xs uppercase text-muted-foreground">Result</div>
                   <div className="pt-1">
                     {result.diverged ? (
-                      <Badge variant="destructive">Diverged</Badge>
-                    ) : (
+                      <Badge variant="destructive">
+                        {result.sourceCount === result.auditCount
+                          ? "Same count, different sessions"
+                          : "Diverged"}
+                      </Badge>
+                    ) : result.coverageVerified && !result.evidence.error ? (
                       <Badge variant="secondary">Exact match</Badge>
+                    ) : (
+                      <Badge variant="outline">Not fully verified</Badge>
                     )}
                   </div>
                 </div>
               </div>
+
+              <p className="text-sm text-muted-foreground">
+                This check only compares. It does not add, change or remove any rota duty, and a
+                difference does not by itself mean a stored duty is wrong.
+              </p>
+              {(!result.coverageVerified ||
+                result.evidence.error ||
+                result.unseenTraceCount > 0) && (
+                <div
+                  role="alert"
+                  className="space-y-1 rounded-lg border border-warning/60 p-3 text-sm"
+                >
+                  {!result.coverageVerified && (
+                    <p>
+                      Not fully verified: {result.unverified.rows} CLWRota row(s) could not be tied
+                      to a staff record
+                      {result.unverified.dates.length
+                        ? ` (${result.unverified.dates.map((d) => formatDateGB(d)).join(", ")})`
+                        : ""}
+                      . Check staff records and CLWRota.
+                    </p>
+                  )}
+                  {result.evidence.error && (
+                    <p>
+                      {result.evidence.error} Saved {result.evidence.saved} of{" "}
+                      {result.evidence.attempted} source records.
+                    </p>
+                  )}
+                  {result.unseenTraceCount > 0 && (
+                    <p>
+                      {result.unseenTraceCount} earlier source record(s) were not seen this time.
+                      They are kept as history.
+                    </p>
+                  )}
+                </div>
+              )}
+              {result.needsConfirmation.length > 0 && (
+                <div role="alert" className="rounded-lg border border-warning/60 p-3 text-sm">
+                  <h2 className="font-medium">
+                    Coordinator confirmation needed ({result.needsConfirmation.length})
+                  </h2>
+                  <p className="text-muted-foreground">
+                    Assigned to someone marked inactive or departed. These are not gaps in cover.
+                  </p>
+                  <ul className="mt-1 space-y-1">
+                    {result.needsConfirmation.map((d) => (
+                      <li key={d.key}>
+                        {formatDateWithWeekdayGB(d.session_date)} ·{" "}
+                        {SESSION_LABEL[d.session] ?? d.session} · {d.staffName}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
               {result.byStaff.length > 0 && (
                 <div className="overflow-x-auto">
@@ -240,7 +300,7 @@ function IcuDashboardPage() {
                 <div className="grid gap-4 md:grid-cols-2">
                   <div>
                     <h2 className="mb-1 text-sm font-medium">
-                      In CLWRota, missing from the audit ({result.missingFromAudit.length})
+                      In CLWRota, not in the app ({result.missingFromAudit.length})
                     </h2>
                     <ul className="space-y-1 text-sm text-muted-foreground">
                       {result.missingFromAudit.map((d) => (
@@ -255,7 +315,7 @@ function IcuDashboardPage() {
                   </div>
                   <div>
                     <h2 className="mb-1 text-sm font-medium">
-                      In the audit, not in CLWRota ({result.extraInAudit.length})
+                      In the app, not found by this check ({result.extraInAudit.length})
                     </h2>
                     <ul className="space-y-1 text-sm text-muted-foreground">
                       {result.extraInAudit.map((d) => (
@@ -263,6 +323,7 @@ function IcuDashboardPage() {
                           {formatDateWithWeekdayGB(d.session_date)} ·{" "}
                           {SESSION_LABEL[d.session] ?? d.session} · {d.staffName} —{" "}
                           {DUTY_LABEL[d.dutyType] ?? d.dutyType}
+                          {d.note ? ` (${d.note})` : ""}
                         </li>
                       ))}
                       {result.extraInAudit.length === 0 && <li>None</li>}
@@ -322,6 +383,11 @@ function IcuDashboardPage() {
                     <tr key={t.id} className="border-t align-top">
                       <td className="py-2 pr-3 whitespace-nowrap">
                         {formatDateWithWeekdayGB(t.sessionDate)}
+                        {t.superseded && (
+                          <span className="block text-xs font-medium">
+                            Older record – not seen in a later check
+                          </span>
+                        )}
                       </td>
                       <td className="py-2 pr-3">{SESSION_LABEL[t.session] ?? t.session}</td>
                       <td className="py-2 pr-3">{t.staffName}</td>

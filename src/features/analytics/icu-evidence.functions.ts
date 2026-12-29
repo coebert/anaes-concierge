@@ -28,6 +28,8 @@ export type IcuEvidenceSession = {
   paCredit: number | null;
   /** Whether the source CLWRota record has been stored for this session. */
   hasSourceRecord: boolean;
+  /** The stored record was not seen by a later verified check. */
+  sourceRecordSuperseded: boolean;
   clwrotaExternalId: string | null;
   matchedField: string | null;
   matchedValue: string | null;
@@ -38,7 +40,7 @@ export type IcuEvidenceSession = {
 };
 
 export type IcuEvidenceDiscrepancy = {
-  kind: "missing_source_record" | "source_only";
+  kind: "missing_source_record" | "source_only" | "old_source_record";
   sessionDate: string;
   session: string;
   detail: string;
@@ -125,6 +127,8 @@ export const getIcuConsultantEvidence = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const { fetchAllPages } = await import("./fetch-all-pages");
+    const { isTraceSuperseded, loadVerifiedIcuRuns } = await import("./icu-trace-currency");
+    const verifiedRuns = await loadVerifiedIcuRuns(supabaseAdmin, data.startIso, data.endIso);
     const cols =
       "id,staff_id,session_date,session,duty_type,extra_type,pa_credit,attending_consultant_ids";
     const [profileRes, rulesRes, ownRes, attendedRes, traceRes, namesRes] = await Promise.all([
@@ -162,7 +166,7 @@ export const getIcuConsultantEvidence = createServerFn({ method: "POST" })
         supabaseAdmin
           .from("icu_detection_matches")
           .select(
-            "id,session_date,session,duty_type,clwrota_external_id,matched_field,matched_value,place_name,role_label,pa_credit",
+            "id,session_date,session,duty_type,clwrota_external_id,matched_field,matched_value,place_name,role_label,pa_credit,detected_at",
           )
           .eq("staff_id", staffId)
           .gte("session_date", data.startIso)
@@ -178,6 +182,8 @@ export const getIcuConsultantEvidence = createServerFn({ method: "POST" })
     if (ownRes.error) throw new Error(ownRes.error.message);
     if (attendedRes.error) throw new Error(attendedRes.error.message);
     if (traceRes.error) throw new Error(traceRes.error.message);
+    if (namesRes.error) throw new Error(namesRes.error.message);
+    if (rulesRes.error) throw new Error(rulesRes.error.message);
 
     const rules: IcuPaRules = {
       sessions_per_pa: Number(rulesRes.data?.sessions_per_pa ?? DEFAULT_RULES.sessions_per_pa),
@@ -216,6 +222,11 @@ export const getIcuConsultantEvidence = createServerFn({ method: "POST" })
     for (const t of traceRes.data ?? []) {
       traceByKey.set(`${t.session_date}|${t.session}`, t);
     }
+    // Only a record not superseded by a later verified check is current.
+    const currentTrace = (key: string) => {
+      const t = traceByKey.get(key);
+      return t && !isTraceSuperseded(t, verifiedRuns) ? t : undefined;
+    };
 
     const sessions: IcuEvidenceSession[] = assignments.map((r) => {
       const trace = traceByKey.get(`${r.session_date}|${r.session}`);
@@ -228,8 +239,9 @@ export const getIcuConsultantEvidence = createServerFn({ method: "POST" })
         session: r.session,
         dutyType: r.duty_type,
         extraType: r.extra_type,
-        paCredit: r.pa_credit ?? trace?.pa_credit ?? null,
+        paCredit: r.pa_credit ?? currentTrace(`${r.session_date}|${r.session}`)?.pa_credit ?? null,
         hasSourceRecord: Boolean(trace),
+        sourceRecordSuperseded: !!trace && isTraceSuperseded(trace, verifiedRuns),
         clwrotaExternalId: trace?.clwrota_external_id ?? null,
         matchedField: trace?.matched_field ?? null,
         matchedValue: trace?.matched_value ?? null,
@@ -242,6 +254,16 @@ export const getIcuConsultantEvidence = createServerFn({ method: "POST" })
     const assignmentKeys = new Set(assignments.map((r) => `${r.session_date}|${r.session}`));
     const discrepancies: IcuEvidenceDiscrepancy[] = [];
     for (const s of sessions) {
+      if (s.sourceRecordSuperseded) {
+        discrepancies.push({
+          kind: "old_source_record",
+          sessionDate: s.sessionDate,
+          session: s.session,
+          detail:
+            "The stored CLWRota record is from an earlier check; a later one did not see it. Confirm in CLWRota.",
+        });
+        continue;
+      }
       if (s.hasSourceRecord) continue;
       discrepancies.push({
         kind: "missing_source_record",
@@ -256,7 +278,9 @@ export const getIcuConsultantEvidence = createServerFn({ method: "POST" })
         kind: "source_only",
         sessionDate: t.session_date,
         session: t.session,
-        detail: `CLWRota records this session (${t.matched_value ?? t.place_name ?? "intensive care"}), but it is not on the rota.`,
+        detail: isTraceSuperseded(t, verifiedRuns)
+          ? "An earlier CLWRota check saw this session; a later one did not. It is not on the rota."
+          : `CLWRota records this session (${t.matched_value ?? t.place_name ?? "intensive care"}), but it is not on the rota.`,
       });
     }
     discrepancies.sort(
@@ -271,7 +295,7 @@ export const getIcuConsultantEvidence = createServerFn({ method: "POST" })
       extra_type: r.extra_type,
       // Same value the session list shows, so headline totals always equal
       // the sum of the listed sessions.
-      pa_credit: r.pa_credit ?? traceByKey.get(`${r.session_date}|${r.session}`)?.pa_credit ?? null,
+      pa_credit: r.pa_credit ?? currentTrace(`${r.session_date}|${r.session}`)?.pa_credit ?? null,
       attending_consultant_ids: r.attending_consultant_ids,
     }));
     const tally = tallyIcuWorkload(rows, rules).find((t) => t.staff_id === staffId) ?? null;
