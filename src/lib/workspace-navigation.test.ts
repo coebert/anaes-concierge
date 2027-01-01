@@ -22,6 +22,7 @@ describe("workspace navigation", () => {
       for (const w of ["home", "rota", "planning", "insights"] as const)
         expect(items).toContain(mobileDestination(items, w, false));
       expect(items.some((i) => i.id === "cover-planning")).toBe(role !== "staff");
+      expect(items.some((i) => i.id === "workload-equity")).toBe(role !== "staff");
     },
   );
   it("hides personal appraisal year from non-coordinator trainees and groups permitted appraisal reports", () => {

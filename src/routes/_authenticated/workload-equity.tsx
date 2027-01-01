@@ -298,20 +298,18 @@ function WorkloadWorkspace() {
                 : METRICS[metric].label +
                   " · " +
                   METRICS[metric].unit +
-                  ". Counts are distinct per clinician/date/slot or date, as indicated."}
+                  ". Counts are distinct per clinician/date/slot or date, as indicated. Classified records only; unclassified or mixed slots are excluded."}
             </p>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {[
               ["Staff in view", filtered.length],
               ["Dated plan complete", covered],
-              ["Source dates to check", provisional],
+              ["Staff with source checks", provisional],
               ["Adjusted rate supported", adjusted],
             ].map(([label, count]) => (
               <div className="rounded-xl border bg-card p-3" key={label}>
-                <p className="text-xs text-muted-foreground font-medium">
-                  {label === "Source dates to check" ? "Staff with source checks" : label}
-                </p>
+                <p className="text-xs text-muted-foreground font-medium">{label}</p>
                 <p className="text-2xl font-semibold tabular-nums mt-1">{count}</p>
               </div>
             ))}
@@ -353,7 +351,7 @@ function WorkloadWorkspace() {
                 <div>
                   <h2 className="font-semibold">{METRICS[metric].label}</h2>
                   <p className="text-xs text-muted-foreground">
-                    {gradeLabels[grade]} · alphabetically by surname ·{" "}
+                    {gradeLabels[grade]} · by surname ·{" "}
                     {mode === "adjusted" ? modeLabel : METRICS[metric].unit}
                   </p>
                 </div>
@@ -381,6 +379,7 @@ function WorkloadWorkspace() {
                         <p className="text-xs text-muted-foreground">
                           {basisLabels[row.basis.status]}
                           {row.sourceDaysToCheck > 0 && " · source needs verification"}
+                          {(row.uncertain > 0 || row.mixed > 0) && " · classification incomplete"}
                         </p>
                       </div>
                       <div className="space-y-1">

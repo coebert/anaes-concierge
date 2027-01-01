@@ -299,9 +299,9 @@ function slotClassification(row: WorkloadDuty): {
   if (extra) return { kind: "extra", extra, call: false };
   // A theatre row with no reliable theatre kind and no explicit non-SAG marker
   // cannot prove job-plan inclusion. Do not infer from specialty, surgeon or text.
-  const knownTheatre = ["main", "day_surgery", "private"].includes(
-    row.theatre_sessions?.theatres?.kind ?? "",
-  );
+  const knownTheatre =
+    !!row.theatre_session_id &&
+    ["main", "day_surgery", "private"].includes(row.theatre_sessions?.theatres?.kind ?? "");
   if (
     row.duty_type === "theatre" &&
     !knownTheatre &&
@@ -351,7 +351,7 @@ export function workloadEquity(input: {
   const { window, people, plans, allowances, leave, duties, verify } = input;
   if (!validWindow(window.start, window.end))
     throw Error("Choose a valid range of up to 366 days.");
-  if (leave.some((l) => !validMatrixLeave(l)))
+  if (leave.some((l) => l.status === "approved" && !validMatrixLeave(l)))
     throw Error("Some approved leave records contain invalid dates or half-day markers.");
   const cohort = new Map(
     people.flatMap((p) => {

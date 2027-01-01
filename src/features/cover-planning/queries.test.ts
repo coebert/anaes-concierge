@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadCoverMatrix } from "./queries";
 import { loadCoverEvidence } from "./evidence-queries";
 import { loadSpecialtyResilience } from "./resilience-queries";
+import { loadWorkloadEquity } from "../workload-equity/queries";
 import type { PagedSelectOptions } from "@/lib/paged-select";
 
 const { read } = vi.hoisted(() => ({ read: vi.fn() }));
@@ -25,6 +26,10 @@ beforeEach(() => {
       },
       gte(k: string, v: unknown) {
         filters.push(k + ">=" + v);
+        return this;
+      },
+      or(value: string) {
+        filters.push(value);
         return this;
       },
       lte(k: string, v: unknown) {
@@ -99,5 +104,40 @@ describe("read-only cover and resilience queries", () => {
       calls.every((c) => !/notes|reason|surgical_consultant|email|gmc|token/.test(c.columns)),
     ).toBe(true);
     await expect(loadSpecialtyResilience(start, "2027-02-10")).rejects.toThrow(/valid range/);
+  });
+});
+
+describe("workload evidence reads", () => {
+  it("uses bounded read-only minimal fields and deterministic pagination", async () => {
+    await loadWorkloadEquity("2026-12-01", "2026-12-28");
+    expect(calls.map((c) => c.table)).toEqual([
+      "profiles",
+      "job_plans",
+      "leave_allowances",
+      "leave_requests",
+      "rota_assignments",
+    ]);
+    expect(calls.find((c) => c.table === "job_plans")?.filters).toContain(
+      "valid_to.is.null,valid_to.gte.2026-12-01",
+    );
+    expect(calls.find((c) => c.table === "leave_requests")?.filters).toContain("status=approved");
+    expect(calls.find((c) => c.table === "rota_assignments")?.filters).toEqual([
+      "session_date>=2026-12-01",
+      "session_date<=2026-12-28",
+    ]);
+    expect(
+      calls.every(
+        (c) =>
+          c.order.at(-1) === "id" &&
+          !/reason|notes|leave_type|pay|email|gmc|token|on_call_commitment/.test(c.columns),
+      ),
+    ).toBe(true);
+  });
+  it("does not interpret a failed query as an empty workload; rejects overlong ranges", async () => {
+    read.mockRejectedValue(new Error("Source unavailable"));
+    await expect(loadWorkloadEquity(start, end)).rejects.toThrow("Source unavailable");
+    read.mockClear();
+    await expect(loadWorkloadEquity("2026-01-01", "2027-02-01")).rejects.toThrow(/valid range/);
+    expect(read).not.toHaveBeenCalled();
   });
 });
