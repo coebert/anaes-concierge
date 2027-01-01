@@ -7,9 +7,9 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Badge } from "@/components/ui/badge";
 import {
   CalendarDays,
+  CalendarClock,
   ClipboardList,
   GraduationCap,
-  MessageSquare,
   Briefcase,
   CalendarRange,
   Stethoscope,
@@ -146,7 +146,7 @@ function AuditDashboard({ clock }: DashboardProps) {
 
   return (
     <div className="space-y-6">
-      <Header subtitle="Department rota and leave" />
+      <Header subtitle="Department command centre" />
       {loadError ? (
         <QueryErrorNotice
           error={loadError}
@@ -211,7 +211,7 @@ function AuditDashboard({ clock }: DashboardProps) {
         <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
           Coordinator tools
         </h2>
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-2 sm:gap-3 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
           <PersonalRotaCard summary={personal} />
           <ActionCard
             to={admin ? "/coordinator/rota" : "/calendar"}
@@ -230,15 +230,19 @@ function AuditDashboard({ clock }: DashboardProps) {
             body="Review and decide pending leave requests."
           />
           <ActionCard
-            to="/coordinator/duties"
-            icon={Stethoscope}
-            title="Duties & on-call"
-            body="Review allocations and check leave for each slot."
+            to="/cover-planning"
+            icon={Users}
+            title="Cover planning"
+            body="Compare staff commitments and review a named absence."
           />
+          <ActionCard to="/coordinator/duties" icon={Stethoscope} title="Duties & on-call" body="Review allocations and leave." />
+          <ActionCard to="/admin/inbox" icon={AlertTriangle} title="Coordinator inbox" body="Review items requiring action." />
+          <ActionCard to="/rota-checker" icon={ShieldAlert} title="Excel rota checker" body="Check a draft before publishing." />
+          <ActionCard to="/rota-generator" icon={CalendarDays} title="Junior rota generator" body="Generate a draft rota." />
         </div>
       </section>
-      <TodayInHospital clock={clock} />
       <SummaryDashboard today={today} />
+      <TodayInHospital clock={clock} />
 
       {/* Audit pillars */}
       <section className="space-y-3">
@@ -343,7 +347,7 @@ function ConsultantSasDashboard({ clock }: DashboardProps) {
         />
       ) : null}
 
-      <div className="grid grid-cols-3 gap-2 sm:grid-cols-2 sm:gap-3 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
         <PersonalRotaCard summary={personal} />
         <ActionCard
           to="/calendar"
@@ -358,10 +362,10 @@ function ConsultantSasDashboard({ clock }: DashboardProps) {
           body="Request annual, study or compassionate leave."
         />
         <ActionCard
-          to="/chat"
-          icon={MessageSquare}
-          title="AI assistant"
-          body="Ask about your rota, swaps or job plan."
+          to="/me/practice-summary"
+          icon={Activity}
+          title="My practice summary"
+          body="Review your rostered clinical activity and appraisal evidence."
         />
       </div>
       <TodayInHospital clock={clock} />
@@ -429,7 +433,7 @@ function TraineeDashboard({ clock }: DashboardProps) {
         />
       ) : null}
 
-      <div className="grid grid-cols-3 gap-2 sm:grid-cols-2 sm:gap-3 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
         <PersonalRotaCard summary={personal} />
         <ActionCard
           to="/trainees"
@@ -444,10 +448,10 @@ function TraineeDashboard({ clock }: DashboardProps) {
           body="Request study, annual or compassionate leave."
         />
         <ActionCard
-          to="/chat"
-          icon={MessageSquare}
-          title="AI assistant"
-          body="Ask about rotas, supervisors and curriculum."
+          to="/rota-requests"
+          icon={CalendarClock}
+          title="Rota requests"
+          body="Review preferences and future rota requests."
         />
       </div>
       <TodayInHospital clock={clock} />

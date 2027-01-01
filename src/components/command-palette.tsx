@@ -12,7 +12,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Search } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
-import { filterNavForUser, groupNav, NAV_GROUPS, toolSearchValue } from "@/lib/navigation";
+import { filterNavForUser, toolSearchValue } from "@/lib/navigation";
+import { groupWorkspaces, WORKSPACES } from "@/lib/workspace-navigation";
 import { commandPaletteFilter } from "@/lib/command-palette-filter";
 
 export function CommandPalette() {
@@ -32,7 +33,7 @@ export function CommandPalette() {
   }, []);
 
   const items = filterNavForUser({ hasRole, grade });
-  const grouped = groupNav(items);
+  const grouped = groupWorkspaces(items);
 
   const run = (to: string) => {
     setOpen(false);
@@ -62,7 +63,7 @@ export function CommandPalette() {
         <CommandInput aria-label="Search tools" placeholder="Search by tool, duty or task…" />
         <CommandList>
           <CommandEmpty>No matching tools. Try “rota”, “leave” or “Excel”.</CommandEmpty>
-          {NAV_GROUPS.map((g, i) => {
+          {WORKSPACES.map((g, i) => {
             const groupItems = grouped.get(g.id) ?? [];
             if (groupItems.length === 0) return null;
             return (

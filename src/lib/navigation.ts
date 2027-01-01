@@ -74,6 +74,7 @@ export interface NavItem {
   /** If true, also visible when the user's grade is "trainee". */
   traineeOrAdmin?: boolean;
   traineeOrWriter?: boolean;
+  consultantSasOrWriter?: boolean;
   /** Keywords improve command-palette matching. */
   keywords?: string[];
   /**
@@ -310,6 +311,16 @@ export const NAV_ITEMS: NavItem[] = [
     icon: BookOpen,
     group: "rota",
     keywords: ["terms", "abbreviations", "definitions", "SPA", "NHH", "DCC"],
+  },
+
+  {
+    id: "cover-planning",
+    label: "Cover planning",
+    to: "/cover-planning",
+    icon: Users,
+    group: "rota",
+    roles: ["admin", "rota_coordinator"],
+    keywords: ["availability", "staff matrix", "named absence", "cover finder", "ICU", "on-call"],
   },
 
   // ── Leave admin ────────────────────────────────────────────────────────
@@ -612,6 +623,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     id: "appraisal-year",
+    consultantSasOrWriter: true,
     label: "My appraisal year",
     to: "/admin/appraisal-year",
     icon: Activity,
@@ -887,6 +899,7 @@ export function filterNavForUser(opts: {
   const isAdmin = opts.hasRole("admin");
   const isTrainee = opts.grade === "trainee";
   return NAV_ITEMS.filter((item) => {
+    if (item.consultantSasOrWriter && !(isAdmin || opts.hasRole("rota_coordinator") || opts.grade === "consultant" || opts.grade === "sas")) return false;
     if (item.traineeOrWriter && !(isAdmin || isTrainee || opts.hasRole("rota_coordinator")))
       return false;
     if (item.traineeOrAdmin && !(isAdmin || isTrainee)) return false;
