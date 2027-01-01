@@ -22,12 +22,14 @@ import {
 } from "@/features/audit/robustness";
 import { BreakdownCard } from "@/components/robustness/BreakdownCard";
 import { QueryErrorNotice } from "@/components/query-state-notice";
-import { COVER_TEXT, RISK_TIGHT } from "@/features/audit/cover-rules";
+import { COVER_TEXT, RISK_TIGHT, isSoloCapable } from "@/features/audit/cover-rules";
 import { DayWeekContext } from "@/features/audit/DayWeekContext";
 import { SessionChip } from "@/components/rota-views";
 
 export const Route = createFileRoute("/_authenticated/robustness/day/$date")({
-  head: () => ({ meta: [{ title: "Day detail — Salisbury Anaesthetics Rota" }] }),
+  head: () => ({
+    meta: [{ title: "Day detail — Salisbury Anaesthetics Rota" }],
+  }),
   component: DayDetailPage,
 });
 
@@ -113,7 +115,8 @@ function DayDetailPage() {
         {totalUnfilled > 0 && (
           <div className="rounded-md border border-warning/40 bg-warning-muted/40 p-3 text-sm dark:bg-amber-950/20">
             <AlertTriangle className="mr-1 inline h-4 w-4 text-warning" />
-            {totalUnfilled} theatre session(s) have no staff assigned yet.
+            {totalUnfilled} theatre session(s) have no eligible recorded cover. Check any
+            conflicting assignments with the rota coordinator.
           </div>
         )}
 
@@ -140,7 +143,7 @@ function DayDetailPage() {
           <PeopleCard
             title={`On approved leave (${data.onLeave.length})`}
             icon={<UserMinus className="h-4 w-4 text-red-500" />}
-            description="Annual / study / sick — unavailable all day."
+            description="Each person appears once. AM and PM leave affect their own sessions."
           >
             {data.onLeave.length === 0 ? (
               <Empty />
@@ -149,13 +152,16 @@ function DayDetailPage() {
                 {data.onLeave.map((l) => (
                   <li
                     key={l.staffId}
-                    className="flex items-center justify-between rounded border px-2 py-1"
+                    className="flex flex-wrap items-center justify-between gap-1 rounded border px-2 py-1.5"
                   >
-                    <span>{l.staffName}</span>
-                    <span className="flex items-center gap-1.5 text-xs">
+                    <div className="min-w-0 [overflow-wrap:anywhere]">
+                      <p className="font-medium">{l.staffName}</p>
+                      <p className="text-xs text-muted-foreground">{l.type}</p>
+                    </div>
+                    <span className="flex flex-wrap items-center gap-1.5 text-xs">
                       <GradeBadge grade={l.grade} trainingLevel={l.trainingLevel} />
-                      <Badge variant="secondary" className="text-[10px]">
-                        {l.type}
+                      <Badge variant="secondary" className="text-xs">
+                        {l.period}
                       </Badge>
                     </span>
                   </li>
@@ -176,7 +182,7 @@ function DayDetailPage() {
                 {data.onOtherDuty.map((l) => (
                   <li
                     key={l.staffId + l.duty}
-                    className="flex items-center justify-between rounded border px-2 py-1"
+                    className="flex flex-wrap items-center justify-between gap-1 rounded border px-2 py-1 [overflow-wrap:anywhere]"
                   >
                     <span>{l.staffName}</span>
                     <span className="flex items-center gap-1.5 text-xs">
@@ -203,7 +209,7 @@ function DayDetailPage() {
                 {data.ltftOff.map((l) => (
                   <li
                     key={l.staffId}
-                    className="flex items-center justify-between rounded border px-2 py-1"
+                    className="flex flex-wrap items-center justify-between gap-1 rounded border px-2 py-1 [overflow-wrap:anywhere]"
                   >
                     <span>{l.staffName}</span>
                     <GradeBadge grade={l.grade} trainingLevel={l.trainingLevel} />
@@ -299,7 +305,7 @@ function HalfSummary({ label, h }: { label: string; h: HalfDayCapacity }) {
             <TooltipContent side="top">
               <p className="max-w-[18rem]">
                 {riskLabel(h.risk)}: {h.soloCapable} solo-capable staff vs {h.unfilled} list(s)
-                still without anyone assigned (of {h.required} planned). Tight means headroom 0–
+                without eligible recorded cover (of {h.required} planned). Tight means headroom 0–
                 {RISK_TIGHT}.
                 {h.consultantsOnSpa > 0 &&
                   ` ${h.consultantsOnSpa} consultant(s) on SPA could be flexed.`}
@@ -325,7 +331,11 @@ function HalfSummary({ label, h }: { label: string; h: HalfDayCapacity }) {
             value={h.soloCapable}
             tooltip={`${COVER_TEXT.soloCapable} Only these can lead a new list alone.`}
           />
-          <Stat label="Unfilled" value={h.unfilled} tooltip="Lists with no staff assigned yet." />
+          <Stat
+            label="Unfilled"
+            value={h.unfilled}
+            tooltip="Planned lists without an eligible recorded anaesthetist. Approved leave, fixed LTFT days and unverified assignments do not count."
+          />
         </div>
         <div className="grid grid-cols-4 gap-2 text-center text-[11px]">
           <Stat
@@ -415,7 +425,11 @@ function SessionsCard({ title, sessions }: { title: string; sessions: DayDetailS
                   </Badge>
                 ) : (
                   <Badge variant="secondary" className="text-[10px]">
-                    {s.assignments.length} assigned
+                    {s.assignments.some(
+                      (a) => !a.coverageConflict && isSoloCapable(a.grade, a.trainingLevel),
+                    )
+                      ? "Solo-capable cover"
+                      : "Supervision only"}
                   </Badge>
                 )}
               </div>
@@ -426,12 +440,20 @@ function SessionsCard({ title, sessions }: { title: string; sessions: DayDetailS
               {s.assignments.length > 0 && (
                 <ul className="mt-1 space-y-0.5 text-xs">
                   {s.assignments.map((a, i) => (
-                    <li key={i} className="flex items-center justify-between">
-                      <span>{a.staffName}</span>
-                      <span className="flex items-center gap-1.5 text-muted-foreground">
-                        <span className="capitalize">{a.role}</span>
-                        <GradeBadge grade={a.grade} trainingLevel={a.trainingLevel} />
-                      </span>
+                    <li key={i} className="space-y-1 py-1">
+                      <div className="flex flex-wrap items-center justify-between gap-1">
+                        <span>{a.staffName}</span>
+                        <span className="flex flex-wrap items-center gap-1.5 text-muted-foreground">
+                          <span className="capitalize">{a.role}</span>
+                          <GradeBadge grade={a.grade} trainingLevel={a.trainingLevel} />
+                        </span>
+                      </div>
+                      {a.coverageConflict && (
+                        <div className="rounded border border-warning/40 bg-warning-muted/40 px-2 py-1 text-xs">
+                          <AlertTriangle className="mr-1 inline h-3 w-3 text-warning" />
+                          Not counted: {a.coverageConflict}
+                        </div>
+                      )}
                     </li>
                   ))}
                 </ul>

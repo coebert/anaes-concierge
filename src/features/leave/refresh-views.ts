@@ -18,6 +18,10 @@ export function refreshLeaveViews(qc: QueryClient) {
     "trainee-dashboard",
     "audit-dashboard",
     "summary-leave-today",
+    "robustness",
+    "robustness-day",
+    "robustness-base",
+    "robustness-sim",
     "summary-robustness",
     "summary-list-coverage",
   ]) {

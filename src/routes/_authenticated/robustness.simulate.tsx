@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { ChevronLeft, FlaskConical } from "lucide-react";
 import { addDaysISO, formatDateGB, cn } from "@/lib/utils";
 import {
-  computeRobustness,
+  computeRobustnessComparison,
   riskColor,
   type ExtraAbsence,
   type Grade,
@@ -51,24 +51,14 @@ function SimulatePage() {
     .filter(([, n]) => n > 0)
     .map(([grade, count]) => ({ grade, count }));
 
-  const baseline = useQuery({
-    queryKey: ["robustness-base", rangeStart, rangeEnd],
-    queryFn: () => computeRobustness(rangeStart, rangeEnd),
-  });
-
-  const sim = useQuery({
+  const comparison = useQuery({
     queryKey: ["robustness-sim", rangeStart, rangeEnd, JSON.stringify(extra)],
-    queryFn: () => computeRobustness(rangeStart, rangeEnd, absences),
+    queryFn: () => computeRobustnessComparison(rangeStart, rangeEnd, absences),
   });
 
-  const baseDays = baseline.data?.days ?? [];
-  const simDays = sim.data?.days ?? [];
-
-  // Compare per-date.
-  const rows = baseDays.map((b) => {
-    const s = simDays.find((x) => x.date === b.date);
-    return { base: b, sim: s ?? b };
-  });
+  const baseDays = comparison.data?.base ?? [];
+  const scenarioByDate = new Map(comparison.data?.scenario.map((d) => [d.date, d]) ?? []);
+  const rows = baseDays.map((base) => ({ base, sim: scenarioByDate.get(base.date)! }));
 
   const verdicts = rows.map((r) =>
     scenarioVerdict(
@@ -78,7 +68,7 @@ function SimulatePage() {
   );
   const newShortfalls = verdicts.filter((v) => v === "new_shortfall");
   const newSpaNeeded = verdicts.filter((v) => v === "new_spa_required");
-  const loadError = baseline.error ?? sim.error;
+  const loadError = comparison.error;
 
   return (
     <div className="space-y-6">
@@ -118,9 +108,13 @@ function SimulatePage() {
               <Input
                 type="number"
                 min={0}
+                step={1}
                 value={extra[g]}
                 onChange={(e) =>
-                  setExtra((x) => ({ ...x, [g]: Math.max(0, Number(e.target.value) || 0) }))
+                  setExtra((x) => ({
+                    ...x,
+                    [g]: Math.max(0, Math.floor(Number(e.target.value) || 0)),
+                  }))
                 }
               />
             </div>
@@ -163,7 +157,7 @@ function SimulatePage() {
           <CardDescription>
             {loadError
               ? "Cover couldn't be calculated, so no impact is shown."
-              : sim.isLoading || baseline.isLoading
+              : comparison.isLoading
                 ? "Calculating…"
                 : newShortfalls.length === 0 && newSpaNeeded.length === 0
                   ? "No day tips into SPA needed or shortfall under this scenario."
@@ -176,12 +170,11 @@ function SimulatePage() {
             <QueryErrorNotice
               error={loadError}
               onRetry={() => {
-                void baseline.refetch();
-                void sim.refetch();
+                void comparison.refetch();
               }}
               what="the cover for this scenario"
             />
-          ) : sim.isLoading || baseline.isLoading ? (
+          ) : comparison.isLoading ? (
             <PageLoading />
           ) : rows.length === 0 ? (
             <div className="text-sm text-muted-foreground">No weekdays in range.</div>

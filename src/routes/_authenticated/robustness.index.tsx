@@ -310,8 +310,8 @@ function RobustnessPage() {
                     <tr>
                       <th className="px-2 py-1 text-left font-medium">Date</th>
                       <ThTooltip
-                        label="Off"
-                        tooltip="Staff on approved leave (annual, study, sick) — excluded from availability."
+                        label="Leave AM / PM"
+                        tooltip="People on approved leave in each half. A full day appears in both counts."
                       />
                       <ThTooltip
                         label="Other duties"
@@ -320,7 +320,7 @@ function RobustnessPage() {
                       <th className="px-2 py-1 text-center font-medium">AM lists</th>
                       <ThTooltip
                         label="AM unfilled"
-                        tooltip="Theatre lists with no anaesthetist assigned (AM)."
+                        tooltip="Theatre lists without eligible recorded cover (AM)."
                       />
                       <ThTooltip
                         label="AM headroom"
@@ -333,7 +333,7 @@ function RobustnessPage() {
                       <th className="px-2 py-1 text-center font-medium">PM lists</th>
                       <ThTooltip
                         label="PM unfilled"
-                        tooltip="Theatre lists with no anaesthetist assigned (PM)."
+                        tooltip="Theatre lists without eligible recorded cover (PM)."
                       />
                       <ThTooltip
                         label="PM headroom"
@@ -428,7 +428,9 @@ function RobustnessPage() {
                             </Link>
                           </td>
                           <td className="px-2 py-1.5 text-center text-muted-foreground">
-                            {d.am.onLeave}
+                            <span className="whitespace-nowrap tabular-nums">
+                              {d.am.onLeave} / {d.pm.onLeave}
+                            </span>
                           </td>
                           <td className="px-2 py-1.5 text-center text-muted-foreground">
                             {d.am.onOtherDuty}
