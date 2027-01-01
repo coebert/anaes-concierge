@@ -107,6 +107,7 @@ function SimulatePage() {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Scenario</CardTitle>
+          <Link to="/cover-planning" className="text-sm font-medium text-primary underline">Review a named absence and staff commitments</Link>
           <CardDescription>
             How many people are off, by staff group? {SIMULATOR_ABSENCE_TEXT}
           </CardDescription>

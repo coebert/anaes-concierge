@@ -18,6 +18,7 @@ import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
 import { Route as AuthenticatedCalendarRouteImport } from './routes/_authenticated/calendar'
 import { Route as AuthenticatedChatRouteImport } from './routes/_authenticated/chat'
+import { Route as AuthenticatedCoverPlanningRouteImport } from './routes/_authenticated/cover-planning'
 import { Route as AuthenticatedExceptionsRouteImport } from './routes/_authenticated/exceptions'
 import { Route as AuthenticatedGlossaryRouteImport } from './routes/_authenticated/glossary'
 import { Route as AuthenticatedLeaveRouteImport } from './routes/_authenticated/leave'
@@ -156,6 +157,12 @@ const AuthenticatedChatRoute = AuthenticatedChatRouteImport.update({
   path: '/chat',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedCoverPlanningRoute =
+  AuthenticatedCoverPlanningRouteImport.update({
+    id: '/cover-planning',
+    path: '/cover-planning',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedExceptionsRoute = AuthenticatedExceptionsRouteImport.update({
   id: '/exceptions',
   path: '/exceptions',
@@ -708,6 +715,7 @@ export interface FileRoutesByFullPath {
   '/account': typeof AuthenticatedAccountRoute
   '/calendar': typeof AuthenticatedCalendarRouteWithChildren
   '/chat': typeof AuthenticatedChatRouteWithChildren
+  '/cover-planning': typeof AuthenticatedCoverPlanningRoute
   '/exceptions': typeof AuthenticatedExceptionsRoute
   '/glossary': typeof AuthenticatedGlossaryRoute
   '/leave': typeof AuthenticatedLeaveRouteWithChildren
@@ -808,6 +816,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
   '/account': typeof AuthenticatedAccountRoute
+  '/cover-planning': typeof AuthenticatedCoverPlanningRoute
   '/exceptions': typeof AuthenticatedExceptionsRoute
   '/glossary': typeof AuthenticatedGlossaryRoute
   '/leave': typeof AuthenticatedLeaveRouteWithChildren
@@ -913,6 +922,7 @@ export interface FileRoutesById {
   '/_authenticated/account': typeof AuthenticatedAccountRoute
   '/_authenticated/calendar': typeof AuthenticatedCalendarRouteWithChildren
   '/_authenticated/chat': typeof AuthenticatedChatRouteWithChildren
+  '/_authenticated/cover-planning': typeof AuthenticatedCoverPlanningRoute
   '/_authenticated/exceptions': typeof AuthenticatedExceptionsRoute
   '/_authenticated/glossary': typeof AuthenticatedGlossaryRoute
   '/_authenticated/leave': typeof AuthenticatedLeaveRouteWithChildren
@@ -1019,6 +1029,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/calendar'
     | '/chat'
+    | '/cover-planning'
     | '/exceptions'
     | '/glossary'
     | '/leave'
@@ -1119,6 +1130,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signup'
     | '/account'
+    | '/cover-planning'
     | '/exceptions'
     | '/glossary'
     | '/leave'
@@ -1223,6 +1235,7 @@ export interface FileRouteTypes {
     | '/_authenticated/account'
     | '/_authenticated/calendar'
     | '/_authenticated/chat'
+    | '/_authenticated/cover-planning'
     | '/_authenticated/exceptions'
     | '/_authenticated/glossary'
     | '/_authenticated/leave'
@@ -1403,6 +1416,13 @@ declare module '@tanstack/react-router' {
       path: '/chat'
       fullPath: '/chat'
       preLoaderRoute: typeof AuthenticatedChatRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/cover-planning': {
+      id: '/_authenticated/cover-planning'
+      path: '/cover-planning'
+      fullPath: '/cover-planning'
+      preLoaderRoute: typeof AuthenticatedCoverPlanningRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/exceptions': {
@@ -2151,6 +2171,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedAccountRoute: typeof AuthenticatedAccountRoute
   AuthenticatedCalendarRoute: typeof AuthenticatedCalendarRouteWithChildren
   AuthenticatedChatRoute: typeof AuthenticatedChatRouteWithChildren
+  AuthenticatedCoverPlanningRoute: typeof AuthenticatedCoverPlanningRoute
   AuthenticatedExceptionsRoute: typeof AuthenticatedExceptionsRoute
   AuthenticatedGlossaryRoute: typeof AuthenticatedGlossaryRoute
   AuthenticatedLeaveRoute: typeof AuthenticatedLeaveRouteWithChildren
@@ -2224,6 +2245,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedAccountRoute: AuthenticatedAccountRoute,
   AuthenticatedCalendarRoute: AuthenticatedCalendarRouteWithChildren,
   AuthenticatedChatRoute: AuthenticatedChatRouteWithChildren,
+  AuthenticatedCoverPlanningRoute: AuthenticatedCoverPlanningRoute,
   AuthenticatedExceptionsRoute: AuthenticatedExceptionsRoute,
   AuthenticatedGlossaryRoute: AuthenticatedGlossaryRoute,
   AuthenticatedLeaveRoute: AuthenticatedLeaveRouteWithChildren,
