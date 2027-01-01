@@ -1,5 +1,6 @@
 import { pagedSelect } from "@/lib/paged-select";
 import { addDaysIso, isValidIsoDate } from "@/features/leave/leave-count";
+import { onCallGroup, type GroupDay } from "@/features/duties/on-call";
 import type { CompetencyRequirement } from "@/features/competencies/competencies";
 import type {
   CoverCompetency,
@@ -36,6 +37,7 @@ export async function loadCoverEvidence(
     requirements,
     competencies,
     holdings,
+    groups,
   ] = await Promise.all([
     pagedSelect<MatrixDuty>("rota_assignments", DUTY_FIELDS, {
       filter: (q) =>
@@ -80,9 +82,17 @@ export async function loadCoverEvidence(
           { order: ["id"], maxRows: 20000 },
         )
       : Promise.resolve([]),
+    onCallGroup(dutyType)
+      ? pagedSelect<GroupDay>("rota_group_days", "staff_id,duty_date,duty_group", {
+          filter: (q) => q.gte("duty_date", addDaysIso(start, -1)).lte("duty_date", end),
+          order: ["duty_date", "staff_id", "duty_group"],
+          maxRows: 10000,
+        })
+      : Promise.resolve([]),
   ]);
   return {
     history,
+    groups,
     sessions: [...historicalSessions, ...targetSessions],
     specialties,
     requirements,

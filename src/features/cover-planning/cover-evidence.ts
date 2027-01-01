@@ -1,4 +1,5 @@
 import { addDaysIso } from "@/features/leave/leave-count";
+import { onCallGroup, type GroupDay } from "@/features/duties/on-call";
 import { isSoloCapable } from "@/features/audit/cover-rules";
 import {
   isHoldingActive,
@@ -20,6 +21,7 @@ export type CoverCompetency = { id: string; name: string; active: boolean };
 export type Holding = Omit<StaffCompetency, "notes">;
 export type CoverEvidence = {
   history: MatrixDuty[];
+  groups: GroupDay[];
   sessions: CoverSession[];
   specialties: CoverSpecialty[];
   requirements: CompetencyRequirement[];
@@ -38,6 +40,7 @@ export type Candidate = {
   lastDate: string | null;
   sourceUnverified: boolean;
   gradeMatch: boolean;
+  groupEvidence: string | null;
 };
 
 /** Only the exact linked session with matching slot/date supplies a specialty. */
@@ -200,15 +203,36 @@ export function reviewCandidates(args: {
     const outsideNext =
       target.session === "night" &&
       matrixCell(person, next, "am", [], [], verify).state === "not-active";
+    const exactGroup = onCallGroup(target.duty_type);
+    const recordedGroups = [
+      ...new Set(
+        evidence.groups
+          .filter((g) => g.staff_id === person.id && g.duty_date === date)
+          .map((g) => g.duty_group),
+      ),
+    ];
+    const differentGroup = exactGroup && recordedGroups.some((g) => g !== target.duty_type);
+    const matchedGroup =
+      !exactGroup || (recordedGroups.length === 1 && recordedGroups[0] === target.duty_type);
+    const groupEvidence = !exactGroup
+      ? null
+      : differentGroup
+        ? "Different or conflicting confirmed group — do not swap SHO/SpR groups"
+        : matchedGroup
+          ? "Exact group confirmed for this date"
+          : "No exact group confirmation for this date";
     const hardConflict =
       ["duty", "conflict", "leave", "pattern", "not-active"].includes(cell.state) ||
       ltftNext ||
-      outsideNext;
+      outsideNext ||
+      differentGroup;
     const roleMatch = probableGrade(person, original, target);
     const commitment = hardConflict
-      ? ltftNext || outsideNext
-        ? "Next morning: recorded day off or placement ends"
-        : cell.detail
+      ? differentGroup
+        ? "Confirmed group conflicts with target role"
+        : ltftNext || outsideNext
+          ? "Next morning: recorded day off or placement ends"
+          : cell.detail
       : cell.state !== "unlisted"
         ? cell.detail
         : adjacentNight
@@ -226,6 +250,7 @@ export function reviewCandidates(args: {
           !adjacentNight &&
           !sourceUnverified &&
           roleMatch &&
+          matchedGroup &&
           positiveCredential &&
           history.priorSlots > 0
         ? "review-first"
@@ -238,6 +263,7 @@ export function reviewCandidates(args: {
       ...history,
       sourceUnverified,
       gradeMatch: roleMatch,
+      groupEvidence,
     });
   }
   const rank = { "review-first": 0, check: 1, conflict: 2 };

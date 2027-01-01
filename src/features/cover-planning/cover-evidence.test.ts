@@ -44,6 +44,7 @@ const prior = (id: string, overrides: Partial<MatrixDuty> = {}): MatrixDuty => (
   ...overrides,
 });
 const evidence: CoverEvidence = {
+  groups: [],
   history: [prior("a"), prior("a", { id: "duplicate" }), prior("b")],
   sessions: [
     {
@@ -251,6 +252,36 @@ describe("cover evidence comparison", () => {
     expect(results.find((c) => c.person.id === "b")?.priorSlots).toBe(1);
     expect(results.find((c) => c.person.id === "b")?.credential.state).toBe("unknown");
     expect(results.find((c) => c.person.id === "c")?.priorSlots).toBe(0);
+  });
+  it("never promotes a different or unconfirmed current on-call group even with exact prior duty history", () => {
+    const oncall: MatrixDuty = {
+      ...target,
+      duty_type: "sho_oncall",
+      session: "night",
+      theatre_session_id: null,
+    };
+    const history = ["a", "b", "c"].map((id) =>
+      prior(id, { duty_type: "sho_oncall", session: "night" }),
+    );
+    const groups = [
+      { staff_id: "a", duty_date: date, duty_group: "sho_oncall" as const },
+      { staff_id: "b", duty_date: date, duty_group: "registrar_oncall" as const },
+    ];
+    const results = reviewCandidates({
+      ...base,
+      target: oncall,
+      evidence: { ...evidence, history, groups },
+    });
+    expect(results.find((c) => c.person.id === "a")).toMatchObject({
+      category: "review-first",
+      groupEvidence: "Exact group confirmed for this date",
+    });
+    expect(results.find((c) => c.person.id === "b")?.category).toBe("conflict");
+    expect(results.find((c) => c.person.id === "c")?.category).toBe("check");
+  });
+  it("marks a recorded departure as a conflict on the target date", () => {
+    const a = { ...doctor("a"), left_at: "2027-01-03" };
+    expect(reviewCandidates({ ...base, people: [original, a] })[0].category).toBe("conflict");
   });
   it("does not promote a junior trainee to solo cover despite matching history and sign-off", () => {
     const a = { ...doctor("a", "trainee"), training_level: "ST3" };

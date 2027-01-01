@@ -61,6 +61,13 @@ describe("read-only cover and resilience queries", () => {
     expect(calls[0].filters).toContain("duty_type=icu_consultant_oncall");
     expect(result.historyEnd).toBe("2026-12-30");
   });
+  it("loads only dated group confirmations for junior night roles", async () => {
+    await loadCoverEvidence(start, end, start, "sho_oncall");
+    const group = calls.find((c) => c.table === "rota_group_days")!;
+    expect(group.filters).toEqual(["duty_date>=2027-01-03", "duty_date<=2027-01-10"]);
+    expect(group.columns).toBe("staff_id,duty_date,duty_group");
+    expect(group.order).toEqual(["duty_date", "staff_id", "duty_group"]);
+  });
   it("bounds distant future theatre queries to history and target windows separately", async () => {
     await loadCoverEvidence("2027-11-01", "2027-11-07", "2027-01-01", "theatre");
     const windows = calls.filter((c) => c.table === "theatre_sessions");

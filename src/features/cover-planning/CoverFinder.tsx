@@ -230,6 +230,11 @@ export default function CoverFinder({
                       formatDateGB(c.lastDate!)
                     : "No matching slot recorded in lookback"}
                 </p>
+                {c.groupEvidence && (
+                  <p>
+                    <strong>On-call group:</strong> {c.groupEvidence}
+                  </p>
+                )}
                 {!c.gradeMatch && (
                   <p>
                     <strong>Grade:</strong> Different grade / solo-cover rule needs review.
