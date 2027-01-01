@@ -23,6 +23,7 @@ describe("workspace navigation", () => {
         expect(items).toContain(mobileDestination(items, w, false));
       expect(items.some((i) => i.id === "cover-planning")).toBe(role !== "staff");
       expect(items.some((i) => i.id === "workload-equity")).toBe(role !== "staff");
+      expect(items.some((i) => i.id === "training-opportunities")).toBe(role !== "staff");
     },
   );
   it("hides personal appraisal year from non-coordinator trainees and groups permitted appraisal reports", () => {

@@ -84,6 +84,9 @@ function CoverWorkspace() {
               <Link to="/workload-equity">Workload equity</Link>
             </Button>
             <Button asChild variant="outline">
+              <Link to="/training-opportunities">Training opportunities</Link>
+            </Button>
+            <Button asChild variant="outline">
               <Link to="/robustness/simulate">Grade-based simulation</Link>
             </Button>
           </div>

@@ -29,6 +29,7 @@ import { Route as AuthenticatedRotaCheckerRouteImport } from './routes/_authenti
 import { Route as AuthenticatedRotaGeneratorRouteImport } from './routes/_authenticated/rota-generator'
 import { Route as AuthenticatedRotaRequestsRouteImport } from './routes/_authenticated/rota-requests'
 import { Route as AuthenticatedSpecialtyResilienceRouteImport } from './routes/_authenticated/specialty-resilience'
+import { Route as AuthenticatedTrainingOpportunitiesRouteImport } from './routes/_authenticated/training-opportunities'
 import { Route as AuthenticatedWellbeingRouteImport } from './routes/_authenticated/wellbeing'
 import { Route as AuthenticatedWorkloadEquityRouteImport } from './routes/_authenticated/workload-equity'
 import { Route as ApiAuditToolRouteImport } from './routes/api/audit-tool'
@@ -218,6 +219,12 @@ const AuthenticatedSpecialtyResilienceRoute =
   AuthenticatedSpecialtyResilienceRouteImport.update({
     id: '/specialty-resilience',
     path: '/specialty-resilience',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedTrainingOpportunitiesRoute =
+  AuthenticatedTrainingOpportunitiesRouteImport.update({
+    id: '/training-opportunities',
+    path: '/training-opportunities',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedWellbeingRoute = AuthenticatedWellbeingRouteImport.update({
@@ -740,6 +747,7 @@ export interface FileRoutesByFullPath {
   '/rota-generator': typeof AuthenticatedRotaGeneratorRoute
   '/rota-requests': typeof AuthenticatedRotaRequestsRoute
   '/specialty-resilience': typeof AuthenticatedSpecialtyResilienceRoute
+  '/training-opportunities': typeof AuthenticatedTrainingOpportunitiesRoute
   '/wellbeing': typeof AuthenticatedWellbeingRoute
   '/workload-equity': typeof AuthenticatedWorkloadEquityRoute
   '/api/audit-tool': typeof ApiAuditToolRoute
@@ -843,6 +851,7 @@ export interface FileRoutesByTo {
   '/rota-generator': typeof AuthenticatedRotaGeneratorRoute
   '/rota-requests': typeof AuthenticatedRotaRequestsRoute
   '/specialty-resilience': typeof AuthenticatedSpecialtyResilienceRoute
+  '/training-opportunities': typeof AuthenticatedTrainingOpportunitiesRoute
   '/wellbeing': typeof AuthenticatedWellbeingRoute
   '/workload-equity': typeof AuthenticatedWorkloadEquityRoute
   '/api/audit-tool': typeof ApiAuditToolRoute
@@ -951,6 +960,7 @@ export interface FileRoutesById {
   '/_authenticated/rota-generator': typeof AuthenticatedRotaGeneratorRoute
   '/_authenticated/rota-requests': typeof AuthenticatedRotaRequestsRoute
   '/_authenticated/specialty-resilience': typeof AuthenticatedSpecialtyResilienceRoute
+  '/_authenticated/training-opportunities': typeof AuthenticatedTrainingOpportunitiesRoute
   '/_authenticated/wellbeing': typeof AuthenticatedWellbeingRoute
   '/_authenticated/workload-equity': typeof AuthenticatedWorkloadEquityRoute
   '/api/audit-tool': typeof ApiAuditToolRoute
@@ -1060,6 +1070,7 @@ export interface FileRouteTypes {
     | '/rota-generator'
     | '/rota-requests'
     | '/specialty-resilience'
+    | '/training-opportunities'
     | '/wellbeing'
     | '/workload-equity'
     | '/api/audit-tool'
@@ -1163,6 +1174,7 @@ export interface FileRouteTypes {
     | '/rota-generator'
     | '/rota-requests'
     | '/specialty-resilience'
+    | '/training-opportunities'
     | '/wellbeing'
     | '/workload-equity'
     | '/api/audit-tool'
@@ -1270,6 +1282,7 @@ export interface FileRouteTypes {
     | '/_authenticated/rota-generator'
     | '/_authenticated/rota-requests'
     | '/_authenticated/specialty-resilience'
+    | '/_authenticated/training-opportunities'
     | '/_authenticated/wellbeing'
     | '/_authenticated/workload-equity'
     | '/api/audit-tool'
@@ -1519,6 +1532,13 @@ declare module '@tanstack/react-router' {
       path: '/specialty-resilience'
       fullPath: '/specialty-resilience'
       preLoaderRoute: typeof AuthenticatedSpecialtyResilienceRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/training-opportunities': {
+      id: '/_authenticated/training-opportunities'
+      path: '/training-opportunities'
+      fullPath: '/training-opportunities'
+      preLoaderRoute: typeof AuthenticatedTrainingOpportunitiesRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/wellbeing': {
@@ -2222,6 +2242,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedRotaGeneratorRoute: typeof AuthenticatedRotaGeneratorRoute
   AuthenticatedRotaRequestsRoute: typeof AuthenticatedRotaRequestsRoute
   AuthenticatedSpecialtyResilienceRoute: typeof AuthenticatedSpecialtyResilienceRoute
+  AuthenticatedTrainingOpportunitiesRoute: typeof AuthenticatedTrainingOpportunitiesRoute
   AuthenticatedWellbeingRoute: typeof AuthenticatedWellbeingRoute
   AuthenticatedWorkloadEquityRoute: typeof AuthenticatedWorkloadEquityRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
@@ -2298,6 +2319,8 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedRotaGeneratorRoute: AuthenticatedRotaGeneratorRoute,
   AuthenticatedRotaRequestsRoute: AuthenticatedRotaRequestsRoute,
   AuthenticatedSpecialtyResilienceRoute: AuthenticatedSpecialtyResilienceRoute,
+  AuthenticatedTrainingOpportunitiesRoute:
+    AuthenticatedTrainingOpportunitiesRoute,
   AuthenticatedWellbeingRoute: AuthenticatedWellbeingRoute,
   AuthenticatedWorkloadEquityRoute: AuthenticatedWorkloadEquityRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
