@@ -27,6 +27,7 @@ import {
 import { computeRobustness, computeListCoverage, riskLabel } from "@/features/audit/robustness";
 import { COVER_TEXT, worseRisk } from "@/features/audit/cover-rules";
 import { addDaysIso } from "@/features/leave/leave-count";
+import StaffingOutlook from "./StaffingOutlook";
 import { NightReview } from "./night-review";
 import { ConfirmDutiesNotice } from "./confirm-duties-notice";
 import { RotaWeekEvidence } from "@/components/rota-week-evidence";
@@ -184,6 +185,7 @@ export function SummaryDashboard({ today }: { today: string }) {
           Today &amp; the week ahead
         </h2>
         <RotaWeekEvidence start={addDaysIso(today, -1)} end={in6} />
+        <StaffingOutlook today={today} days={robustness?.days} daytimeError={rLoadingErr} profiles={directory.data} directoryError={directory.error} retryDaytime={() => void rLoadingRetry()} retryDirectory={() => void directory.refetch()} />
         <ConfirmDutiesNotice today={today} />
         <NightReview
           key={today}
