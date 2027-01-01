@@ -86,6 +86,16 @@ function IntelligenceWorkspace({ owner, coordinator }: { owner: string; coordina
   const comparison = compareReview(baseline, result?.digests ?? [], comparable, now || Date.now());
   function save() {
     if (!canSave || !result) return;
+    // A tab may have been idle since its last render. Never save stale evidence.
+    const saveTime = Date.now();
+    if (
+      [data.dataUpdatedAt, source.dataUpdatedAt].some(
+        (at) => at <= 0 || at > saveTime || saveTime - at >= 300000,
+      )
+    ) {
+      setNotice("Refresh the records and source evidence before saving a review.");
+      return;
+    }
     try {
       const b = markReviewed(owner, baseline, result.digests, today, comparable);
       writeBaseline(b);
