@@ -12,7 +12,7 @@ import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { compareBySurname } from "@/lib/name-sort";
 import { loadCoverMatrix } from "@/features/cover-planning/queries";
-import { groupByStaff } from "@/features/cover-planning/matrix";
+import { groupByStaff, groupDutyCommitments } from "@/features/cover-planning/matrix";
 import AvailabilityMatrix from "@/features/cover-planning/AvailabilityMatrix";
 import NamedAbsence from "@/features/cover-planning/NamedAbsence";
 
@@ -45,7 +45,7 @@ function CoverWorkspace() {
     retry: false,
     staleTime: 30000,
   });
-  const evidence = useQuery(weekEvidence(addDaysIso(start, -1), addDaysIso(end, 1)));
+  const evidence = useQuery(weekEvidence(addDaysIso(start, -2), addDaysIso(end, 1)));
   const verify = (date: string) => !!evidence.error || verifyWeek(evidence.data, date);
   const dates = useMemo(
     () => Array.from({ length: dayOnly ? 1 : length }, (_, i) => addDaysIso(start, i)),
@@ -58,7 +58,7 @@ function CoverWorkspace() {
         .sort((a, b) => compareBySurname(a.full_name, b.full_name) || a.id.localeCompare(b.id)),
     [data.data],
   );
-  const duties = useMemo(() => groupByStaff(data.data?.duties ?? []), [data.data]);
+  const duties = useMemo(() => groupDutyCommitments(data.data?.duties ?? []), [data.data]);
   const leave = useMemo(() => groupByStaff(data.data?.leave ?? []), [data.data]);
   const visible = people.filter(
     (p) =>
@@ -76,9 +76,10 @@ function CoverWorkspace() {
         title="Cover planning"
         description="Review recorded duties, leave and working patterns. Never assumes a blank slot means available."
         actions={
-          <Button asChild variant="outline">
-            <Link to="/robustness/simulate">Grade-based simulation</Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline"><Link to="/specialty-resilience">Specialty resilience</Link></Button>
+            <Button asChild variant="outline"><Link to="/robustness/simulate">Grade-based simulation</Link></Button>
+          </div>
         }
       />
       <div className="flex flex-wrap gap-2 rounded-xl border bg-card p-3 items-end">
@@ -135,6 +136,10 @@ function CoverWorkspace() {
             personId={people.some((p) => p.id === personId) ? personId : ""}
             onChange={setPersonId}
             duties={data.data.duties}
+            commitments={duties}
+            leave={leave}
+            verify={verify}
+            today={today}
             start={start}
             end={end}
             uncertain={!evidence.data || !!evidence.error || evidence.data.some((e) => e.verify)}

@@ -1,8 +1,11 @@
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { formatDateGB } from "@/lib/utils";
 import { addDaysIso } from "@/features/leave/leave-count";
 import { dutyName, slotNames } from "@/features/duties/display";
-import type { MatrixDuty, MatrixPerson } from "./matrix";
+import type { MatrixDuty, MatrixPerson, MatrixLeave } from "./matrix";
+import CoverFinder from "./CoverFinder";
+import { Button } from "@/components/ui/button";
 
 type Props = {
   people: MatrixPerson[];
@@ -12,6 +15,10 @@ type Props = {
   start: string;
   end: string;
   uncertain: boolean;
+  commitments: ReadonlyMap<string, MatrixDuty[]>;
+  leave: ReadonlyMap<string, MatrixLeave[]>;
+  verify: (date: string) => boolean;
+  today: string;
 };
 
 export default function NamedAbsence({
@@ -22,13 +29,16 @@ export default function NamedAbsence({
   start,
   end,
   uncertain,
+  commitments, leave, verify, today,
 }: Props) {
-  const affected = duties.filter(
+  const [selected, setSelected] = useState("");
+  const original = people.find(p => p.id === personId);
+  const affected = (commitments.get(personId) ?? duties.filter(d => d.staff_id === personId)).filter(
     (d) =>
-      d.staff_id === personId &&
       ((d.session_date >= start && d.session_date <= end) ||
         (d.session === "night" && d.session_date === addDaysIso(start, -1))),
   );
+  const target = affected.find(d => d.id === selected && d.staff_id === personId);
   return (
     <section className="space-y-3 rounded-xl border bg-card p-4">
       <div>
@@ -45,7 +55,7 @@ export default function NamedAbsence({
         id="absence-person"
         className="min-h-11 w-full rounded-md border bg-background px-2 text-sm sm:max-w-md"
         value={personId}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(event) => { onChange(event.target.value); setSelected(""); }}
       >
         <option value="">Choose a staff member</option>
         {people.map((p) => (
@@ -80,7 +90,10 @@ export default function NamedAbsence({
                 <span>
                   {formatDateGB(d.session_date)} · {slotNames[d.session]} · {dutyName(d.duty_type)}
                   {d.session_date < start && " · ends on first day"}
+                  {d.staff_id !== personId && " · linked as supervising/attending (manual review)"}
                 </span>
+                <div className="flex flex-wrap items-center gap-2">
+                {d.staff_id === personId && <Button type="button" size="sm" variant={selected === d.id ? "default" : "outline"} aria-pressed={selected === d.id} onClick={() => setSelected(d.id)}>Compare cover</Button>}
                 <Link
                   className="font-medium text-primary underline"
                   to="/calendar"
@@ -92,14 +105,12 @@ export default function NamedAbsence({
                 >
                   Open date
                 </Link>
+                </div>
               </li>
             ))}
           </ul>
-          <p className="text-xs text-muted-foreground">
-            Use the matrix to compare recorded commitments. No person is assessed as eligible or
-            recommended: confirm explicit specialty competency, working hours, rest, consent and
-            actual availability with the rota team.
-          </p>
+          {target && original && <CoverFinder key={target.id} target={target} original={original} people={people} commitments={commitments} leave={leave} verify={verify} start={start} end={end} today={today} />}
+          {!target && <p className="text-sm text-muted-foreground">Select Compare cover on a primary duty to review the recorded evidence for possible replacements. Linked supervisor/attending roles need individual confirmation.</p>}
         </div>
       )}
     </section>

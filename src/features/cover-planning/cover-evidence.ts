@@ -26,6 +26,7 @@ export type Candidate = {
   priorSlots: number;
   lastDate: string | null;
   sourceUnverified: boolean;
+  gradeMatch: boolean;
 };
 
 /** Only the exact linked session with matching slot/date supplies a specialty. */
@@ -118,7 +119,7 @@ export function reviewCandidates(args: {
     // On-call history is supporting evidence only, not current group or
     // eligibility. Never promote an unverified source, adjacent duty, or missing rule.
     const category = hardConflict ? "conflict" : cell.state === "unlisted" && !adjacentNight && !sourceUnverified && roleMatch && positiveCredential && history.priorSlots > 0 ? "review-first" : "check";
-    results.push({ person, category, commitment, credential, ...history, sourceUnverified });
+    results.push({ person, category, commitment, credential, ...history, sourceUnverified, gradeMatch: roleMatch });
   }
   const rank = { "review-first": 0, check: 1, conflict: 2 };
   return results.sort((a, b) => rank[a.category] - rank[b.category] || (b.lastDate ?? "").localeCompare(a.lastDate ?? "") || b.priorSlots - a.priorSlots || a.person.full_name.localeCompare(b.person.full_name) || a.person.id.localeCompare(b.person.id));
