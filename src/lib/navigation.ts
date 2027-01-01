@@ -113,6 +113,22 @@ export const NAV_ITEMS: NavItem[] = [
     keywords: ["dashboard", "overview", "start"],
   },
   {
+    id: "rota-intelligence",
+    label: "My rota intelligence",
+    to: "/rota-intelligence",
+    icon: CalendarClock,
+    group: "mine",
+    keywords: [
+      "what changed",
+      "review",
+      "rota changes",
+      "upcoming",
+      "my shifts",
+      "alerts",
+      "commitments",
+    ],
+  },
+  {
     id: "rota-me",
     label: "My rota",
     to: "/me",

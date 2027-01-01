@@ -214,6 +214,12 @@ function AuditDashboard({ clock }: DashboardProps) {
         <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
           <PersonalRotaCard summary={personal} />
           <ActionCard
+            to="/rota-intelligence"
+            icon={CalendarClock}
+            title="My rota intelligence"
+            body="Review rota changes and upcoming commitments."
+          />
+          <ActionCard
             to={admin ? "/coordinator/rota" : "/calendar"}
             icon={CalendarRange}
             title={admin ? "Assign anaesthetists" : "View department rota"}
@@ -370,6 +376,12 @@ function ConsultantSasDashboard({ clock }: DashboardProps) {
       <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
         <PersonalRotaCard summary={personal} />
         <ActionCard
+          to="/rota-intelligence"
+          icon={CalendarClock}
+          title="My rota intelligence"
+          body="Review rota changes and upcoming commitments."
+        />
+        <ActionCard
           to="/calendar"
           icon={CalendarDays}
           title="View department rota"
@@ -455,6 +467,12 @@ function TraineeDashboard({ clock }: DashboardProps) {
 
       <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
         <PersonalRotaCard summary={personal} />
+        <ActionCard
+          to="/rota-intelligence"
+          icon={CalendarClock}
+          title="My rota intelligence"
+          body="Review rota changes and upcoming commitments."
+        />
         <ActionCard
           to="/trainees"
           icon={GraduationCap}

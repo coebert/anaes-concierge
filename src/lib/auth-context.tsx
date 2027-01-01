@@ -9,6 +9,7 @@ import {
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AuthIdentityGuard } from "@/lib/auth-identity";
+import { reconcileReviewOwner } from "@/features/rota-intelligence/review-storage";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { shouldDropSessionOnLoad } from "@/lib/remember-me";
@@ -112,6 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
     guard.setIdentity(nextId); // sync: bumps generation, purges cache
+    reconcileReviewOwner(nextId); // clear any other account’s tab-local rota review
     setRoles([]);
     setGrade(null);
     setFullName(null);

@@ -27,6 +27,7 @@ import { Route as AuthenticatedPulseRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedRecognitionRouteImport } from './routes/_authenticated/recognition'
 import { Route as AuthenticatedRotaCheckerRouteImport } from './routes/_authenticated/rota-checker'
 import { Route as AuthenticatedRotaGeneratorRouteImport } from './routes/_authenticated/rota-generator'
+import { Route as AuthenticatedRotaIntelligenceRouteImport } from './routes/_authenticated/rota-intelligence'
 import { Route as AuthenticatedRotaRequestsRouteImport } from './routes/_authenticated/rota-requests'
 import { Route as AuthenticatedSpecialtyResilienceRouteImport } from './routes/_authenticated/specialty-resilience'
 import { Route as AuthenticatedTrainingOpportunitiesRouteImport } from './routes/_authenticated/training-opportunities'
@@ -207,6 +208,12 @@ const AuthenticatedRotaGeneratorRoute =
   AuthenticatedRotaGeneratorRouteImport.update({
     id: '/rota-generator',
     path: '/rota-generator',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedRotaIntelligenceRoute =
+  AuthenticatedRotaIntelligenceRouteImport.update({
+    id: '/rota-intelligence',
+    path: '/rota-intelligence',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedRotaRequestsRoute =
@@ -745,6 +752,7 @@ export interface FileRoutesByFullPath {
   '/recognition': typeof AuthenticatedRecognitionRoute
   '/rota-checker': typeof AuthenticatedRotaCheckerRoute
   '/rota-generator': typeof AuthenticatedRotaGeneratorRoute
+  '/rota-intelligence': typeof AuthenticatedRotaIntelligenceRoute
   '/rota-requests': typeof AuthenticatedRotaRequestsRoute
   '/specialty-resilience': typeof AuthenticatedSpecialtyResilienceRoute
   '/training-opportunities': typeof AuthenticatedTrainingOpportunitiesRoute
@@ -849,6 +857,7 @@ export interface FileRoutesByTo {
   '/recognition': typeof AuthenticatedRecognitionRoute
   '/rota-checker': typeof AuthenticatedRotaCheckerRoute
   '/rota-generator': typeof AuthenticatedRotaGeneratorRoute
+  '/rota-intelligence': typeof AuthenticatedRotaIntelligenceRoute
   '/rota-requests': typeof AuthenticatedRotaRequestsRoute
   '/specialty-resilience': typeof AuthenticatedSpecialtyResilienceRoute
   '/training-opportunities': typeof AuthenticatedTrainingOpportunitiesRoute
@@ -958,6 +967,7 @@ export interface FileRoutesById {
   '/_authenticated/recognition': typeof AuthenticatedRecognitionRoute
   '/_authenticated/rota-checker': typeof AuthenticatedRotaCheckerRoute
   '/_authenticated/rota-generator': typeof AuthenticatedRotaGeneratorRoute
+  '/_authenticated/rota-intelligence': typeof AuthenticatedRotaIntelligenceRoute
   '/_authenticated/rota-requests': typeof AuthenticatedRotaRequestsRoute
   '/_authenticated/specialty-resilience': typeof AuthenticatedSpecialtyResilienceRoute
   '/_authenticated/training-opportunities': typeof AuthenticatedTrainingOpportunitiesRoute
@@ -1068,6 +1078,7 @@ export interface FileRouteTypes {
     | '/recognition'
     | '/rota-checker'
     | '/rota-generator'
+    | '/rota-intelligence'
     | '/rota-requests'
     | '/specialty-resilience'
     | '/training-opportunities'
@@ -1172,6 +1183,7 @@ export interface FileRouteTypes {
     | '/recognition'
     | '/rota-checker'
     | '/rota-generator'
+    | '/rota-intelligence'
     | '/rota-requests'
     | '/specialty-resilience'
     | '/training-opportunities'
@@ -1280,6 +1292,7 @@ export interface FileRouteTypes {
     | '/_authenticated/recognition'
     | '/_authenticated/rota-checker'
     | '/_authenticated/rota-generator'
+    | '/_authenticated/rota-intelligence'
     | '/_authenticated/rota-requests'
     | '/_authenticated/specialty-resilience'
     | '/_authenticated/training-opportunities'
@@ -1518,6 +1531,13 @@ declare module '@tanstack/react-router' {
       path: '/rota-generator'
       fullPath: '/rota-generator'
       preLoaderRoute: typeof AuthenticatedRotaGeneratorRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/rota-intelligence': {
+      id: '/_authenticated/rota-intelligence'
+      path: '/rota-intelligence'
+      fullPath: '/rota-intelligence'
+      preLoaderRoute: typeof AuthenticatedRotaIntelligenceRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/rota-requests': {
@@ -2240,6 +2260,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedRecognitionRoute: typeof AuthenticatedRecognitionRoute
   AuthenticatedRotaCheckerRoute: typeof AuthenticatedRotaCheckerRoute
   AuthenticatedRotaGeneratorRoute: typeof AuthenticatedRotaGeneratorRoute
+  AuthenticatedRotaIntelligenceRoute: typeof AuthenticatedRotaIntelligenceRoute
   AuthenticatedRotaRequestsRoute: typeof AuthenticatedRotaRequestsRoute
   AuthenticatedSpecialtyResilienceRoute: typeof AuthenticatedSpecialtyResilienceRoute
   AuthenticatedTrainingOpportunitiesRoute: typeof AuthenticatedTrainingOpportunitiesRoute
@@ -2317,6 +2338,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedRecognitionRoute: AuthenticatedRecognitionRoute,
   AuthenticatedRotaCheckerRoute: AuthenticatedRotaCheckerRoute,
   AuthenticatedRotaGeneratorRoute: AuthenticatedRotaGeneratorRoute,
+  AuthenticatedRotaIntelligenceRoute: AuthenticatedRotaIntelligenceRoute,
   AuthenticatedRotaRequestsRoute: AuthenticatedRotaRequestsRoute,
   AuthenticatedSpecialtyResilienceRoute: AuthenticatedSpecialtyResilienceRoute,
   AuthenticatedTrainingOpportunitiesRoute:

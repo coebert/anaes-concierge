@@ -10,7 +10,8 @@ export const WORKSPACES: { id: WorkspaceId; label: string; defaultOpen: boolean 
 ];
 
 export function workspaceFor(item: NavItem): WorkspaceId {
-  if (item.id === "home" || item.id === "coordinator-inbox") return "home";
+  if (item.id === "home" || item.id === "coordinator-inbox" || item.id === "rota-intelligence")
+    return "home";
   if (["rota-me", "leave-calendar", "rota-theatre", "rota-grid", "rota-duties"].includes(item.id))
     return "rota";
   if (
@@ -50,6 +51,7 @@ export function groupWorkspaces(items: readonly NavItem[]) {
   // Keep frequent personal and planning functions above specialist reports.
   const priority = [
     "home",
+    "rota-intelligence",
     "coordinator-inbox",
     "rota-me",
     "leave-calendar",

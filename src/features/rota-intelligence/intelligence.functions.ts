@@ -88,6 +88,6 @@ export async function loadMyIntelligence(
   };
 }
 
-export const getMyIntelligence = createServerFn({ method: "GET" })
+export const getMyIntelligence = createServerFn({ method: "POST" })
   .middleware([requireActiveMember])
   .handler(({ context }) => loadMyIntelligence(context.supabase, context.userId));
