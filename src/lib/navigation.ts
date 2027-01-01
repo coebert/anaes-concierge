@@ -542,6 +542,15 @@ export const NAV_ITEMS: NavItem[] = [
     ],
   },
   {
+    id: "specialty-resilience",
+    label: "Specialty resilience",
+    to: "/specialty-resilience",
+    icon: Activity,
+    group: "analytics",
+    roles: ["admin", "rota_coordinator"],
+    keywords: ["dependency", "specialty", "theatre", "participation", "cover", "concentration"],
+  },
+  {
     id: "specialty-workload",
     label: "Clinical work by specialty",
     to: "/admin/specialty-workload",
