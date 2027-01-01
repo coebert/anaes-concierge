@@ -9,6 +9,7 @@ export type MatrixPerson = {
   ltft_days_off: number[] | null;
   start_date: string | null;
   rotation_end_date: string | null;
+  training_level?: string | null;
 };
 export type MatrixDuty = {
   id: string;
@@ -16,6 +17,10 @@ export type MatrixDuty = {
   session_date: string;
   session: Slot;
   duty_type: string;
+  role_on_list?: string | null;
+  theatre_session_id?: string | null;
+  attending_consultant_ids?: string[] | null;
+  supervisor_id?: string | null;
 };
 export type MatrixLeave = {
   id: string;
@@ -59,6 +64,21 @@ export function groupByStaff<T extends { staff_id: string }>(rows: readonly T[])
   return result;
 }
 
+/** Include explicitly named shared/supervisory commitments, never inferred from a label. */
+export function groupDutyCommitments(rows: readonly MatrixDuty[]) {
+  const result = new Map<string, MatrixDuty[]>();
+  for (const row of rows) {
+    const ids = new Set([row.staff_id, ...(row.attending_consultant_ids ?? []), row.supervisor_id]);
+    for (const id of ids) {
+      if (!id) continue;
+      const entries = result.get(id) ?? [];
+      entries.push(row);
+      result.set(id, entries);
+    }
+  }
+  return result;
+}
+
 export function matrixCell(
   person: MatrixPerson,
   date: string,
@@ -88,7 +108,7 @@ export function matrixCell(
   const outside =
     (!!person.start_date && date < person.start_date) ||
     (person.grade === "trainee" && !!person.rotation_end_date && date > person.rotation_end_date);
-  const duty = [...new Set(direct.map((d) => dutyName(d.duty_type)))].join(" · ");
+  const duty = [...new Set(direct.map((d) => dutyName(d.duty_type) + (d.staff_id !== person.id ? " (linked)" : "")))].join(" · ");
   if (direct.length && (approved || pending || outside || pattern || endingNight)) {
     const flags = [
       approved && "approved leave overlaps",

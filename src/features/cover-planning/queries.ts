@@ -15,14 +15,14 @@ export async function loadCoverMatrix(start: string, end: string) {
   const [people, duties, leave] = await Promise.all([
     pagedSelect<MatrixPerson>(
       "profiles",
-      "id,full_name,grade,ltft_days_off,start_date,rotation_end_date",
+      "id,full_name,grade,ltft_days_off,start_date,rotation_end_date,training_level",
       {
         filter: (q) => q.eq("active", true).in("grade", ["consultant", "sas", "trainee"]),
         order: ["id"],
       },
     ),
-    pagedSelect<MatrixDuty>("rota_assignments", "id,staff_id,session_date,session,duty_type", {
-      filter: (q) => q.gte("session_date", addDaysIso(start, -1)).lte("session_date", end),
+    pagedSelect<MatrixDuty>("rota_assignments", "id,staff_id,session_date,session,duty_type,role_on_list,theatre_session_id,attending_consultant_ids,supervisor_id", {
+      filter: (q) => q.gte("session_date", addDaysIso(start, -2)).lte("session_date", addDaysIso(end, 1)),
       order: ["session_date", "id"],
     }),
     pagedSelect<MatrixLeave>(
@@ -33,7 +33,7 @@ export async function loadCoverMatrix(start: string, end: string) {
           q
             .in("status", ["approved", "pending"])
             .lte("start_date", addDaysIso(end, 1))
-            .gte("end_date", start),
+            .gte("end_date", addDaysIso(start, -1)),
         order: ["start_date", "id"],
       },
     ),
