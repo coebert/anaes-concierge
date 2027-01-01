@@ -3,7 +3,17 @@ import { commandPaletteFilter } from "@/lib/command-palette-filter";
 import { Link, useLocation, useRouterState } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAuth } from "@/lib/auth-context";
-import { ChevronRight, Search, X, Home, CalendarDays, CalendarClock, LineChart, Grid3x3, Star } from "lucide-react";
+import {
+  ChevronRight,
+  Search,
+  X,
+  Home,
+  CalendarDays,
+  CalendarClock,
+  LineChart,
+  Grid3x3,
+  Star,
+} from "lucide-react";
 import { UserMenu } from "@/components/user-menu";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { AppLogo } from "@/components/app-logo";
@@ -32,7 +42,13 @@ import {
   toolSearchValue,
   type NavItem,
 } from "@/lib/navigation";
-import { groupWorkspaces, WORKSPACES, workspaceFor, mobileDestination, recentToolIds } from "@/lib/workspace-navigation";
+import {
+  groupWorkspaces,
+  WORKSPACES,
+  workspaceFor,
+  mobileDestination,
+  recentToolIds,
+} from "@/lib/workspace-navigation";
 import { CommandPalette } from "@/components/command-palette";
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -92,7 +108,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
         <ConnectionNotice />
-        <MobileLinks items={visibleItems} pathname={location.pathname} trainee={grade === "trainee"} />
+        <MobileLinks
+          items={visibleItems}
+          pathname={location.pathname}
+          trainee={grade === "trainee"}
+        />
         <main
           id="main-content"
           tabIndex={-1}
@@ -106,24 +126,66 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 }
 
-const mobileIcons = { home: Home, rota: CalendarDays, planning: CalendarClock, insights: LineChart, more: Grid3x3 };
+const mobileIcons = {
+  home: Home,
+  rota: CalendarDays,
+  planning: CalendarClock,
+  insights: LineChart,
+  more: Grid3x3,
+};
 
-function MobileLinks({ items, pathname, trainee }: { items: NavItem[]; pathname: string; trainee: boolean }) {
+function MobileLinks({
+  items,
+  pathname,
+  trainee,
+}: {
+  items: NavItem[];
+  pathname: string;
+  trainee: boolean;
+}) {
   const current = activeTool(items, pathname);
   const activeWorkspace = current && workspaceFor(current);
   const { setOpenMobile } = useSidebar();
-  const style = (active: boolean) => cn(
-    "flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 border-t-2 text-xs font-medium",
-    active ? "border-primary text-primary bg-primary/5" : "border-transparent text-muted-foreground hover:bg-muted",
-  );
+  const style = (active: boolean) =>
+    cn(
+      "flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 border-t-2 text-xs font-medium",
+      active
+        ? "border-primary text-primary bg-primary/5"
+        : "border-transparent text-muted-foreground hover:bg-muted",
+    );
   return (
-    <nav aria-label="Mobile workspaces" className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden print:hidden">
+    <nav
+      aria-label="Mobile workspaces"
+      className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
+    >
       {WORKSPACES.map(({ id, label }) => {
         const Icon = mobileIcons[id];
-        if (id === "more") return <button key={id} type="button" className={style(activeWorkspace === id)} onClick={() => setOpenMobile(true)} aria-label="More tools and all workspaces"><Icon className="size-5" aria-hidden />{label}</button>;
+        if (id === "more")
+          return (
+            <button
+              key={id}
+              type="button"
+              className={style(activeWorkspace === id)}
+              onClick={() => setOpenMobile(true)}
+              aria-label="More tools and all workspaces"
+            >
+              <Icon className="size-5" aria-hidden />
+              {label}
+            </button>
+          );
         const destination = mobileDestination(items, id, trainee);
         if (!destination) return null;
-        return <Link key={id} to={destination.to} className={style(activeWorkspace === id)} aria-current={activeWorkspace === id ? "page" : undefined}><Icon className="size-5" aria-hidden />{label}</Link>;
+        return (
+          <Link
+            key={id}
+            to={destination.to}
+            className={style(activeWorkspace === id)}
+            aria-current={activeWorkspace === id ? "page" : undefined}
+          >
+            <Icon className="size-5" aria-hidden />
+            {label}
+          </Link>
+        );
       })}
     </nav>
   );
@@ -144,7 +206,6 @@ function SidebarNavBody({ visibleItems }: { visibleItems: NavItem[] }) {
   useEffect(() => {
     if (activeId) setRecent((previous) => recentToolIds(previous, activeId, visibleItems));
   }, [activeId, visibleItems]);
-
 
   const filteredItems = useMemo(
     () =>
@@ -204,14 +265,54 @@ function SidebarNavBody({ visibleItems }: { visibleItems: NavItem[] }) {
       {!q && !collapsed && (
         <div className="space-y-2 px-2 group-data-[collapsible=icon]:hidden">
           {active && active.id !== "home" && (
-            <button type="button" className="flex min-h-11 w-full items-center gap-2 rounded-md px-2 text-xs text-muted-foreground hover:bg-muted" aria-pressed={pinned.includes(active.id)} onClick={() => setPinned((ids) => ids.includes(active.id) ? ids.filter((id) => id !== active.id) : [...ids, active.id].slice(-8))}>
-              <Star className={cn("size-4", pinned.includes(active.id) && "fill-current text-primary")} />
+            <button
+              type="button"
+              className="flex min-h-11 w-full items-center gap-2 rounded-md px-2 text-xs text-muted-foreground hover:bg-muted"
+              aria-pressed={pinned.includes(active.id)}
+              onClick={() =>
+                setPinned((ids) =>
+                  ids.includes(active.id)
+                    ? ids.filter((id) => id !== active.id)
+                    : [...ids, active.id].slice(-8),
+                )
+              }
+            >
+              <Star
+                className={cn("size-4", pinned.includes(active.id) && "fill-current text-primary")}
+              />
               {pinned.includes(active.id) ? "Unpin current tool" : "Pin current tool"}
             </button>
           )}
-          {([["Favourites", pinned], ["Recent tools", recent.filter((id) => id !== activeId)]] as const).map(([label, ids]) => {
-            const links = ids.map((id) => visibleItems.find((item) => item.id === id)).filter((item): item is NavItem => !!item);
-            return links.length > 0 ? <details key={label} open={label === "Favourites" || undefined} className="rounded-md border px-2 py-1"><summary className="cursor-pointer py-2 text-xs font-medium">{label}</summary><div className="flex flex-col">{links.map((item) => <Link key={item.id} to={item.to} onClick={() => isMobile && setOpenMobile(false)} className="min-h-10 rounded px-2 py-2 text-xs hover:bg-muted">{item.label}</Link>)}</div></details> : null;
+          {(
+            [
+              ["Favourites", pinned],
+              ["Recent tools", recent.filter((id) => id !== activeId)],
+            ] as const
+          ).map(([label, ids]) => {
+            const links = ids
+              .map((id) => visibleItems.find((item) => item.id === id))
+              .filter((item): item is NavItem => !!item);
+            return links.length > 0 ? (
+              <details
+                key={label}
+                open={label === "Favourites" || undefined}
+                className="rounded-md border px-2 py-1"
+              >
+                <summary className="cursor-pointer py-2 text-xs font-medium">{label}</summary>
+                <div className="flex flex-col">
+                  {links.map((item) => (
+                    <Link
+                      key={item.id}
+                      to={item.to}
+                      onClick={() => isMobile && setOpenMobile(false)}
+                      className="min-h-10 rounded px-2 py-2 text-xs hover:bg-muted"
+                    >
+                      {item.label}
+                    </Link>
+                  ))}
+                </div>
+              </details>
+            ) : null;
           })}
         </div>
       )}
@@ -348,9 +449,7 @@ function Breadcrumbs({ pathname, items }: { pathname: string; items: NavItem[] }
   if (pathname === "/") return null;
 
   const match = activeTool(items, pathname);
-  const groupLabel = match
-    ? WORKSPACES.find((g) => g.id === workspaceFor(match))?.label
-    : null;
+  const groupLabel = match ? WORKSPACES.find((g) => g.id === workspaceFor(match))?.label : null;
   const itemLabel = match?.label ?? detailLabel(pathname);
   const extraSegments =
     match && pathname.replace(/\/+$/, "") !== match.to ? [detailLabel(pathname)] : [];

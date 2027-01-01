@@ -899,7 +899,16 @@ export function filterNavForUser(opts: {
   const isAdmin = opts.hasRole("admin");
   const isTrainee = opts.grade === "trainee";
   return NAV_ITEMS.filter((item) => {
-    if (item.consultantSasOrWriter && !(isAdmin || opts.hasRole("rota_coordinator") || opts.grade === "consultant" || opts.grade === "sas")) return false;
+    if (
+      item.consultantSasOrWriter &&
+      !(
+        isAdmin ||
+        opts.hasRole("rota_coordinator") ||
+        opts.grade === "consultant" ||
+        opts.grade === "sas"
+      )
+    )
+      return false;
     if (item.traineeOrWriter && !(isAdmin || isTrainee || opts.hasRole("rota_coordinator")))
       return false;
     if (item.traineeOrAdmin && !(isAdmin || isTrainee)) return false;

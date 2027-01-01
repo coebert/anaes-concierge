@@ -185,7 +185,15 @@ export function SummaryDashboard({ today }: { today: string }) {
           Today &amp; the week ahead
         </h2>
         <RotaWeekEvidence start={addDaysIso(today, -1)} end={in6} />
-        <StaffingOutlook today={today} days={robustness?.days} daytimeError={rLoadingErr} profiles={directory.data} directoryError={directory.error} retryDaytime={() => void rLoadingRetry()} retryDirectory={() => void directory.refetch()} />
+        <StaffingOutlook
+          today={today}
+          days={robustness?.days}
+          daytimeError={rLoadingErr}
+          profiles={directory.data}
+          directoryError={directory.error}
+          retryDaytime={() => void rLoadingRetry()}
+          retryDirectory={() => void directory.refetch()}
+        />
         <ConfirmDutiesNotice today={today} />
         <NightReview
           key={today}

@@ -235,10 +235,30 @@ function AuditDashboard({ clock }: DashboardProps) {
             title="Cover planning"
             body="Compare staff commitments and review a named absence."
           />
-          <ActionCard to="/coordinator/duties" icon={Stethoscope} title="Duties & on-call" body="Review allocations and leave." />
-          <ActionCard to="/admin/inbox" icon={AlertTriangle} title="Coordinator inbox" body="Review items requiring action." />
-          <ActionCard to="/rota-checker" icon={ShieldAlert} title="Excel rota checker" body="Check a draft before publishing." />
-          <ActionCard to="/rota-generator" icon={CalendarDays} title="Junior rota generator" body="Generate a draft rota." />
+          <ActionCard
+            to="/coordinator/duties"
+            icon={Stethoscope}
+            title="Duties & on-call"
+            body="Review allocations and leave."
+          />
+          <ActionCard
+            to="/admin/inbox"
+            icon={AlertTriangle}
+            title="Coordinator inbox"
+            body="Review items requiring action."
+          />
+          <ActionCard
+            to="/rota-checker"
+            icon={ShieldAlert}
+            title="Excel rota checker"
+            body="Check a draft before publishing."
+          />
+          <ActionCard
+            to="/rota-generator"
+            icon={CalendarDays}
+            title="Junior rota generator"
+            body="Generate a draft rota."
+          />
         </div>
       </section>
       <SummaryDashboard today={today} />
