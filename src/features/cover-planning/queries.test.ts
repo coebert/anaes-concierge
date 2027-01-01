@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadCoverMatrix } from "./queries";
 import { loadCoverEvidence } from "./evidence-queries";
 import { loadSpecialtyResilience } from "./resilience-queries";
+import { loadTrainingOpportunities } from "../training-opportunities/queries";
 import { loadWorkloadEquity } from "../workload-equity/queries";
 import type { PagedSelectOptions } from "@/lib/paged-select";
 
@@ -139,5 +140,49 @@ describe("workload evidence reads", () => {
     read.mockClear();
     await expect(loadWorkloadEquity("2026-01-01", "2027-02-01")).rejects.toThrow(/valid range/);
     expect(read).not.toHaveBeenCalled();
+  });
+});
+
+describe("training opportunity reads", () => {
+  it("separates completed history and future commitments with stable minimal projections", async () => {
+    await loadTrainingOpportunities("2026-10-01", "2027-01-04", "2027-01-10");
+    const rota = calls.filter((c) => c.table === "rota_assignments");
+    expect(rota).toHaveLength(2);
+    expect(
+      rota.some(
+        (c) =>
+          c.filters.includes("duty_type=theatre") && c.filters.includes("session_date<=2027-01-03"),
+      ),
+    ).toBe(true);
+    expect(
+      rota.some(
+        (c) =>
+          c.filters.includes("session_date>=2027-01-02") &&
+          c.filters.includes("session_date<=2027-01-11"),
+      ),
+    ).toBe(true);
+    expect(
+      calls.every(
+        (c) =>
+          c.order.at(-1) === "id" &&
+          !/notes|reason|leave_type|surgical_consultant|email|gmc|token|pay/.test(c.columns),
+      ),
+    ).toBe(true);
+    expect(calls.find((c) => c.table === "trainee_targets")?.columns).toContain(
+      "required_supervised",
+    );
+  });
+  it("rejects invalid ranges and read failures instead of returning an empty view", async () => {
+    await expect(
+      loadTrainingOpportunities("2025-01-01", "2027-01-04", "2027-01-10"),
+    ).rejects.toThrow(/valid history/);
+    await expect(
+      loadTrainingOpportunities("2026-12-01", "2027-01-04", "2027-02-01"),
+    ).rejects.toThrow(/valid history/);
+    expect(read).not.toHaveBeenCalled();
+    read.mockRejectedValue(new Error("Source unavailable"));
+    await expect(
+      loadTrainingOpportunities("2026-12-01", "2027-01-04", "2027-01-10"),
+    ).rejects.toThrow("Source unavailable");
   });
 });
