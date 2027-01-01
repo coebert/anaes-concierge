@@ -1,3 +1,4 @@
+import { addDaysIso } from "@/features/leave/leave-count";
 import { pagedSelect } from "@/lib/paged-select";
 import type { MatrixLeave } from "@/features/cover-planning/matrix";
 import { validWindow, type Person, type Plan, type Allowance, type WorkloadDuty } from "./model";
@@ -25,7 +26,8 @@ export async function loadWorkloadEquity(start: string, end: string) {
       },
     ),
     pagedSelect<Allowance>("leave_allowances", "id,staff_id,leave_year_start,ltft_fraction", {
-      filter: (q) => q.lte("leave_year_start", end),
+      filter: (q) =>
+        q.gte("leave_year_start", addDaysIso(start, -366)).lte("leave_year_start", end),
       order: ["leave_year_start", "id"],
     }),
     pagedSelect<MatrixLeave>(

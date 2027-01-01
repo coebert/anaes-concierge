@@ -503,8 +503,13 @@ export function workloadEquity(input: {
  * source data or mixed/uncertain slots the ratio is withheld: a blank roster
  * must not become an apparently low burden. No actual hours or compliance inferred.
  */
-export function adjustedRate(row: WorkloadRow, metric: Metric): number | null {
+export function adjustedRate(
+  row: WorkloadRow,
+  metric: Metric,
+  invalidSourceRows = 0,
+): number | null {
   if (
+    invalidSourceRows > 0 ||
     row.basis.status !== "complete" ||
     !row.basis.equivalentDays ||
     row.sourceDaysToCheck ||

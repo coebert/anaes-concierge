@@ -30,6 +30,7 @@ import { Route as AuthenticatedRotaGeneratorRouteImport } from './routes/_authen
 import { Route as AuthenticatedRotaRequestsRouteImport } from './routes/_authenticated/rota-requests'
 import { Route as AuthenticatedSpecialtyResilienceRouteImport } from './routes/_authenticated/specialty-resilience'
 import { Route as AuthenticatedWellbeingRouteImport } from './routes/_authenticated/wellbeing'
+import { Route as AuthenticatedWorkloadEquityRouteImport } from './routes/_authenticated/workload-equity'
 import { Route as ApiAuditToolRouteImport } from './routes/api/audit-tool'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as AuthenticatedAdminAbsenceRouteImport } from './routes/_authenticated/admin.absence'
@@ -224,6 +225,12 @@ const AuthenticatedWellbeingRoute = AuthenticatedWellbeingRouteImport.update({
   path: '/wellbeing',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedWorkloadEquityRoute =
+  AuthenticatedWorkloadEquityRouteImport.update({
+    id: '/workload-equity',
+    path: '/workload-equity',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const ApiAuditToolRoute = ApiAuditToolRouteImport.update({
   id: '/api/audit-tool',
   path: '/api/audit-tool',
@@ -734,6 +741,7 @@ export interface FileRoutesByFullPath {
   '/rota-requests': typeof AuthenticatedRotaRequestsRoute
   '/specialty-resilience': typeof AuthenticatedSpecialtyResilienceRoute
   '/wellbeing': typeof AuthenticatedWellbeingRoute
+  '/workload-equity': typeof AuthenticatedWorkloadEquityRoute
   '/api/audit-tool': typeof ApiAuditToolRoute
   '/api/chat': typeof ApiChatRoute
   '/admin/absence': typeof AuthenticatedAdminAbsenceRoute
@@ -836,6 +844,7 @@ export interface FileRoutesByTo {
   '/rota-requests': typeof AuthenticatedRotaRequestsRoute
   '/specialty-resilience': typeof AuthenticatedSpecialtyResilienceRoute
   '/wellbeing': typeof AuthenticatedWellbeingRoute
+  '/workload-equity': typeof AuthenticatedWorkloadEquityRoute
   '/api/audit-tool': typeof ApiAuditToolRoute
   '/api/chat': typeof ApiChatRoute
   '/': typeof AuthenticatedIndexRoute
@@ -943,6 +952,7 @@ export interface FileRoutesById {
   '/_authenticated/rota-requests': typeof AuthenticatedRotaRequestsRoute
   '/_authenticated/specialty-resilience': typeof AuthenticatedSpecialtyResilienceRoute
   '/_authenticated/wellbeing': typeof AuthenticatedWellbeingRoute
+  '/_authenticated/workload-equity': typeof AuthenticatedWorkloadEquityRoute
   '/api/audit-tool': typeof ApiAuditToolRoute
   '/api/chat': typeof ApiChatRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
@@ -1051,6 +1061,7 @@ export interface FileRouteTypes {
     | '/rota-requests'
     | '/specialty-resilience'
     | '/wellbeing'
+    | '/workload-equity'
     | '/api/audit-tool'
     | '/api/chat'
     | '/admin/absence'
@@ -1153,6 +1164,7 @@ export interface FileRouteTypes {
     | '/rota-requests'
     | '/specialty-resilience'
     | '/wellbeing'
+    | '/workload-equity'
     | '/api/audit-tool'
     | '/api/chat'
     | '/'
@@ -1259,6 +1271,7 @@ export interface FileRouteTypes {
     | '/_authenticated/rota-requests'
     | '/_authenticated/specialty-resilience'
     | '/_authenticated/wellbeing'
+    | '/_authenticated/workload-equity'
     | '/api/audit-tool'
     | '/api/chat'
     | '/_authenticated/'
@@ -1513,6 +1526,13 @@ declare module '@tanstack/react-router' {
       path: '/wellbeing'
       fullPath: '/wellbeing'
       preLoaderRoute: typeof AuthenticatedWellbeingRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/workload-equity': {
+      id: '/_authenticated/workload-equity'
+      path: '/workload-equity'
+      fullPath: '/workload-equity'
+      preLoaderRoute: typeof AuthenticatedWorkloadEquityRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/api/audit-tool': {
@@ -2203,6 +2223,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedRotaRequestsRoute: typeof AuthenticatedRotaRequestsRoute
   AuthenticatedSpecialtyResilienceRoute: typeof AuthenticatedSpecialtyResilienceRoute
   AuthenticatedWellbeingRoute: typeof AuthenticatedWellbeingRoute
+  AuthenticatedWorkloadEquityRoute: typeof AuthenticatedWorkloadEquityRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedAdminAbsenceRoute: typeof AuthenticatedAdminAbsenceRoute
   AuthenticatedAdminAccessRequestsRoute: typeof AuthenticatedAdminAccessRequestsRoute
@@ -2278,6 +2299,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedRotaRequestsRoute: AuthenticatedRotaRequestsRoute,
   AuthenticatedSpecialtyResilienceRoute: AuthenticatedSpecialtyResilienceRoute,
   AuthenticatedWellbeingRoute: AuthenticatedWellbeingRoute,
+  AuthenticatedWorkloadEquityRoute: AuthenticatedWorkloadEquityRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedAdminAbsenceRoute: AuthenticatedAdminAbsenceRoute,
   AuthenticatedAdminAccessRequestsRoute: AuthenticatedAdminAccessRequestsRoute,
