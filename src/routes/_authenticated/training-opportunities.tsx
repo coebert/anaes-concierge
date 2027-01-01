@@ -166,7 +166,10 @@ function TrainingWorkspace() {
         <p className="rounded-xl border p-4">No active trainees recorded.</p>
       ) : (
         <>
-          <div className="rounded-xl border bg-card p-3 sm:p-4 flex flex-wrap gap-3">
+          <div
+            id="training-person-selection"
+            className="rounded-xl border bg-card p-3 sm:p-4 flex flex-wrap gap-3 scroll-mt-24"
+          >
             <label className="flex flex-1 min-w-48 flex-col gap-1 text-sm font-medium">
               Trainee
               <select
@@ -222,7 +225,12 @@ function TrainingWorkspace() {
                 specialtyId={specialty.id}
                 specialtyName={specialty.name}
                 selected={row.person.id}
-                select={setTraineeId}
+                select={(id) => {
+                  setTraineeId(id);
+                  document
+                    .getElementById("training-person-selection")
+                    ?.scrollIntoView({ block: "start" });
+                }}
               />
             </>
           )}
@@ -233,9 +241,9 @@ function TrainingWorkspace() {
                 Counts use the current active trainee cohort and recorded placement dates, primary
                 AM/PM theatre assignments, and a matching list, date, slot and specialty. Duplicates
                 collapse; unlinked and contradictory slots are excluded and flagged. Recorded
-                supervised/solo roles and mapped senior references are separate indicators, not
-                actual supervision or completed competencies. Stored level references are not
-                adjusted for the selected time period.
+                supervised/solo roles and mapped current consultant/SAS references are separate
+                indicators, not actual supervision or completed competencies. Stored level
+                references are not adjusted for the selected time period.
               </p>
               <p>
                 Upcoming lists exclude private and inactive/unknown theatres. Discussion prompts
