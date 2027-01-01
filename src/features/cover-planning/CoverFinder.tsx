@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useAuth } from "@/lib/auth-context";
@@ -56,6 +56,21 @@ export default function CoverFinder({
   const [grade, setGrade] = useState("all");
   const [filter, setFilter] = useState("review");
   const [page, setPage] = useState(0);
+  const candidates = useMemo(
+    () =>
+      data.data
+        ? reviewCandidates({
+            target,
+            original,
+            people,
+            commitments,
+            leave,
+            verify,
+            evidence: data.data,
+          })
+        : [],
+    [data.data, target, original, people, commitments, leave, verify],
+  );
   if (data.error)
     return (
       <QueryErrorNotice
@@ -68,15 +83,6 @@ export default function CoverFinder({
   const evidence = data.data;
   const specialtyId = linkedSpecialty(target, new Map(evidence.sessions.map((s) => [s.id, s])));
   const specialty = evidence.specialties.find((s) => s.id === specialtyId)?.name;
-  const candidates = reviewCandidates({
-    target,
-    original,
-    people,
-    commitments,
-    leave,
-    verify,
-    evidence,
-  });
   const counts = {
     "review-first": candidates.filter((c) => c.category === "review-first").length,
     check: candidates.filter((c) => c.category === "check").length,

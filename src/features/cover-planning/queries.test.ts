@@ -1,0 +1,96 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { loadCoverMatrix } from "./queries";
+import { loadCoverEvidence } from "./evidence-queries";
+import { loadSpecialtyResilience } from "./resilience-queries";
+import type { PagedSelectOptions } from "@/lib/paged-select";
+
+const { read } = vi.hoisted(() => ({ read: vi.fn() }));
+vi.mock("@/lib/paged-select", () => ({ pagedSelect: read }));
+
+type Call = { table: string; columns: string; order: readonly string[]; filters: string[] };
+const calls: Call[] = [];
+beforeEach(() => {
+  calls.length = 0;
+  read.mockReset();
+  read.mockImplementation(async (table: string, columns: string, opts: PagedSelectOptions) => {
+    const filters: string[] = [];
+    const q = {
+      eq(k: string, v: unknown) {
+        filters.push(k + "=" + v);
+        return this;
+      },
+      in(k: string, v: unknown[]) {
+        filters.push(k + "=" + v.join(","));
+        return this;
+      },
+      gte(k: string, v: unknown) {
+        filters.push(k + ">=" + v);
+        return this;
+      },
+      lte(k: string, v: unknown) {
+        filters.push(k + "<=" + v);
+        return this;
+      },
+    };
+    opts.filter?.(q as never);
+    calls.push({ table, columns, order: opts.order, filters });
+    return [];
+  });
+});
+const start = "2027-01-04",
+  end = "2027-01-10";
+describe("read-only cover and resilience queries", () => {
+  it("includes prior and next-day commitments and minimal leave fields; stable ordering", async () => {
+    await loadCoverMatrix(start, end);
+    expect(calls.find((c) => c.table === "rota_assignments")?.filters).toEqual([
+      "session_date>=2027-01-02",
+      "session_date<=2027-01-11",
+    ]);
+    expect(calls.find((c) => c.table === "leave_requests")?.filters).toContain(
+      "end_date>=2027-01-03",
+    );
+    expect(calls.find((c) => c.table === "leave_requests")?.columns).not.toMatch(
+      /reason|notes|leave_type/,
+    );
+    expect(calls.find((c) => c.table === "profiles")?.columns).not.toMatch(/email|gmc|token/);
+    expect(calls.every((c) => c.order.at(-1) === "id")).toBe(true);
+  });
+  it("does not read unrelated competencies or prior different roles for ICU duty", async () => {
+    const result = await loadCoverEvidence(start, end, "2027-01-01", "icu_consultant_oncall");
+    expect(calls.map((c) => c.table)).toEqual(["rota_assignments"]);
+    expect(calls[0].filters).toContain("duty_type=icu_consultant_oncall");
+    expect(result.historyEnd).toBe("2026-12-30");
+  });
+  it("bounds distant future theatre queries to history and target windows separately", async () => {
+    await loadCoverEvidence("2027-11-01", "2027-11-07", "2027-01-01", "theatre");
+    const windows = calls.filter((c) => c.table === "theatre_sessions");
+    expect(windows).toHaveLength(2);
+    expect(windows[0].filters).toContain("session_date<=2026-12-30");
+    expect(windows[1].filters).toContain("session_date>=2027-10-31");
+    expect(
+      calls.every(
+        (c) =>
+          !/notes|reason|surgical_consultant|email|gmc|token/.test(c.columns) &&
+          c.order.at(-1) === "id",
+      ),
+    ).toBe(true);
+  });
+  it("propagates errors rather than reporting missing cover or a blank dashboard", async () => {
+    read.mockRejectedValue(new Error("Page unavailable"));
+    await expect(loadCoverMatrix(start, end)).rejects.toThrow("Page unavailable");
+    await expect(loadCoverEvidence(start, end, start, "theatre")).rejects.toThrow(
+      "Page unavailable",
+    );
+    await expect(loadSpecialtyResilience(start, end)).rejects.toThrow("Page unavailable");
+  });
+  it("limits resilience to dated theatre halves with no raw source labels or private notes", async () => {
+    await loadSpecialtyResilience(start, end);
+    const duty = calls.find((c) => c.table === "rota_assignments")!;
+    expect(duty.filters).toContain("duty_type=theatre");
+    expect(duty.filters).toContain("session=am,pm");
+    expect(
+      calls.every((c) => !/notes|reason|surgical_consultant|email|gmc|token/.test(c.columns)),
+    ).toBe(true);
+    await expect(loadSpecialtyResilience(start, "2027-02-10")).rejects.toThrow(/valid range/);
+  });
+});

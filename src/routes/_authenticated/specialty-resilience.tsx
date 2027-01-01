@@ -1,5 +1,5 @@
 import { createFileRoute, Link, Navigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth-context";
 import { useLondonToday } from "@/hooks/use-london-today";
@@ -46,12 +46,15 @@ function ResilienceWorkspace() {
     retry: false,
   });
   const source = useQuery(weekEvidence(start, end));
-  const report =
-    data.data &&
-    specialtyResilience({
-      ...data.data,
-      verify: (date) => !!source.error || verifyWeek(source.data, date),
-    });
+  const report = useMemo(
+    () =>
+      data.data &&
+      specialtyResilience({
+        ...data.data,
+        verify: (date) => !!source.error || verifyWeek(source.data, date),
+      }),
+    [data.data, source.data, source.error],
+  );
   const provisional = !source.data || !!source.error || source.data.some((w) => w.verify);
   const totals = report?.rows.reduce(
     (a, b) => ({

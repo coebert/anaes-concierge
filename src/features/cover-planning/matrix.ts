@@ -1,4 +1,5 @@
 import { addDaysIso, isValidIsoDate } from "@/features/leave/leave-count";
+import { needsCoordinatorConfirmation } from "@/features/clwrota/person-identity";
 import { leaveHalvesOn } from "@/features/leave/leave-halves";
 import { dutyName, touchesLeave, type Slot } from "@/features/duties/display";
 
@@ -10,6 +11,7 @@ export type MatrixPerson = {
   start_date: string | null;
   rotation_end_date: string | null;
   training_level?: string | null;
+  left_at?: string | null;
 };
 export type MatrixDuty = {
   id: string;
@@ -106,6 +108,7 @@ export function matrixCell(
   const dow = (new Date(date + "T00:00:00Z").getUTCDay() + 6) % 7;
   const pattern = person.ltft_days_off?.includes(dow);
   const outside =
+    needsCoordinatorConfirmation(person, date) ||
     (!!person.start_date && date < person.start_date) ||
     (person.grade === "trainee" && !!person.rotation_end_date && date > person.rotation_end_date);
   const duty = [

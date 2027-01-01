@@ -196,13 +196,10 @@ export function reviewCandidates(args: {
     const otherDuty = duties.some((d) => d.session_date === date);
     const ltftNext =
       target.session === "night" &&
-      matrixCell(person, next, "am", duties, leave.get(person.id) ?? [], verify).state ===
-        "pattern";
+      matrixCell(person, next, "am", [], [], verify).state === "pattern";
     const outsideNext =
       target.session === "night" &&
-      !!person.rotation_end_date &&
-      person.grade === "trainee" &&
-      person.rotation_end_date < next;
+      matrixCell(person, next, "am", [], [], verify).state === "not-active";
     const hardConflict =
       ["duty", "conflict", "leave", "pattern", "not-active"].includes(cell.state) ||
       ltftNext ||
@@ -218,7 +215,7 @@ export function reviewCandidates(args: {
           ? "Adjacent duty or overnight commitment; verify rest"
           : otherDuty
             ? "No entry in target slot; other duty on this date"
-            : "No entry in target slot; availability not confirmed";
+            : "No duty recorded on this date; availability not confirmed";
     const positiveCredential =
       target.duty_type === "theatre" ? credential.state === "matched" : true;
     // On-call history is supporting evidence only, not current group or

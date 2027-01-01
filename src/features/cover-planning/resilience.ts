@@ -1,3 +1,4 @@
+import { needsCoordinatorConfirmation } from "@/features/clwrota/person-identity";
 import { creditedStaffIds } from "@/features/analytics/icu-workload";
 import type { MatrixDuty } from "./matrix";
 import type { CoverSession, CoverSpecialty } from "./cover-evidence";
@@ -111,7 +112,7 @@ export function specialtyResilience({
           !person.grade ||
           !person.active ||
           (person.start_date && person.start_date > session.session_date) ||
-          (person.left_at && person.left_at.slice(0, 10) <= session.session_date)
+          needsCoordinatorConfirmation(person, session.session_date)
         ) {
           unmappedStaff = true;
           continue;

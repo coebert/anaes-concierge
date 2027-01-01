@@ -15,7 +15,7 @@ export async function loadCoverMatrix(start: string, end: string) {
   const [people, duties, leave] = await Promise.all([
     pagedSelect<MatrixPerson>(
       "profiles",
-      "id,full_name,grade,ltft_days_off,start_date,rotation_end_date,training_level",
+      "id,full_name,grade,ltft_days_off,start_date,rotation_end_date,training_level,left_at",
       {
         filter: (q) => q.eq("active", true).in("grade", ["consultant", "sas", "trainee"]),
         order: ["id"],
