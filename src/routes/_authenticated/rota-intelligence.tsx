@@ -71,30 +71,27 @@ function IntelligenceWorkspace({ owner, coordinator }: { owner: string; coordina
     setReady(true);
   }, [owner]);
   const result = data.data?.today === today ? data.data : undefined;
-  const verified = (date: string) => !source.error && !verifyWeek(source.data, date);
+  const now = ready ? Date.now() : 0;
+  const fresh = (at: number) => at > 0 && at <= now && now - at < 300000;
+  const sourceCurrent = !source.error && !source.isFetching && fresh(source.dataUpdatedAt);
+  const verified = (date: string) => sourceCurrent && !verifyWeek(source.data, date);
+  const current = !!result && !data.error && !data.isFetching && fresh(data.dataUpdatedAt);
+  const comparable = (date: string) =>
+    current &&
+    verified(date) &&
+    !result?.days.find((d) => d.date === date)?.concerns.some((c) => c.kind === "list");
   const canSave =
-    ready &&
-    !storageError &&
-    !!result &&
-    !data.error &&
-    !data.isFetching &&
-    !source.isFetching &&
-    Date.now() - Date.parse(result.generatedAt) < 300000 &&
-    result.digests.some((d) => verified(d.date));
-  // Never compare stale data on a failed read, or while verifying updated data.
-  const comparison = compareReview(
-    baseline,
-    result?.digests ?? [],
-    (d) => !data.error && !data.isFetching && !source.isFetching && verified(d),
-  );
+    ready && !storageError && !!result && result.digests.some((d) => comparable(d.date));
+  // Never compare stale data, missing list links or a failed read.
+  const comparison = compareReview(baseline, result?.digests ?? [], comparable, now || Date.now());
   function save() {
     if (!canSave || !result) return;
     try {
-      const b = markReviewed(owner, baseline, result.digests, today, verified);
+      const b = markReviewed(owner, baseline, result.digests, today, comparable);
       writeBaseline(b);
       setBaseline(b);
       setNotice(
-        "Saved current verified dates in this tab. Unverified dates were not marked reviewed.",
+        "Saved current verified dates in this tab. Dates needing source or list verification were not marked reviewed.",
       );
     } catch {
       setStorageError("Could not save this review in tab storage.");
@@ -163,7 +160,12 @@ function IntelligenceWorkspace({ owner, coordinator }: { owner: string; coordina
             onSave={save}
             onClear={clear}
           />
-          <CommitmentTimeline days={result.days} verified={(d) => verified(d)} />
+          <CommitmentTimeline
+            days={result.days}
+            verified={(d) =>
+              current && verified(d) && verified(addDaysIso(d, -1)) && verified(addDaysIso(d, 1))
+            }
+          />
         </>
       )}
       {coordinator && <DepartmentPlanning today={today} />}

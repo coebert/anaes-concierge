@@ -47,8 +47,8 @@ export default function ReviewChanges({
       </div>
       <p className="text-xs text-muted-foreground">
         Saved only in this browser tab (including reloads); no duty labels or staff details stored,
-        only comparison fingerprints. Clears on sign-out or account change. Unverified dates are
-        never marked reviewed.
+        only comparison fingerprints and your account identifier. Clears on sign-out or account
+        change. Unverified dates are never marked reviewed.
       </p>
       {storageError && (
         <p role="alert" className="text-sm text-destructive">
@@ -70,7 +70,7 @@ export default function ReviewChanges({
             {[
               [comparison.changes.length, "Changed slots"],
               [comparison.compared, "Dates compared"],
-              [comparison.unverified, "Source unverified"],
+              [comparison.unverified, "Source / links need check"],
               [comparison.unreviewed, "No prior comparison"],
             ].map(([n, label]) => (
               <div className="rounded-md border p-2" key={label}>
@@ -127,7 +127,8 @@ export default function ReviewChanges({
       )}
       {!canSave && !storageError && ready && (
         <p className="text-xs text-muted-foreground">
-          Saving requires a successful current read and at least one verified date.
+          Saving requires a successful current read and at least one verified date with matching
+          list links.
         </p>
       )}
     </section>

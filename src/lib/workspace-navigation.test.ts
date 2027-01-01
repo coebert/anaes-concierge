@@ -22,6 +22,7 @@ describe("workspace navigation", () => {
       for (const w of ["home", "rota", "planning", "insights"] as const)
         expect(items).toContain(mobileDestination(items, w, false));
       expect(items.some((i) => i.id === "cover-planning")).toBe(role !== "staff");
+      expect(workspaceFor(items.find((i) => i.id === "rota-intelligence")!)).toBe("home");
       expect(items.some((i) => i.id === "workload-equity")).toBe(role !== "staff");
       expect(items.some((i) => i.id === "training-opportunities")).toBe(role !== "staff");
     },
