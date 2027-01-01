@@ -21,10 +21,15 @@ export async function loadCoverMatrix(start: string, end: string) {
         order: ["id"],
       },
     ),
-    pagedSelect<MatrixDuty>("rota_assignments", "id,staff_id,session_date,session,duty_type,role_on_list,theatre_session_id,attending_consultant_ids,supervisor_id", {
-      filter: (q) => q.gte("session_date", addDaysIso(start, -2)).lte("session_date", addDaysIso(end, 1)),
-      order: ["session_date", "id"],
-    }),
+    pagedSelect<MatrixDuty>(
+      "rota_assignments",
+      "id,staff_id,session_date,session,duty_type,role_on_list,theatre_session_id,attending_consultant_ids,supervisor_id",
+      {
+        filter: (q) =>
+          q.gte("session_date", addDaysIso(start, -2)).lte("session_date", addDaysIso(end, 1)),
+        order: ["session_date", "id"],
+      },
+    ),
     pagedSelect<MatrixLeave>(
       "leave_requests",
       "id,staff_id,start_date,end_date,half_day_start,half_day_end,status",

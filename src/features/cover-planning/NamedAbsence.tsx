@@ -29,16 +29,21 @@ export default function NamedAbsence({
   start,
   end,
   uncertain,
-  commitments, leave, verify, today,
+  commitments,
+  leave,
+  verify,
+  today,
 }: Props) {
   const [selected, setSelected] = useState("");
-  const original = people.find(p => p.id === personId);
-  const affected = (commitments.get(personId) ?? duties.filter(d => d.staff_id === personId)).filter(
+  const original = people.find((p) => p.id === personId);
+  const affected = (
+    commitments.get(personId) ?? duties.filter((d) => d.staff_id === personId)
+  ).filter(
     (d) =>
-      ((d.session_date >= start && d.session_date <= end) ||
-        (d.session === "night" && d.session_date === addDaysIso(start, -1))),
+      (d.session_date >= start && d.session_date <= end) ||
+      (d.session === "night" && d.session_date === addDaysIso(start, -1)),
   );
-  const target = affected.find(d => d.id === selected && d.staff_id === personId);
+  const target = affected.find((d) => d.id === selected && d.staff_id === personId);
   return (
     <section className="space-y-3 rounded-xl border bg-card p-4">
       <div>
@@ -55,7 +60,10 @@ export default function NamedAbsence({
         id="absence-person"
         className="min-h-11 w-full rounded-md border bg-background px-2 text-sm sm:max-w-md"
         value={personId}
-        onChange={(event) => { onChange(event.target.value); setSelected(""); }}
+        onChange={(event) => {
+          onChange(event.target.value);
+          setSelected("");
+        }}
       >
         <option value="">Choose a staff member</option>
         {people.map((p) => (
@@ -93,24 +101,52 @@ export default function NamedAbsence({
                   {d.staff_id !== personId && " · linked as supervising/attending (manual review)"}
                 </span>
                 <div className="flex flex-wrap items-center gap-2">
-                {d.staff_id === personId && <Button type="button" size="sm" variant={selected === d.id ? "default" : "outline"} aria-pressed={selected === d.id} onClick={() => setSelected(d.id)}>Compare cover</Button>}
-                <Link
-                  className="font-medium text-primary underline"
-                  to="/calendar"
-                  search={{
-                    date: d.session_date,
-                    view: "day",
-                    late: d.session === "night" || d.session === "eve" || undefined,
-                  }}
-                >
-                  Open date
-                </Link>
+                  {d.staff_id === personId && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={selected === d.id ? "default" : "outline"}
+                      aria-pressed={selected === d.id}
+                      onClick={() => setSelected(d.id)}
+                    >
+                      Compare cover
+                    </Button>
+                  )}
+                  <Link
+                    className="font-medium text-primary underline"
+                    to="/calendar"
+                    search={{
+                      date: d.session_date,
+                      view: "day",
+                      late: d.session === "night" || d.session === "eve" || undefined,
+                    }}
+                  >
+                    Open date
+                  </Link>
                 </div>
               </li>
             ))}
           </ul>
-          {target && original && <CoverFinder key={target.id} target={target} original={original} people={people} commitments={commitments} leave={leave} verify={verify} start={start} end={end} today={today} />}
-          {!target && <p className="text-sm text-muted-foreground">Select Compare cover on a primary duty to review the recorded evidence for possible replacements. Linked supervisor/attending roles need individual confirmation.</p>}
+          {target && original && (
+            <CoverFinder
+              key={target.id}
+              target={target}
+              original={original}
+              people={people}
+              commitments={commitments}
+              leave={leave}
+              verify={verify}
+              start={start}
+              end={end}
+              today={today}
+            />
+          )}
+          {!target && (
+            <p className="text-sm text-muted-foreground">
+              Select Compare cover on a primary duty to review the recorded evidence for possible
+              replacements. Linked supervisor/attending roles need individual confirmation.
+            </p>
+          )}
         </div>
       )}
     </section>

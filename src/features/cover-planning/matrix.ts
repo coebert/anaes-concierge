@@ -108,7 +108,11 @@ export function matrixCell(
   const outside =
     (!!person.start_date && date < person.start_date) ||
     (person.grade === "trainee" && !!person.rotation_end_date && date > person.rotation_end_date);
-  const duty = [...new Set(direct.map((d) => dutyName(d.duty_type) + (d.staff_id !== person.id ? " (linked)" : "")))].join(" · ");
+  const duty = [
+    ...new Set(
+      direct.map((d) => dutyName(d.duty_type) + (d.staff_id !== person.id ? " (linked)" : "")),
+    ),
+  ].join(" · ");
   if (direct.length && (approved || pending || outside || pattern || endingNight)) {
     const flags = [
       approved && "approved leave overlaps",

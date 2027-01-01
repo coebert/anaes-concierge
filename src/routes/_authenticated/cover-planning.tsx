@@ -77,8 +77,12 @@ function CoverWorkspace() {
         description="Review recorded duties, leave and working patterns. Never assumes a blank slot means available."
         actions={
           <div className="flex flex-wrap gap-2">
-            <Button asChild variant="outline"><Link to="/specialty-resilience">Specialty resilience</Link></Button>
-            <Button asChild variant="outline"><Link to="/robustness/simulate">Grade-based simulation</Link></Button>
+            <Button asChild variant="outline">
+              <Link to="/specialty-resilience">Specialty resilience</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link to="/robustness/simulate">Grade-based simulation</Link>
+            </Button>
           </div>
         }
       />
