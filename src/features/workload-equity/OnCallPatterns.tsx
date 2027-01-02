@@ -21,13 +21,14 @@ export function OnCallPatternMetrics({
   consultant: boolean;
 }) {
   const n = (count: number | null) => (p.hasRecords && count !== null ? count : "—");
-  const roleMetrics = consultant
-    ? [
-        ["General", n(p.general)],
-        ["ICU", n(p.icu)],
-        ["Other", n(p.other)],
-      ]
-    : [["Other planned", n(p.other)]];
+  const roleMetrics =
+    consultant || p.general > 0 || p.icu > 0
+      ? [
+          ["General", n(p.general)],
+          ["ICU", n(p.icu)],
+          ["Other", n(p.other)],
+        ]
+      : [];
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
       {[
@@ -120,6 +121,11 @@ export default function OnCallPatterns({
                 <p className="text-xs text-muted-foreground">
                   Observed counts only; missing records are not zero workload. Adjusted rate
                   unavailable.
+                </p>
+              )}
+              {!p.provisional && p.rate === null && (
+                <p className="text-xs text-muted-foreground">
+                  Adjusted rate unavailable: review the dated job-plan basis.
                 </p>
               )}
               {p.hasRecords && (

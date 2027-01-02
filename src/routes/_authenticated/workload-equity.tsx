@@ -215,6 +215,22 @@ function WorkloadWorkspace() {
         <PageLoading />
       ) : (
         <>
+          <div className="flex flex-wrap gap-2" aria-label="Workload view">
+            <Button
+              variant={view === "comparison" ? "default" : "outline"}
+              aria-pressed={view === "comparison"}
+              onClick={() => setView("comparison")}
+            >
+              Compare totals
+            </Button>
+            <Button
+              variant={view === "patterns" ? "default" : "outline"}
+              aria-pressed={view === "patterns"}
+              onClick={() => setView("patterns")}
+            >
+              On-call patterns
+            </Button>
+          </div>
           <div className="rounded-xl border bg-card p-3 sm:p-4 space-y-3">
             <div className="flex flex-wrap gap-2">
               {(Object.keys(gradeLabels) as WorkloadGrade[]).map((g) => (
@@ -312,22 +328,6 @@ function WorkloadWorkspace() {
                 </p>
               </>
             )}
-          </div>
-          <div className="flex flex-wrap gap-2" aria-label="Workload view">
-            <Button
-              variant={view === "comparison" ? "default" : "outline"}
-              aria-pressed={view === "comparison"}
-              onClick={() => setView("comparison")}
-            >
-              Compare totals
-            </Button>
-            <Button
-              variant={view === "patterns" ? "default" : "outline"}
-              aria-pressed={view === "patterns"}
-              onClick={() => setView("patterns")}
-            >
-              On-call patterns
-            </Button>
           </div>
           {evidence.error && (
             <QueryErrorNotice
