@@ -14,7 +14,15 @@ const { calls, state } = vi.hoisted(() => ({
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (opts: unknown) => ({ options: opts }),
   Navigate: () => null,
-  Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
+  Link: ({
+    children,
+    to,
+    search,
+  }: {
+    children: React.ReactNode;
+    to: string;
+    search?: Record<string, string>;
+  }) => <a href={to + (search ? "?" + new URLSearchParams(search).toString() : "")}>{children}</a>,
 }));
 vi.mock("@/lib/auth-context", () => ({
   useAuth: () => ({
@@ -124,7 +132,11 @@ describe("coordinator inbox dismissals", () => {
     expect(within(panel).getByText("Import out of date")).toBeTruthy();
     expect(within(panel).getByText("Publication: Setup")).toBeTruthy();
     fireEvent.click(within(panel).getByRole("button", { name: /import \(1\)/i }));
-    expect(within(panel).getByRole("link", { name: /open week in calendar/i })).toBeTruthy();
+    expect(
+      within(panel)
+        .getByRole("link", { name: /open week in calendar/i })
+        .getAttribute("href"),
+    ).toBe("/calendar?date=2027-01-02&view=week");
     fireEvent.click(within(panel).getByRole("button", { name: "7 days" }));
     await within(panel).findByText(/1 of 2 weeks need verification/i);
   });
