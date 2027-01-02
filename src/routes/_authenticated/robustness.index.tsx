@@ -222,6 +222,7 @@ function RobustnessPage() {
             return (
               !weekStatusQuery.error &&
               !importCoverageQuery.error &&
+              !robustnessQuery.isFetching &&
               !weekStatusQuery.isFetching &&
               !importCoverageQuery.isFetching &&
               importTimeline?.byWeek.get(week)?.state === "current" &&
@@ -229,6 +230,7 @@ function RobustnessPage() {
             );
           }}
           error={robustnessQuery.error}
+          sourceError={weekStatusQuery.error || importCoverageQuery.error}
           refreshing={
             robustnessQuery.isFetching ||
             weekStatusQuery.isFetching ||

@@ -9,27 +9,41 @@ import { buildHeadroomHeatmap, type HeatmapHalf } from "./headroom-heatmap";
 
 const weekDays = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 const riskStates = ["ok", "tight", "spa_required", "shortfall"] as const;
+function halfDescription(value: HeatmapHalf, half: "AM" | "PM") {
+  if (value.state !== "estimated")
+    return half + ": " + (value.state === "verify" ? "Verify source" : "Not assessed");
+  return half + ": " + riskLabel(value.risk) + ", estimated headroom " + value.headroom;
+}
+const shortRisk = {
+  ok: "OK",
+  tight: "Tight",
+  spa_required: "SPA",
+  shortfall: "Shortfall",
+} as const;
 function Half({ value, half }: { value: HeatmapHalf; half: "AM" | "PM" }) {
   const estimated = value.state === "estimated";
   const text = estimated
     ? (value.headroom > 0 ? "+" : "") + String(value.headroom)
     : value.state === "verify"
-      ? "Verify"
+      ? "?"
       : "—";
-  const title = estimated
-    ? half + ": " + riskLabel(value.risk) + ", estimated headroom " + text
-    : half + ": " + (value.state === "verify" ? "Verify source" : "Not assessed");
+  const title = halfDescription(value, half);
   return (
     <span
       aria-label={title}
       title={title}
       className={cn(
-        "flex min-h-7 items-center justify-between gap-0.5 rounded px-1 py-1 text-[10px] sm:text-xs",
+        "grid min-h-10 gap-0.5 rounded px-1 py-1 text-[10px] sm:text-xs",
         estimated ? riskColor(value.risk) : "border border-muted bg-muted/40 text-muted-foreground",
       )}
     >
-      <span>{half}</span>
-      <span className="font-medium tabular-nums">{text}</span>
+      <span className="flex items-center justify-between gap-0.5">
+        <span>{half}</span>
+        <span className="font-medium tabular-nums">{text}</span>
+      </span>
+      <span className="text-[9px] font-medium leading-tight sm:text-[10px]">
+        {estimated ? shortRisk[value.risk] : value.state === "verify" ? "Verify" : "Not assessed"}
+      </span>
     </span>
   );
 }
@@ -40,6 +54,7 @@ export function HeadroomHeatmap({
   end,
   sourceCurrent,
   error,
+  sourceError,
   refreshing,
   onRefresh,
 }: {
@@ -48,6 +63,7 @@ export function HeadroomHeatmap({
   end: string;
   sourceCurrent: (date: string) => boolean;
   error: unknown;
+  sourceError?: unknown;
   refreshing: boolean;
   onRefresh: () => void;
 }) {
@@ -89,6 +105,9 @@ export function HeadroomHeatmap({
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
+        {!!sourceError && (
+          <QueryErrorNotice error={sourceError} what="rota source evidence" onRetry={onRefresh} />
+        )}
         {error ? (
           <QueryErrorNotice error={error} what="staffing resilience" onRetry={onRefresh} />
         ) : !days ? (
@@ -148,7 +167,13 @@ export function HeadroomHeatmap({
                               to="/robustness/day/$date"
                               params={{ date: d.date }}
                               className="block rounded border p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring hover:bg-accent/30"
-                              aria-label={formatDateGB(d.date) + " cover details"}
+                              aria-label={
+                                formatDateGB(d.date) +
+                                " cover details. " +
+                                halfDescription(d.am, "AM") +
+                                ". " +
+                                halfDescription(d.pm, "PM")
+                              }
                             >
                               <span className="block text-center font-medium tabular-nums">
                                 {formatDateGB(d.date).slice(0, 5)}
