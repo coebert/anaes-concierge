@@ -135,7 +135,9 @@ export function buildSyncWindowRecord(input: {
     // invalidate verification. There is no evidence of a database write error
     // solely because a date is absent.
     write_errors:
-      outcome === "partial" ? Math.max(1, input.writeErrors + (covered?.missingInternalDays ?? 0)) : 0,
+      outcome === "partial"
+        ? Math.max(1, input.writeErrors + (covered?.missingInternalDays ?? 0))
+        : 0,
   };
 }
 

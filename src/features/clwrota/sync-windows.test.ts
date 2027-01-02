@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   buildSyncWindowRecord,
+  coveredRange,
   classifySyncOutcome,
   persistSyncWindow,
   resolveRequestedWindow,
@@ -43,7 +44,7 @@ describe("classifySyncOutcome / buildSyncWindowRecord", () => {
       finishedAt: t1,
       requested: req,
       threw: false,
-      rows: rows(["2030-01-09", "2030-01-07", "2030-01-15", "2031-06-01"]),
+      rows: rows(["2030-01-09", "2030-01-07", "2030-01-08", "2031-06-01"]),
       skipped: 2,
       writeErrors: 0,
     });
@@ -52,11 +53,42 @@ describe("classifySyncOutcome / buildSyncWindowRecord", () => {
       requested_from: "2030-01-07",
       requested_to: "2030-01-20",
       covered_from: "2030-01-07",
-      covered_to: "2030-01-15",
+      covered_to: "2030-01-09",
       rows_in_window: 3,
       rows_skipped: 2,
       write_errors: 0,
       explicit_window: true,
+    });
+  });
+  it("does not claim contiguous coverage across a date missing from the observed span", () => {
+    const r = buildSyncWindowRecord({
+      startedAt: t0,
+      finishedAt: t1,
+      requested: req,
+      threw: false,
+      rows: rows(["2030-01-07", "2030-01-07", "2030-01-09"]),
+      skipped: 0,
+      writeErrors: 0,
+    });
+    expect(r).toMatchObject({ outcome: "partial", rows_in_window: 3, write_errors: 1 });
+    expect(coveredRange(rows(["2030-01-07", "2030-01-07", "2030-01-09"]), req)).toMatchObject({
+      missingInternalDays: 1,
+    });
+  });
+  it("keeps unobserved boundaries outside the covered span, rather than inventing a date", () => {
+    const r = buildSyncWindowRecord({
+      startedAt: t0,
+      finishedAt: t1,
+      requested: req,
+      threw: false,
+      rows: rows(["2030-01-09", "2030-01-10", "2030-01-10"]),
+      skipped: 0,
+      writeErrors: 0,
+    });
+    expect(r).toMatchObject({
+      outcome: "ok",
+      covered_from: "2030-01-09",
+      covered_to: "2030-01-10",
     });
   });
   it("any write error makes the whole window partial", () => {
