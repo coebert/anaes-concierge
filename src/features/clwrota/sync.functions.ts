@@ -66,6 +66,8 @@ import {
 import { drainPages } from "@/lib/paged-fetch-core";
 import {
   buildSyncWindowRecord,
+  classifySyncOutcome,
+  coveredRange,
   persistSyncWindow,
   resolveRequestedWindow,
   type SyncWindowClient,
@@ -2309,6 +2311,26 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
   }
 
   trace.unverifiedRows = unverifiedRows;
+  const observed = trace.requested ? coveredRange(rows, trace.requested) : null;
+  const outcome = classifySyncOutcome({
+    threw: false,
+    rowsInWindow: observed?.rows ?? 0,
+    writeErrors: errors.length + unverifiedRows,
+    covered: observed,
+  });
+  const runOk = outcome === "ok";
+  if (observed?.missingInternalDays) {
+    warnings.push({
+      label: "Import date gaps",
+      reason: `${observed.missingInternalDays} date(s) inside the feed's observed span contained no dated rows. Coverage remains unverified; check CLWRota.`,
+    });
+  }
+  if (outcome === "empty") {
+    warnings.push({
+      label: "No dates in requested window",
+      reason: "No returned row had a date inside the requested range.",
+    });
+  }
   if (unverifiedRows > 0)
     warnings.push({
       label: "Import not fully verified",
@@ -2337,12 +2359,14 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
       ? ` · ${unmappedMeWarnings.length} unmapped ME session${unmappedMeWarnings.length === 1 ? "" : "s"}`
       : "";
   const summary = `Rota sync: ${rows.length} rows · ${assignmentsUpserted} assignments · ${sessionsUpserted} new sessions · ${skipped.length} skipped · ${warnings.length} warnings · ${errors.length} errors${meAlert}`;
-  const runOk = errors.length === 0;
+  const verificationWarnings = warnings.filter((w) =>
+    ["Import not fully verified", "Import date gaps", "No dates in requested window"].includes(w.label),
+  );
   const stateUpdate: Record<string, unknown> = {
     id: 1,
     last_sync_at: new Date().toISOString(),
-    last_status: errors.length
-      ? "rota_partial"
+    last_status: !runOk
+      ? outcome === "empty" ? "rota_no_rows" : "rota_partial"
       : warnings.length
         ? "rota_success_with_warnings"
         : "rota_success",
@@ -2352,7 +2376,7 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
           .map((e) => `${e.label}: ${e.error}`)
           .join("; ")
       : warnings.length
-        ? warnings
+        ? [...verificationWarnings, ...warnings.filter((w) => !verificationWarnings.includes(w))]
             .slice(0, 3)
             .map((w) => `${w.label}: ${w.reason}`)
             .join("; ")
@@ -2372,11 +2396,11 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
     JSON.stringify({
       kind: "rota_sync",
       at: new Date().toISOString(),
-      ok: errors.length === 0,
+      ok: runOk,
       rows_pulled: rows.length,
       rows_upserted: assignmentsUpserted,
       rows_skipped_validation: skipped.length,
-      rows_failed: errors.length,
+      rows_failed: errors.length + unverifiedRows,
       warnings_count: warnings.length,
       errors_count: errors.length,
       duration_ms: rotaDurationMs,
@@ -2391,7 +2415,7 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
     : warnings.length
       ? // Surface unmapped-ME warnings first so admins see the missing
         // duty_type_mappings alert even when other warnings are noisier.
-        [...unmappedMeWarnings, ...warnings.filter((w) => !unmappedMeWarnings.includes(w))]
+        [...verificationWarnings, ...unmappedMeWarnings, ...warnings.filter((w) => !unmappedMeWarnings.includes(w) && !verificationWarnings.includes(w))]
           .slice(0, 3)
           .map((w) => `${w.label}: ${w.reason}`)
           .join("; ")
@@ -2400,12 +2424,12 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
   const { error: rotaMetricsErr } = await supabaseAdmin.from("clwrota_sync_metrics").insert({
     sync_kind: "rota",
     run_at: new Date().toISOString(),
-    ok: errors.length === 0,
+    ok: runOk,
     duration_ms: rotaDurationMs,
     rows_pulled: rows.length,
     rows_upserted: assignmentsUpserted,
     rows_skipped_validation: skipped.length,
-    rows_failed: errors.length,
+    rows_failed: errors.length + unverifiedRows,
     errors_count: errors.length,
     rows_deleted:
       nonWorkingCleaned + removedFromSource + staleConflictsReplaced + splitParentsRemoved,
@@ -2490,7 +2514,7 @@ async function performRotaSyncImpl(opts: RotaSyncOpts, trace: RotaSyncTrace) {
   }
 
   return {
-    ok: errors.length === 0,
+    ok: runOk,
     message: summary,
     total: rows.length,
     sessionsUpserted,
