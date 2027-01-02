@@ -46,7 +46,7 @@ vi.mock("@/features/duties/week-evidence", async () => {
         const rows = [];
         while (d.toISOString().slice(0, 10) <= end) {
           const weekStart = d.toISOString().slice(0, 10);
-          const first = rows.length === 0;
+          const first: boolean = rows.length === 0;
           rows.push({
             week: {
               weekStart,
