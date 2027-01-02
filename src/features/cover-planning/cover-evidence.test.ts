@@ -279,6 +279,26 @@ describe("cover evidence comparison", () => {
     expect(results.find((c) => c.person.id === "b")?.category).toBe("conflict");
     expect(results.find((c) => c.person.id === "c")?.category).toBe("check");
   });
+  it("keeps a same-day commitment out of Review first even when the target slot is blank", () => {
+    const oncall: MatrixDuty = {
+      ...target,
+      duty_type: "icu_consultant_oncall",
+      session: "pm",
+      theatre_session_id: null,
+    };
+    const history = [prior("a", { duty_type: oncall.duty_type, session: "pm" })];
+    const args = { ...base, target: oncall, evidence: { ...evidence, history } };
+    expect(reviewCandidates(args).find((c) => c.person.id === "a")?.category).toBe("review-first");
+    expect(
+      reviewCandidates({
+        ...args,
+        commitments: groupDutyCommitments([{ ...target, staff_id: "a", session: "am" }]),
+      }).find((c) => c.person.id === "a"),
+    ).toMatchObject({
+      category: "check",
+      commitment: "No entry in target slot; other duty on this date",
+    });
+  });
   it("marks a recorded departure as a conflict on the target date", () => {
     const a = { ...doctor("a"), left_at: "2027-01-03" };
     expect(reviewCandidates({ ...base, people: [original, a] })[0].category).toBe("conflict");
