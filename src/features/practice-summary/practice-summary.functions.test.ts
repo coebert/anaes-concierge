@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { loadPracticeSummary } from "./practice-summary.functions";
+import { isoWeekStart } from "@/features/clwrota/week-status-core";
 
 const ME = "11111111-1111-1111-1111-111111111111";
 const OTHER = "22222222-2222-2222-2222-222222222222";
@@ -15,6 +16,7 @@ function mockDb(
     rows?: Record<string, unknown>[];
     leave?: Record<string, unknown>[];
     leaveError?: boolean;
+    truncatedCoverage?: boolean;
   } = {},
 ) {
   const calls: Call[] = [];
@@ -53,7 +55,29 @@ function mockDb(
           : { data: a === 0 ? data(table) : [], error: null };
       return b;
     },
-    rpc: async () => ({ data: [], error: null }),
+    rpc: async (fn: string, args: { p_from: string; p_to: string }) => {
+      expect(fn).toBe("get_rota_sync_week_coverage");
+      const rows = [];
+      for (
+        let d = Date.parse(isoWeekStart(args.p_from));
+        d <= Date.parse(args.p_to);
+        d += 7 * 86_400_000
+      ) {
+        rows.push({
+          week_start: new Date(d).toISOString().slice(0, 10),
+          days_total: 7,
+          days_ok: 0,
+          days_partial_only: 0,
+          days_latest_not_ok: 0,
+          last_full_ok_at: null,
+          newest_ok_at: null,
+          latest_attempt_at: null,
+          latest_attempt_outcome: null,
+          tracking_since: null,
+        });
+      }
+      return { data: opts.truncatedCoverage ? rows.slice(1) : rows, error: null };
+    },
   };
   return { db, calls };
 }
@@ -174,5 +198,11 @@ describe("loadPracticeSummary", () => {
     await expect(
       loadPracticeSummary(db as never, ME, "2030-04-01", "2031-03-31"),
     ).rejects.toThrow();
+  });
+  it("fails closed on a truncated coverage response instead of silently marking weeks untracked", async () => {
+    const { db } = mockDb({ truncatedCoverage: true });
+    await expect(loadPracticeSummary(db as never, ME, "2030-04-01", "2031-03-31")).rejects.toThrow(
+      /Rota import coverage returned/,
+    );
   });
 });
