@@ -14,6 +14,7 @@ import { formatDateGB } from "@/lib/utils";
 import { compareBySurname } from "@/lib/name-sort";
 import { dutyName } from "@/features/duties/display";
 import { loadWorkloadEquity } from "@/features/workload-equity/queries";
+import OnCallPatterns from "@/features/workload-equity/OnCallPatterns";
 import {
   adjustedRate,
   METRICS,
@@ -59,6 +60,7 @@ function WorkloadWorkspace() {
   const [search, setSearch] = useState("");
   const [metric, setMetric] = useState<Metric>("clinical");
   const [mode, setMode] = useState<"recorded" | "adjusted">("recorded");
+  const [view, setView] = useState<"comparison" | "patterns">("comparison");
   const [expanded, setExpanded] = useState("");
   const [page, setPage] = useState(0);
   const apply = (next: { start: string; end: string }) => {
@@ -82,14 +84,18 @@ function WorkloadWorkspace() {
         value: workloadEquity({
           ...data.data,
           window: period,
-          verify: (date) => !!evidence.error || verifyWeek(evidence.data, date),
+          verify: (date) =>
+            !!evidence.error ||
+            evidence.isFetching ||
+            data.isFetching ||
+            verifyWeek(evidence.data, date),
         }),
         error: null,
       };
     } catch (error) {
       return { value: null, error };
     }
-  }, [data.data, period, evidence.data, evidence.error]);
+  }, [data.data, data.isFetching, period, evidence.data, evidence.error, evidence.isFetching]);
   const rows = report?.value?.rows ?? [];
   const invalidRows = report?.value?.invalidRows ?? 0;
   const levels = [
@@ -259,204 +265,252 @@ function WorkloadWorkspace() {
                   </select>
                 </label>
               )}
-              <label className="flex flex-col gap-1 text-sm font-medium">
-                Compare
-                <select
-                  value={metric}
-                  onChange={(e) => setMetric(e.target.value as Metric)}
-                  className="min-h-11 border rounded-md bg-background px-2"
-                >
-                  {metricKeys.map((k) => (
-                    <option value={k} key={k}>
-                      {METRICS[k].label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              {view === "comparison" && (
+                <label className="flex flex-col gap-1 text-sm font-medium">
+                  Compare
+                  <select
+                    value={metric}
+                    onChange={(e) => setMetric(e.target.value as Metric)}
+                    className="min-h-11 border rounded-md bg-background px-2"
+                  >
+                    {metricKeys.map((k) => (
+                      <option value={k} key={k}>
+                        {METRICS[k].label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
             </div>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant={mode === "recorded" ? "default" : "outline"}
-                aria-pressed={mode === "recorded"}
-                onClick={() => setMode("recorded")}
-              >
-                Recorded counts
-              </Button>
-              <Button
-                variant={mode === "adjusted" ? "default" : "outline"}
-                aria-pressed={mode === "adjusted"}
-                onClick={() => setMode("adjusted")}
-              >
-                Contract-adjusted rates
-              </Button>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {mode === "adjusted"
-                ? "Reference: " +
-                  modeLabel +
-                  ". Rates are displayed only when dates, plan coverage, rota source and slot classification support the calculation. These are calendar-normalised recorded counts, not hours or contracted targets."
-                : METRICS[metric].label +
-                  " · " +
-                  METRICS[metric].unit +
-                  ". Counts are distinct per clinician/date/slot or date, as indicated. Classified records only; unclassified or mixed slots are excluded."}
-            </p>
+            {view === "comparison" && (
+              <>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant={mode === "recorded" ? "default" : "outline"}
+                    aria-pressed={mode === "recorded"}
+                    onClick={() => setMode("recorded")}
+                  >
+                    Recorded counts
+                  </Button>
+                  <Button
+                    variant={mode === "adjusted" ? "default" : "outline"}
+                    aria-pressed={mode === "adjusted"}
+                    onClick={() => setMode("adjusted")}
+                  >
+                    Contract-adjusted rates
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {mode === "adjusted"
+                    ? "Reference: " +
+                      modeLabel +
+                      ". Rates are displayed only when dates, plan coverage, rota source and slot classification support the calculation. These are calendar-normalised recorded counts, not hours or contracted targets."
+                    : METRICS[metric].label +
+                      " · " +
+                      METRICS[metric].unit +
+                      ". Counts are distinct per clinician/date/slot or date, as indicated. Classified records only; unclassified or mixed slots are excluded."}
+                </p>
+              </>
+            )}
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {[
-              ["Staff in view", filtered.length],
-              ["Dated plan complete", covered],
-              ["Staff with source checks", provisional],
-              ["Adjusted rate supported", adjusted],
-            ].map(([label, count]) => (
-              <div className="rounded-xl border bg-card p-3" key={label}>
-                <p className="text-xs text-muted-foreground font-medium">{label}</p>
-                <p className="text-2xl font-semibold tabular-nums mt-1">{count}</p>
-              </div>
-            ))}
-          </div>
-          {mode === "adjusted" && adjusted < filtered.length && (
-            <div
-              role="status"
-              className="rounded-md border border-warning/40 bg-warning-muted p-3 text-sm"
+          <div className="flex flex-wrap gap-2" aria-label="Workload view">
+            <Button
+              variant={view === "comparison" ? "default" : "outline"}
+              aria-pressed={view === "comparison"}
+              onClick={() => setView("comparison")}
             >
-              <p className="font-medium">Some adjusted rates are unavailable</p>
-              <p className="text-xs mt-1">
-                Missing or overlapping plans, unknown employment dates, unverified source weeks, no
-                entries, or mixed/unclassified slots are not interpreted as low workload. Switch to
-                recorded counts to inspect the underlying data.
-              </p>
-            </div>
+              Compare totals
+            </Button>
+            <Button
+              variant={view === "patterns" ? "default" : "outline"}
+              aria-pressed={view === "patterns"}
+              onClick={() => setView("patterns")}
+            >
+              On-call patterns
+            </Button>
+          </div>
+          {evidence.error && (
+            <QueryErrorNotice
+              error={evidence.error}
+              what="rota source evidence"
+              onRetry={() => void evidence.refetch()}
+            />
           )}
-          {(report.value.invalidRows > 0 || report.value.outsideReferences > 0) && (
-            <p className="rounded-md border p-2 text-xs text-muted-foreground">
-              {report.value.invalidRows > 0 &&
-                report.value.invalidRows +
-                  " invalid assignment record(s) excluded; adjusted rates withheld. "}
-              {report.value.outsideReferences > 0 &&
-                report.value.outsideReferences +
-                  " staff-row references outside the current active cohort or recorded in-post dates excluded."}{" "}
-              Historical changes to membership or grade are not reconstructed.
-            </p>
-          )}
-          {filtered.length === 0 ? (
-            <p className="rounded-xl border p-4 text-sm">
-              No active staff match the filters within these recorded dates.
-            </p>
+          {view === "patterns" ? (
+            <OnCallPatterns
+              key={period.start + "|" + period.end + "|" + grade + "|" + training + "|" + search}
+              rows={filtered}
+              invalidRows={invalidRows}
+              verify={(d) =>
+                !!evidence.error ||
+                evidence.isFetching ||
+                data.isFetching ||
+                verifyWeek(evidence.data, d)
+              }
+            />
           ) : (
-            <section
-              className="rounded-xl border bg-card divide-y"
-              aria-label="Workload comparison"
-            >
-              <div className="p-3 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h2 className="font-semibold">{METRICS[metric].label}</h2>
-                  <p className="text-xs text-muted-foreground">
-                    {gradeLabels[grade]} · by surname ·{" "}
-                    {mode === "adjusted" ? modeLabel : METRICS[metric].unit}
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {[
+                  ["Staff in view", filtered.length],
+                  ["Dated plan complete", covered],
+                  ["Staff with source checks", provisional],
+                  ["Adjusted rate supported", adjusted],
+                ].map(([label, count]) => (
+                  <div className="rounded-xl border bg-card p-3" key={label}>
+                    <p className="text-xs text-muted-foreground font-medium">{label}</p>
+                    <p className="text-2xl font-semibold tabular-nums mt-1">{count}</p>
+                  </div>
+                ))}
+              </div>
+              {mode === "adjusted" && adjusted < filtered.length && (
+                <div
+                  role="status"
+                  className="rounded-md border border-warning/40 bg-warning-muted p-3 text-sm"
+                >
+                  <p className="font-medium">Some adjusted rates are unavailable</p>
+                  <p className="text-xs mt-1">
+                    Missing or overlapping plans, unknown employment dates, unverified source weeks,
+                    no entries, or mixed/unclassified slots are not interpreted as low workload.
+                    Switch to recorded counts to inspect the underlying data.
                   </p>
                 </div>
-                <span className="text-xs text-muted-foreground">
-                  Bar scale: 0–{mode === "adjusted" ? largest.toFixed(1) : largest}
-                </span>
-              </div>
-              {filtered.slice(shownPage * size, (shownPage + 1) * size).map((row) => {
-                const n = value(row);
-                return (
-                  <div key={row.person.id} className="p-3 sm:p-4 space-y-2">
-                    <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_auto] sm:items-center">
-                      <div>
-                        <Link
-                          to="/calendar/staff/$staffId"
-                          params={{ staffId: row.person.id }}
-                          search={{ date: row.window.start, view: "week" }}
-                          className="font-medium text-primary underline break-words"
-                        >
-                          {row.person.full_name || "Name unavailable"}
-                        </Link>
-                        <p className="text-xs text-muted-foreground">
-                          {row.person.training_level || gradeLabels[row.person.grade]}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {basisLabels[row.basis.status]}
-                          {row.sourceDaysToCheck > 0 && " · source needs verification"}
-                          {(row.uncertain > 0 || row.mixed > 0) && " · classification incomplete"}
-                        </p>
-                      </div>
-                      <div className="space-y-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs text-muted-foreground">
-                            {mode === "adjusted" ? "Adjusted recorded rate" : "Recorded count"}
-                          </span>
-                          <span className="font-semibold tabular-nums">
-                            {n === null ? "—" : mode === "adjusted" ? n.toFixed(1) : n}
-                          </span>
-                        </div>
-                        {n === null ? (
-                          <div className="h-2 rounded-full border border-dashed" />
-                        ) : (
-                          <div
-                            className="h-2 rounded-full bg-muted overflow-hidden"
-                            role="img"
-                            aria-label={String(n) + " on scale to " + largest}
-                          >
-                            <div
-                              className="h-full rounded-full bg-primary"
-                              style={{ width: (n / largest) * 100 + "%" }}
-                            />
+              )}
+              {(report.value.invalidRows > 0 || report.value.outsideReferences > 0) && (
+                <p className="rounded-md border p-2 text-xs text-muted-foreground">
+                  {report.value.invalidRows > 0 &&
+                    report.value.invalidRows +
+                      " invalid assignment record(s) excluded; adjusted rates withheld. "}
+                  {report.value.outsideReferences > 0 &&
+                    report.value.outsideReferences +
+                      " staff-row references outside the current active cohort or recorded in-post dates excluded."}{" "}
+                  Historical changes to membership or grade are not reconstructed.
+                </p>
+              )}
+              {filtered.length === 0 ? (
+                <p className="rounded-xl border p-4 text-sm">
+                  No active staff match the filters within these recorded dates.
+                </p>
+              ) : (
+                <section
+                  className="rounded-xl border bg-card divide-y"
+                  aria-label="Workload comparison"
+                >
+                  <div className="p-3 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="font-semibold">{METRICS[metric].label}</h2>
+                      <p className="text-xs text-muted-foreground">
+                        {gradeLabels[grade]} · by surname ·{" "}
+                        {mode === "adjusted" ? modeLabel : METRICS[metric].unit}
+                      </p>
+                    </div>
+                    <span className="text-xs text-muted-foreground">
+                      Bar scale: 0–{mode === "adjusted" ? largest.toFixed(1) : largest}
+                    </span>
+                  </div>
+                  {filtered.slice(shownPage * size, (shownPage + 1) * size).map((row) => {
+                    const n = value(row);
+                    return (
+                      <div key={row.person.id} className="p-3 sm:p-4 space-y-2">
+                        <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_auto] sm:items-center">
+                          <div>
+                            <Link
+                              to="/calendar/staff/$staffId"
+                              params={{ staffId: row.person.id }}
+                              search={{ date: row.window.start, view: "week" }}
+                              className="font-medium text-primary underline break-words"
+                            >
+                              {row.person.full_name || "Name unavailable"}
+                            </Link>
+                            <p className="text-xs text-muted-foreground">
+                              {row.person.training_level || gradeLabels[row.person.grade]}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              {basisLabels[row.basis.status]}
+                              {row.sourceDaysToCheck > 0 && " · source needs verification"}
+                              {(row.uncertain > 0 || row.mixed > 0) &&
+                                " · classification incomplete"}
+                            </p>
                           </div>
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs text-muted-foreground">
+                                {mode === "adjusted" ? "Adjusted recorded rate" : "Recorded count"}
+                              </span>
+                              <span className="font-semibold tabular-nums">
+                                {n === null ? "—" : mode === "adjusted" ? n.toFixed(1) : n}
+                              </span>
+                            </div>
+                            {n === null ? (
+                              <div className="h-2 rounded-full border border-dashed" />
+                            ) : (
+                              <div
+                                className="h-2 rounded-full bg-muted overflow-hidden"
+                                role="img"
+                                aria-label={String(n) + " on scale to " + largest}
+                              >
+                                <div
+                                  className="h-full rounded-full bg-primary"
+                                  style={{ width: (n / largest) * 100 + "%" }}
+                                />
+                              </div>
+                            )}
+                            <p className="text-xs text-muted-foreground">
+                              {row.slots
+                                ? row.slots + " distinct recorded slots"
+                                : "No slot entries recorded"}
+                            </p>
+                          </div>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            aria-expanded={expanded === row.person.id}
+                            onClick={() =>
+                              setExpanded(expanded === row.person.id ? "" : row.person.id)
+                            }
+                          >
+                            {expanded === row.person.id ? "Hide detail" : "Details"}
+                          </Button>
+                        </div>
+                        {expanded === row.person.id && (
+                          <WorkloadDetail key={row.person.id} row={row} invalidRows={invalidRows} />
                         )}
-                        <p className="text-xs text-muted-foreground">
-                          {row.slots
-                            ? row.slots + " distinct recorded slots"
-                            : "No slot entries recorded"}
-                        </p>
                       </div>
+                    );
+                  })}
+                  {filtered.length > size && (
+                    <div className="p-3 flex items-center justify-between gap-2">
                       <Button
-                        size="sm"
                         variant="outline"
-                        aria-expanded={expanded === row.person.id}
-                        onClick={() => setExpanded(expanded === row.person.id ? "" : row.person.id)}
+                        size="sm"
+                        disabled={shownPage === 0}
+                        onClick={() => {
+                          setPage(shownPage - 1);
+                          setExpanded("");
+                        }}
                       >
-                        {expanded === row.person.id ? "Hide detail" : "Details"}
+                        Previous
+                      </Button>
+                      <span className="text-xs text-muted-foreground" role="status">
+                        {shownPage * size + 1}–{Math.min((shownPage + 1) * size, filtered.length)}{" "}
+                        of {filtered.length}
+                      </span>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={(shownPage + 1) * size >= filtered.length}
+                        onClick={() => {
+                          setPage(shownPage + 1);
+                          setExpanded("");
+                        }}
+                      >
+                        Next
                       </Button>
                     </div>
-                    {expanded === row.person.id && (
-                      <WorkloadDetail key={row.person.id} row={row} invalidRows={invalidRows} />
-                    )}
-                  </div>
-                );
-              })}
-              {filtered.length > size && (
-                <div className="p-3 flex items-center justify-between gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={shownPage === 0}
-                    onClick={() => {
-                      setPage(shownPage - 1);
-                      setExpanded("");
-                    }}
-                  >
-                    Previous
-                  </Button>
-                  <span className="text-xs text-muted-foreground" role="status">
-                    {shownPage * size + 1}–{Math.min((shownPage + 1) * size, filtered.length)} of{" "}
-                    {filtered.length}
-                  </span>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={(shownPage + 1) * size >= filtered.length}
-                    onClick={() => {
-                      setPage(shownPage + 1);
-                      setExpanded("");
-                    }}
-                  >
-                    Next
-                  </Button>
-                </div>
+                  )}
+                </section>
               )}
-            </section>
+            </>
           )}
           <details className="rounded-xl border p-3 text-sm">
             <summary className="font-medium cursor-pointer">
