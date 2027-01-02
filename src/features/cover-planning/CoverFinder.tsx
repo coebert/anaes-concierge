@@ -9,6 +9,8 @@ import { formatDateGB } from "@/lib/utils";
 import { dutyName, slotNames } from "@/features/duties/display";
 import { loadCoverEvidence } from "./evidence-queries";
 import { linkedSpecialty, reviewCandidates } from "./cover-evidence";
+import { useCoverWorkload } from "@/features/workload-equity/use-cover-workload";
+import { addDaysIso } from "@/features/leave/leave-count";
 import type { MatrixPerson, MatrixDuty, MatrixLeave } from "./matrix";
 
 type Props = {
@@ -56,6 +58,12 @@ export default function CoverFinder({
   const [grade, setGrade] = useState("all");
   const [filter, setFilter] = useState("review");
   const [page, setPage] = useState(0);
+  const [showWorkload, setShowWorkload] = useState(false);
+  // Completed dates strictly before the target, including if the duty is in
+  // the past. Never leak forward-looking duties into historical burden.
+  const workloadEnd = addDaysIso(today < target.session_date ? today : target.session_date, -1);
+  const workloadStart = addDaysIso(workloadEnd, -89);
+  const workload = useCoverWorkload(workloadStart, workloadEnd, showWorkload);
   const candidates = useMemo(
     () =>
       data.data
@@ -183,6 +191,54 @@ export default function CoverFinder({
         matches; verify the current on-call group separately. Check rest, working hours,
         availability, patient-specific needs, local sign-off and consent with the rota team.
       </p>
+      <div className="space-y-2 rounded-md border p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h4 className="text-sm font-semibold">Recent workload context</h4>
+            <p className="text-xs text-muted-foreground">
+              Compare recorded on-call burden in the previous 90 completed dates.
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            aria-expanded={showWorkload}
+            onClick={() => setShowWorkload(!showWorkload)}
+          >
+            {showWorkload ? "Hide context" : "Compare workload"}
+          </Button>
+        </div>
+        {showWorkload && (
+          <>
+            <p className="text-xs text-muted-foreground">
+              {formatDateGB(workloadStart)} – {formatDateGB(workloadEnd)}. Planned dates and
+              explicit additional ICU/general calls are separate. Weekend and clustering counts
+              include both, counting each date once. The adjusted planned rate is per 28 equivalent
+              calendar days. No eligibility group or candidate ordering changes; these records do
+              not establish actual work, rest, or contractual fairness.
+            </p>
+            {workload.error ? (
+              <QueryErrorNotice
+                error={workload.error}
+                what="historical workload"
+                onRetry={workload.retry}
+              />
+            ) : workload.pending ? (
+              <p role="status" className="text-sm">
+                Checking recorded workload…
+              </p>
+            ) : !workload.patterns ? (
+              <p role="status" className="text-sm">
+                Workload evidence unavailable.
+              </p>
+            ) : (
+              <Link to="/workload-equity" className="text-sm font-medium text-primary underline">
+                Open workload equity
+              </Link>
+            )}
+          </>
+        )}
+      </div>
       {filtered.length === 0 ? (
         <p className="rounded-md bg-muted p-3 text-sm">
           No staff in this evidence group for the chosen filters. This does not establish a staffing
@@ -190,62 +246,99 @@ export default function CoverFinder({
         </p>
       ) : (
         <ul className="divide-y rounded-lg border">
-          {filtered.slice(shownPage * size, (shownPage + 1) * size).map((c) => (
-            <li
-              key={c.person.id}
-              className="grid gap-2 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
-            >
-              <div className="min-w-0">
-                <Link
-                  to="/calendar/staff/$staffId"
-                  params={{ staffId: c.person.id }}
-                  search={{ date: target.session_date, view: "week" }}
-                  className="font-medium text-primary underline break-words"
-                >
-                  {c.person.full_name || "Name unavailable"}
-                </Link>
-                <p className="text-xs capitalize text-muted-foreground">
-                  {c.person.grade ?? "Unknown"} {c.person.training_level ?? ""}
-                </p>
-                <span
-                  className={
-                    "inline-block mt-1 rounded border px-2 py-1 text-xs font-medium " +
-                    categories[c.category].style
-                  }
-                >
-                  {categories[c.category].name}
-                </span>
-              </div>
-              <div className="space-y-1 text-sm">
-                <p>
-                  <strong>Commitments:</strong> {c.commitment}
-                </p>
-                <p>
-                  <strong>Matching history:</strong>{" "}
-                  {c.priorSlots
-                    ? c.priorSlots +
-                      " recorded slot" +
-                      (c.priorSlots === 1 ? "" : "s") +
-                      " · latest " +
-                      formatDateGB(c.lastDate!)
-                    : "No matching slot recorded in lookback"}
-                </p>
-                {c.groupEvidence && (
-                  <p>
-                    <strong>On-call group:</strong> {c.groupEvidence}
+          {filtered.slice(shownPage * size, (shownPage + 1) * size).map((c) => {
+            const pattern = showWorkload ? workload.patterns?.get(c.person.id) : undefined;
+            return (
+              <li
+                key={c.person.id}
+                className="grid gap-2 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
+              >
+                <div className="min-w-0">
+                  <Link
+                    to="/calendar/staff/$staffId"
+                    params={{ staffId: c.person.id }}
+                    search={{ date: target.session_date, view: "week" }}
+                    className="font-medium text-primary underline break-words"
+                  >
+                    {c.person.full_name || "Name unavailable"}
+                  </Link>
+                  <p className="text-xs capitalize text-muted-foreground">
+                    {c.person.grade ?? "Unknown"} {c.person.training_level ?? ""}
                   </p>
-                )}
-                {!c.gradeMatch && (
+                  <span
+                    className={
+                      "inline-block mt-1 rounded border px-2 py-1 text-xs font-medium " +
+                      categories[c.category].style
+                    }
+                  >
+                    {categories[c.category].name}
+                  </span>
+                </div>
+                <div className="space-y-1 text-sm">
                   <p>
-                    <strong>Grade:</strong> Different grade / solo-cover rule needs review.
+                    <strong>Commitments:</strong> {c.commitment}
                   </p>
-                )}
-                <p>
-                  <strong>Sign-offs:</strong> {c.credential.detail.join("; ")}
-                </p>
-              </div>
-            </li>
-          ))}
+                  <p>
+                    <strong>Matching history:</strong>{" "}
+                    {c.priorSlots
+                      ? c.priorSlots +
+                        " recorded slot" +
+                        (c.priorSlots === 1 ? "" : "s") +
+                        " · latest " +
+                        formatDateGB(c.lastDate!)
+                      : "No matching slot recorded in lookback"}
+                  </p>
+                  {c.groupEvidence && (
+                    <p>
+                      <strong>On-call group:</strong> {c.groupEvidence}
+                    </p>
+                  )}
+                  {!c.gradeMatch && (
+                    <p>
+                      <strong>Grade:</strong> Different grade / solo-cover rule needs review.
+                    </p>
+                  )}
+                  <p>
+                    <strong>Sign-offs:</strong> {c.credential.detail.join("; ")}
+                  </p>
+                  {showWorkload && workload.patterns && (
+                    <div className="mt-2 rounded-md border bg-muted/20 p-2 space-y-1">
+                      <p className="text-xs font-medium">90-day recorded workload</p>
+                      {pattern?.hasRecords ? (
+                        <>
+                          <p className="text-xs">
+                            {pattern.planned} planned call starts
+                            {c.person.grade === "consultant" &&
+                              " · General " + pattern.general + " · ICU " + pattern.icu}
+                            {" · " + pattern.additional + " explicit additional consultant calls"}
+                          </p>
+                          <p className="text-xs">
+                            {pattern.weekend} weekend starts · max {pattern.peakSeven ?? "—"} in 7
+                            days · adjusted planned rate{" "}
+                            {pattern.rate === null ? "—" : pattern.rate.toFixed(1)}
+                          </p>
+                          {pattern.provisional && (
+                            <p className="text-xs text-muted-foreground">
+                              Incomplete evidence; observed counts only, no adjusted rate.
+                            </p>
+                          )}
+                          {!pattern.provisional && pattern.rate === null && (
+                            <p className="text-xs text-muted-foreground">
+                              Dated contract basis unavailable for adjustment.
+                            </p>
+                          )}
+                        </>
+                      ) : (
+                        <p className="text-xs text-muted-foreground">
+                          No assessable record for this period; unknown workload, not zero.
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
       {filtered.length > size && (
