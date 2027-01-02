@@ -12,6 +12,7 @@
  * never fails the import.
  */
 import { normaliseDate, pick } from "./parsing";
+import { isValidIsoDate } from "@/features/leave/leave-count";
 
 export const SYNC_WINDOWS_TABLE = "clwrota_sync_windows";
 
@@ -68,7 +69,7 @@ export function coveredRange(
   const dates = new Set<string>();
   for (const r of rows) {
     const d = normaliseDate(pick(r, ["date", "session_date", "Date", "rota_date", "day"]) ?? null);
-    if (!d || d < requested.from || d > requested.to) continue;
+    if (!isValidIsoDate(d) || d < requested.from || d > requested.to) continue;
     n += 1;
     dates.add(d);
     if (lo === null || d < lo) lo = d;

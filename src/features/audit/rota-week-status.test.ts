@@ -45,6 +45,19 @@ describe("buildWeekStatusTimeline", () => {
     expect(t.weeks[0].stale).toBe(true);
   });
 
+  it.each(["2030-01-22T00:00:00Z", "invalid"])(
+    "does not trust a publication observation with an invalid/future time: %s",
+    (observed_at) => {
+      const t = buildWeekStatusTimeline({
+        rangeStart: "2030-01-07",
+        rangeEnd: "2030-01-13",
+        rows: [row("2030-01-07", "published", observed_at)],
+        capture: "available",
+        now: NOW,
+      });
+      expect(t.weeks[0].stale).toBe(true);
+    },
+  );
   it("not installed → every week not_observed", () => {
     const t = buildWeekStatusTimeline({
       rangeStart: "2030-01-07",

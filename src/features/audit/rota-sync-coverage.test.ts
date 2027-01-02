@@ -57,6 +57,24 @@ describe("classifyImportWeek", () => {
     );
   });
 
+  it("does not label a mixed week as a failed latest attempt when another slice succeeded", () => {
+    const c = classifyImportWeek(row({ days_latest_not_ok: 2, latest_attempt_outcome: "ok" }), NOW);
+    expect(c.state).toBe("attempt_problem");
+    expect(importWeekLabel({ ...c, weekStart: "2030-01-14", beforeTracking: false })).toBe(
+      "Some dates need re-import",
+    );
+  });
+  it.each(["2030-01-21T00:00:00Z", "invalid", null])(
+    "does not confirm a week with an invalid or future latest attempt: %s",
+    (latest_attempt_at) => {
+      expect(classifyImportWeek(row({ latest_attempt_at }), NOW).state).not.toBe("current");
+    },
+  );
+  it("does not treat a future complete confirmation as current", () => {
+    expect(
+      classifyImportWeek(row({ last_full_ok_at: "2030-01-21T00:00:00Z" }), NOW).state,
+    ).not.toBe("current");
+  });
   it("only some days confirmed (chunked import stopped short) → incomplete, no last known good", () => {
     const c = classifyImportWeek(row({ days_ok: 6, last_full_ok_at: null }), NOW);
     expect(c.state).toBe("incomplete");
@@ -177,5 +195,36 @@ describe("loadImportCoverage", () => {
         client({ data: [row(), row(), row()], error: null }),
       ),
     ).rejects.toThrow(/3 weeks for a 2-week window/);
+  });
+  it("rejects a truncated summary rather than inventing untracked weeks", async () => {
+    await expect(
+      loadImportCoverage("2030-01-14", "2030-01-27", client({ data: [row()], error: null })),
+    ).rejects.toThrow("1 weeks for a 2-week window");
+  });
+  it("rejects duplicated or unexpected weeks even if the row count matches", async () => {
+    for (const second of [row(), row({ week_start: "2030-02-04" })]) {
+      await expect(
+        loadImportCoverage(
+          "2030-01-14",
+          "2030-01-27",
+          client({ data: [row(), second], error: null }),
+        ),
+      ).rejects.toThrow("inconsistent week summary");
+    }
+  });
+  it("rejects impossible counts instead of displaying a complete week", async () => {
+    await expect(
+      loadImportCoverage(
+        "2030-01-14",
+        "2030-01-27",
+        client({ data: [row(), row({ week_start: "2030-01-21", days_ok: 8 })], error: null }),
+      ),
+    ).rejects.toThrow("inconsistent week summary");
+  });
+  it("accepts one summary per requested ISO week", async () => {
+    const rows = [row(), row({ week_start: "2030-01-21" })];
+    await expect(
+      loadImportCoverage("2030-01-14", "2030-01-27", client({ data: rows, error: null })),
+    ).resolves.toEqual({ rows, capture: "available" });
   });
 });
