@@ -6,18 +6,11 @@ import {
 import {
   loadWeekStatus,
   buildWeekStatusTimeline,
-  type WeekStatusEntry,
 } from "@/features/audit/rota-week-status";
 import { isoWeekStart } from "@/features/clwrota/week-status-core";
+import { needsPublicationCheck } from "./week-publication-check";
 
-export function needsPublicationCheck(source: WeekStatusEntry | undefined) {
-  return (
-    source?.status !== "published" ||
-    source.stale ||
-    !source.observedAt ||
-    !Number.isFinite(Date.parse(source.observedAt))
-  );
-}
+export { needsPublicationCheck } from "./week-publication-check";
 
 export function weekEvidence(evidenceStart: string, end: string) {
   return queryOptions({
