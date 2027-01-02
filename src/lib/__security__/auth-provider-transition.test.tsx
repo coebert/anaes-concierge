@@ -24,7 +24,7 @@ const h = vi.hoisted(() => ({
 }));
 
 function pending(map: Map<string, Deferred<{ data: unknown; error: unknown }>[]>, uid: string) {
-  const d = deferred<{ data: unknown; error: null }>();
+  const d = deferred<{ data: unknown; error: unknown }>();
   (map.get(uid) ?? map.set(uid, []).get(uid)!).push(d);
   return d.promise;
 }
