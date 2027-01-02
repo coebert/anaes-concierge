@@ -3,8 +3,21 @@ import {
   loadImportCoverage,
   buildImportCoverageTimeline,
 } from "@/features/audit/rota-sync-coverage";
-import { loadWeekStatus, buildWeekStatusTimeline } from "@/features/audit/rota-week-status";
+import {
+  loadWeekStatus,
+  buildWeekStatusTimeline,
+  type WeekStatusEntry,
+} from "@/features/audit/rota-week-status";
 import { isoWeekStart } from "@/features/clwrota/week-status-core";
+
+export function needsPublicationCheck(source: WeekStatusEntry | undefined) {
+  return (
+    source?.status !== "published" ||
+    source.stale ||
+    !source.observedAt ||
+    !Number.isFinite(Date.parse(source.observedAt))
+  );
+}
 
 export function weekEvidence(evidenceStart: string, end: string) {
   return queryOptions({
@@ -19,12 +32,7 @@ export function weekEvidence(evidenceStart: string, end: string) {
       const statuses = buildWeekStatusTimeline({ ...range, ...publication });
       return imports.weeks.map((week) => {
         const source = statuses.byWeek.get(week.weekStart);
-        const verify =
-          week.state !== "current" ||
-          source?.status !== "published" ||
-          source.stale ||
-          !source.observedAt ||
-          !Number.isFinite(Date.parse(source.observedAt));
+        const verify = week.state !== "current" || needsPublicationCheck(source);
         return { week, source, verify };
       });
     },
