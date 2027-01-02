@@ -5,11 +5,14 @@ import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/re
 import { afterEach } from "vitest";
 afterEach(() => cleanup());
 
-const { signInWithPassword, signInWithOAuth, toastError } = vi.hoisted(() => ({
-  signInWithPassword: vi.fn(),
-  signInWithOAuth: vi.fn(),
-  toastError: vi.fn(),
-}));
+const { signInWithPassword, signInWithOAuth, supabaseOAuth, googleSurface, toastError } =
+  vi.hoisted(() => ({
+    signInWithPassword: vi.fn(),
+    signInWithOAuth: vi.fn(),
+    supabaseOAuth: vi.fn(),
+    googleSurface: vi.fn(),
+    toastError: vi.fn(),
+  }));
 
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (opts: unknown) => ({ options: opts }),
@@ -17,7 +20,10 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (f: unknown) => f }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth: { signInWithPassword } } }));
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: { auth: { signInWithPassword, signInWithOAuth: supabaseOAuth } },
+}));
+vi.mock("@/lib/google-sign-in", () => ({ googleSignInSurface: googleSurface }));
 vi.mock("@/integrations/lovable/index", () => ({ lovable: { auth: { signInWithOAuth } } }));
 vi.mock("@/lib/auth-context", () => ({
   useAuth: () => ({ isAuthenticated: false, loading: false }),
@@ -45,6 +51,12 @@ import { Route } from "./login";
 
 const Login = (Route as unknown as { options: { component: () => React.ReactElement } }).options
   .component;
+
+beforeEach(() => {
+  googleSurface.mockReturnValue({ mode: "lovable", callback: window.location.origin });
+  supabaseOAuth.mockReset();
+  signInWithOAuth.mockReset();
+});
 
 describe("login async failures", () => {
   beforeEach(() => {
@@ -98,5 +110,52 @@ describe("login connection failure returned as an error result", () => {
     fireEvent.click(screen.getByRole("button", { name: /^sign in$/i }));
     await waitFor(() => expect(toastError).toHaveBeenCalled());
     expect(String(toastError.mock.calls[0][0])).toMatch(/couldn't reach the sign-in service/i);
+  });
+});
+
+describe("Base44 Google sign-in", () => {
+  it("initiates the existing Supabase Google provider with a same-origin callback", async () => {
+    const callback = "https://staging.base44-preview.app/login";
+    googleSurface.mockReturnValue({ mode: "supabase", callback });
+    supabaseOAuth.mockResolvedValue({
+      data: { url: "https://example.test/authorize" },
+      error: null,
+    });
+    render(<Login />);
+    fireEvent.click(screen.getByRole("button", { name: /google/i }));
+    await waitFor(() =>
+      expect(supabaseOAuth).toHaveBeenCalledWith({
+        provider: "google",
+        options: { redirectTo: callback },
+      }),
+    );
+    expect(signInWithOAuth).not.toHaveBeenCalled();
+  });
+  it("does not silently retry the Lovable broker when direct OAuth fails", async () => {
+    googleSurface.mockReturnValue({
+      mode: "supabase",
+      callback: "https://staging.base44-preview.app/login",
+    });
+    supabaseOAuth.mockResolvedValue({ data: { url: null }, error: new Error("not enabled") });
+    render(<Login />);
+    fireEvent.click(screen.getByRole("button", { name: /google/i }));
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(expect.stringMatching(/could not start/i)),
+    );
+    expect(signInWithOAuth).not.toHaveBeenCalled();
+    expect((screen.getByRole("button", { name: /google/i }) as HTMLButtonElement).disabled).toBe(
+      false,
+    );
+  });
+  it("offers a standalone tab instead of OAuth within an embedded Base44 editor", () => {
+    googleSurface.mockReturnValue({
+      mode: "standalone",
+      callback: "https://staging.base44-preview.app/login",
+    });
+    render(<Login />);
+    const standalone = screen.getByRole("link", { name: "Open sign-in in a new tab" });
+    expect(standalone.getAttribute("href")).toBe("https://staging.base44-preview.app/login");
+    expect(standalone.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(screen.queryByRole("button", { name: /google/i })).toBeNull();
   });
 });
