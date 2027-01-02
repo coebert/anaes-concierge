@@ -1,0 +1,17 @@
+# Rota command centre branch: release-readiness verification (2 January 2027)
+
+## Changes in staging
+- Base44 HTTPS hosting uses the original Supabase identity project's direct Google OAuth initiation, rather than Lovable's relative `/~oauth/initiate` broker route. The original Lovable/custom hosting behavior is preserved. Embedded Base44 previews offer a standalone sign-in link. The redirect is the current origin's /login, not an input-supplied destination. Public auth settings responded successfully and advertised Google and email sign-in (public signup disabled). Provider configuration, redirect allowlists, accounts and credentials were not changed.
+- The client now gates the private shell on a verified active staff profile and recognised role; missing, inactive, departed, roleless or failed membership reads do not mount the private routes. The server membership middleware and RLS remain authoritative and unchanged. Access recheck clears old role-scoped caches and prevents stale account reads from reopening the gate.
+- The personal intelligence route's coordinator department outlook is opt-in; its staffing and directory reads only mount when opened. Existing sources, calculations and coordinator permissions are preserved.
+- Mobile review controls have minimum 44-pixel targets; the developer-only wellbeing diagnostics pill is not rendered visibly below the desktop breakpoint because it covered the fixed More workspace tab.
+
+## Verification
+- Full production build, TypeScript validation, Vitest regression suite, rota-tools and Base44 node suites passed before the final dev-only overlay correction. Rerun after the correction before release.
+- Local-only rendered Chromium smoke: 320px and 390px consultant, 390px trainee, 430px coordinator, 1280px coordinator, and inactive account. The script starts an isolated Vite process and loopback Supabase-shaped fixture server, uses dummy credentials, and aborts browser requests to other origins. It verifies protected-shell gating, real route rendering, fixture duty review, changed-slot detection, role-specific planning controls, mobile overflow, touch-target size, More drawer navigation, role-filtered menu search and no rota reads for the inactive fixture. All six scenarios passed after hiding the developer overlay on mobile.
+- The test is reproducible via `python3 tests/e2e/release-readiness-mobile.spec.py` with Playwright Chromium installed. It is not a real iOS Safari, live-provider or real-database RLS test.
+
+## Release gate
+- Confirm real Google OAuth callback on the approved Base44 origin (the provider's enabled flag does not establish the exact callback allowlist). Do not broaden the allowlist or alter the source Google configuration blindly.
+- Sign in using an existing approved account and verify personal imported duties against CLWRota, the available role-specific pages and independent source completeness/publication evidence. Do not exercise production write paths in acceptance testing. Use separate authorised test accounts or isolated test backend for cross-role RLS and write-path tests.
+- Confirm the final changes and review the accumulated staging branch against the live deployment before any merge or publish. The branch does not establish an independent Base44 backend migration and no production data, staff permissions, imported duties, scheduler, secrets or deployed production version were changed.
