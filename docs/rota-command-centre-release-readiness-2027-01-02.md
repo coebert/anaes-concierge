@@ -7,7 +7,7 @@
 - Mobile review controls have minimum 44-pixel targets; the developer-only wellbeing diagnostics pill is not rendered visibly below the desktop breakpoint because it covered the fixed More workspace tab.
 
 ## Verification
-- Full production build, TypeScript validation, Vitest regression suite, rota-tools and Base44 node suites passed before the final dev-only overlay correction. Rerun after the correction before release.
+- Final production build, TypeScript validation, Vitest regression suite (2,457 passed, 87 existing skips), rota-tools (115 passed) and Base44 node suites (8 passed) all passed after the final dev-only overlay correction. Changed-file lint has no errors; two pre-existing AuthProvider warnings remain (hook dependency and fast-refresh export).
 - Local-only rendered Chromium smoke: 320px and 390px consultant, 390px trainee, 430px coordinator, 1280px coordinator, and inactive account. The script starts an isolated Vite process and loopback Supabase-shaped fixture server, uses dummy credentials, and aborts browser requests to other origins. It verifies protected-shell gating, real route rendering, fixture duty review, changed-slot detection, role-specific planning controls, mobile overflow, touch-target size, More drawer navigation, role-filtered menu search and no rota reads for the inactive fixture. All six scenarios passed after hiding the developer overlay on mobile.
 - The test is reproducible via `python3 tests/e2e/release-readiness-mobile.spec.py` with Playwright Chromium installed. It is not a real iOS Safari, live-provider or real-database RLS test.
 
