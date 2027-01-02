@@ -32,6 +32,7 @@ ACCOUNTS = {
 BY_ID = {v[0]: (k, *v) for k, v in ACCOUNTS.items()}
 REQUESTS = Counter()
 DUTY = {"value": "spa"}
+COVERAGE = {"partial": False}
 
 def b64(v):
     return base64.urlsafe_b64encode(json.dumps(v).encode()).decode().rstrip("=")
@@ -93,7 +94,7 @@ class Mock(BaseHTTPRequestHandler):
         if "/rpc/get_rota_sync_week_coverage" in self.path and acc:
             REQUESTS[(acc[0],"coverage")] += 1
             return self.reply([{"week_start":w,"days_total":7,"days_ok":7,
-                "days_partial_only":0,"days_latest_not_ok":0,"last_full_ok_at":STAMP,
+                "days_partial_only":0,"days_latest_not_ok":2 if COVERAGE["partial"] else 0,"last_full_ok_at":STAMP,
                 "newest_ok_at":STAMP,"latest_attempt_at":STAMP,"latest_attempt_outcome":"ok",
                 "tracking_since":STAMP} for w in weeks(body["p_from"],body["p_to"])])
         # Nothing can mutate fixture records via a production-like endpoint.
@@ -224,6 +225,17 @@ def run():
                     page.get_by_role("button",name="Refresh",exact=True).click()
                     expect(page.get_by_text("Recorded details differ",exact=True)).to_be_visible(timeout=30000)
                     DUTY["value"]="spa"
+                    COVERAGE["partial"]=True
+                    page.reload(wait_until="domcontentloaded",timeout=60000)
+                    expect(page.get_by_text("weeks need an import check",exact=False)).to_be_visible(timeout=30000)
+                    page.get_by_text("weeks in CLWRota",exact=False).first.click()
+                    expect(page.get_by_text("Some dates need re-import",exact=True).first).to_be_visible(timeout=30000)
+                    expect(page.get_by_text("2 days with an incomplete latest attempt",exact=True).first).to_be_visible()
+                    expect(page.get_by_role("button",name="Save current verified dates")).to_be_disabled()
+                    actual=page.evaluate("({view:innerWidth,scroll:document.documentElement.scrollWidth})")
+                    assert actual["scroll"]<=actual["view"]+1,actual
+                    COVERAGE["partial"]=False
+                    print("PASS mixed week: separate evidence, review blocked, no horizontal overflow",flush=True)
                 print(f"PASS {role} {width}px: personal duties, correct role tools, responsive controls",flush=True)
                 ctx.close()
             browser.close()
