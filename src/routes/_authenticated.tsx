@@ -3,6 +3,9 @@ import { useEffect } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { AppShell } from "@/components/app-shell";
 import { Stethoscope } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated")({
   // Supabase stores the session in localStorage, which is not available on
@@ -14,7 +17,7 @@ export const Route = createFileRoute("/_authenticated")({
 });
 
 function AuthenticatedLayout() {
-  const { isAuthenticated, loading } = useAuth();
+  const { isAuthenticated, loading, membership, refreshRoles, signOut } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -30,6 +33,41 @@ function AuthenticatedLayout() {
           <Stethoscope className="h-8 w-8 animate-pulse text-primary" />
           <p className="text-sm">Loading…</p>
         </div>
+      </div>
+    );
+  }
+
+  if (membership !== "active") {
+    const unavailable = membership === "unavailable";
+    return (
+      <div className="safe-page flex min-h-dvh items-center justify-center bg-muted/30">
+        <Card className="w-full max-w-md">
+          <CardHeader>
+            <CardTitle>
+              {unavailable ? "Could not verify your access" : "Staff access required"}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p role="alert" className="text-sm text-muted-foreground">
+              {unavailable
+                ? "Your sign-in succeeded, but staff access could not be checked. No rota information has been loaded."
+                : "This account does not currently have verified active staff access. Contact your rota coordinator if you believe this is incorrect."}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={() => void refreshRoles()}>Check access again</Button>
+              <Button
+                variant="outline"
+                onClick={() =>
+                  void signOut().catch(() =>
+                    toast.error("Sign-out could not be confirmed. Close this tab and try again."),
+                  )
+                }
+              >
+                Sign out
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
       </div>
     );
   }

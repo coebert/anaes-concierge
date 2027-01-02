@@ -4,6 +4,7 @@ import { z } from "zod";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
+import { googleSignInSurface } from "@/lib/google-sign-in";
 import { useAuth } from "@/lib/auth-context";
 import { getRememberMe, setRememberMe } from "@/lib/remember-me";
 import { listMyPasskeys } from "@/features/passkeys/passkeys.functions";
@@ -42,6 +43,24 @@ function LoginPage() {
   const [offerPasskey, setOfferPasskey] = useState(false);
 
   const listPk = useServerFn(listMyPasskeys);
+  const [googleSurface, setGoogleSurface] = useState<ReturnType<typeof googleSignInSurface> | null>(
+    null,
+  );
+
+  useEffect(() => {
+    setGoogleSurface(googleSignInSurface(window.location.href, window.parent !== window));
+  }, []);
+
+  useEffect(() => {
+    // OAuth providers may return a failure instead of a session. Never render
+    // or record raw provider messages, codes, tokens or callback URLs.
+    const u = new URL(window.location.href);
+    if (u.searchParams.has("error") || new URLSearchParams(u.hash.slice(1)).has("error")) {
+      toast.error(
+        "Google sign-in was not completed. Try again, or use your existing email and password.",
+      );
+    }
+  }, []);
 
   useEffect(() => {
     if (!loading && isAuthenticated && !offerPasskey) {
@@ -96,12 +115,27 @@ function LoginPage() {
   };
 
   const handleGoogle = async () => {
+    if (!googleSurface || googleSurface.mode === "standalone") return;
     setBusy(true);
     setRememberMe(remember);
     let redirecting = false;
     try {
+      if (googleSurface.mode === "supabase") {
+        const { data, error } = await supabase.auth.signInWithOAuth({
+          provider: "google",
+          options: { redirectTo: googleSurface.callback },
+        });
+        if (error || !data.url) {
+          toast.error(
+            "Google sign-in could not start. Try again, or use your existing email and password.",
+          );
+          return;
+        }
+        redirecting = true;
+        return;
+      }
       const result = await lovable.auth.signInWithOAuth("google", {
-        redirect_uri: window.location.origin,
+        redirect_uri: googleSurface.callback,
       });
       if (result.error) {
         toast.error(result.error.message ?? "Google sign-in failed");
@@ -187,15 +221,29 @@ function LoginPage() {
                 </div>
               </div>
 
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full"
-                onClick={handleGoogle}
-                disabled={busy}
-              >
-                Continue with Google
-              </Button>
+              {googleSurface?.mode === "standalone" ? (
+                <>
+                  <Button asChild variant="outline" className="w-full">
+                    <a href={googleSurface.callback} target="_blank" rel="noopener noreferrer">
+                      Open sign-in in a new tab
+                    </a>
+                  </Button>
+                  <p className="text-xs text-muted-foreground">
+                    Use a standalone tab for Google sign-in. You can use your existing email and
+                    password here.
+                  </p>
+                </>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  onClick={handleGoogle}
+                  disabled={busy || !googleSurface}
+                >
+                  Continue with Google
+                </Button>
+              )}
 
               <PasskeyLoginButton
                 email={email}

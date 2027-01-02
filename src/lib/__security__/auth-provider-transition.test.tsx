@@ -74,7 +74,10 @@ async function settleLoad(uid: string, roles: string[], name: string, idx = -1) 
   const p = h.profileLoads.get(uid)!.at(idx)!;
   await act(async () => {
     r.resolve({ data: roles.map((role) => ({ role })), error: null });
-    p.resolve({ data: { grade: "consultant", full_name: name }, error: null });
+    p.resolve({
+      data: { grade: "consultant", full_name: name, active: true, left_at: null },
+      error: null,
+    });
   });
 }
 const flushTimers = () =>
