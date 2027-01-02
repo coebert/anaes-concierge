@@ -100,10 +100,16 @@ export function classifyImportWeek(
   if (base.daysProblem > 0 || (base.latestAttemptOutcome && base.latestAttemptOutcome !== "ok"))
     return { state: "attempt_problem", ...base };
   if (base.daysOk < r.days_total || !base.lastKnownGoodAt) return { state: "incomplete", ...base };
+  const attemptAge = now.getTime() - Date.parse(base.latestAttemptAt ?? "");
+  if (!Number.isFinite(attemptAge) || attemptAge < 0 || base.latestAttemptOutcome !== "ok") {
+    return { state: "incomplete", ...base };
+  }
   const age = now.getTime() - Date.parse(base.lastKnownGoodAt);
   return {
     state:
-      Number.isFinite(age) && age <= IMPORT_STALE_AFTER_HOURS * 3_600_000 ? "current" : "stale",
+      Number.isFinite(age) && age >= 0 && age <= IMPORT_STALE_AFTER_HOURS * 3_600_000
+        ? "current"
+        : "stale",
     ...base,
   };
 }
@@ -146,11 +152,12 @@ export function importWeekLabel(e: ImportWeekEntry): string {
     case "incomplete":
       return `${e.daysOk}/${e.daysTotal} days imported`;
     case "attempt_problem":
-      return e.latestAttemptOutcome === "failed"
-        ? "Last import failed"
-        : e.latestAttemptOutcome === "empty"
-          ? "Last import empty"
-          : "Last import partial";
+      if (e.latestAttemptOutcome === "failed") return "Last import failed";
+      if (e.latestAttemptOutcome === "empty") return "Last import empty";
+      if (e.latestAttemptOutcome === "partial") return "Last import partial";
+      // A newer clean slice elsewhere in this week is not a repair of the
+      // dates whose last attempt was incomplete.
+      return "Some dates need re-import";
     case "not_tracked":
       return "Import not tracked";
   }
@@ -158,13 +165,13 @@ export function importWeekLabel(e: ImportWeekEntry): string {
 
 export function importWeekHelp(e: ImportWeekEntry): string {
   const lkg = e.lastKnownGoodAt
-    ? `Last known good: every day confirmed by ${fmtDay(e.lastKnownGoodAt)}.`
+    ? `Every day has a clean import on record from ${fmtDay(e.lastKnownGoodAt)} or later.`
     : "No complete import of every day yet.";
   switch (e.state) {
     case "current":
       return `Every day of this week was confirmed by a complete import. ${lkg}`;
     case "stale":
-      return `Every day was imported, but the newest complete confirmation is over ${IMPORT_STALE_AFTER_HOURS} hours old. ${lkg}`;
+      return `A complete week is not confirmed within the last ${IMPORT_STALE_AFTER_HOURS} hours (or its timestamp is invalid). ${lkg}`;
     case "incomplete":
       return `Only ${e.daysOk} of ${e.daysTotal} days have been confirmed by a complete import; the rest weren't in any clean import's rows.`;
     case "attempt_problem":
@@ -214,12 +221,24 @@ export async function loadImportCoverage(
     );
   }
   const rows = data ?? [];
-  let expected = 0;
-  for (let w = isoWeekStart(rangeStart); w <= rangeEnd; w = addDays(w, 7)) expected += 1;
-  if (rows.length > expected) {
+  const expected = new Set<string>();
+  for (let w = isoWeekStart(rangeStart); w <= rangeEnd; w = addDays(w, 7)) expected.add(w);
+  if (rows.length !== expected.size) {
     throw new Error(
-      `Rota import coverage returned ${rows.length} weeks for a ${expected}-week window.`,
+      `Rota import coverage returned ${rows.length} weeks for a ${expected.size}-week window.`,
     );
+  }
+  for (const row of rows) {
+    if (
+      !expected.delete(row.week_start) ||
+      row.days_total !== 7 ||
+      [row.days_ok, row.days_partial_only, row.days_latest_not_ok].some(
+        (n) => !Number.isInteger(n) || n < 0 || n > 7,
+      ) ||
+      row.days_ok + row.days_partial_only > 7
+    ) {
+      throw new Error("Rota import coverage returned an inconsistent week summary.");
+    }
   }
   return { rows, capture: "available" };
 }

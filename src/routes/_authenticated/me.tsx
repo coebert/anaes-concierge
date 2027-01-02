@@ -58,9 +58,14 @@ function MyRotaPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold tracking-tight">My rota</h1>
-        <Button asChild variant="outline" size="sm">
-          <Link to="/me/practice-summary">Practice summary for appraisal</Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline" size="sm">
+            <Link to="/rota-intelligence">Review rota changes</Link>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <Link to="/me/practice-summary">Practice summary for appraisal</Link>
+          </Button>
+        </div>
       </div>
       <StaffWeekView
         key={user.id}

@@ -105,7 +105,10 @@ export function buildWeekStatusTimeline(input: {
       plannedRows: r?.planned_rows ?? 0,
       actualRows: r?.actual_rows ?? 0,
       stale:
-        Number.isFinite(observedMs) && now.getTime() - observedMs > STALE_AFTER_DAYS * 86_400_000,
+        !!r &&
+        (!Number.isFinite(observedMs) ||
+          observedMs > now.getTime() ||
+          now.getTime() - observedMs > STALE_AFTER_DAYS * 86_400_000),
     });
   }
   return { capture, weeks, byWeek: new Map(weeks.map((e) => [e.weekStart, e])) };

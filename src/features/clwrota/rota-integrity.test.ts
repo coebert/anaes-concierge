@@ -280,6 +280,44 @@ describe("rota import", () => {
     expect(db.rows("clwrota_sync_windows")).toEqual([
       expect.objectContaining({ outcome: "partial" }),
     ]);
+    expect(result.ok).toBe(false);
+    expect(db.rows("clwrota_sync_state")[0]).toMatchObject({ last_status: "rota_partial" });
+    expect(db.rows("clwrota_sync_state")[0]?.["last_successful_rota_sync_at"]).toBeUndefined();
+    expect(db.rows("clwrota_sync_metrics")).toEqual([
+      expect.objectContaining({
+        ok: false,
+        rows_failed: 1,
+        notes: expect.stringContaining("Import not fully verified"),
+      }),
+    ]);
+  });
+
+  it("does not advance a previous clean timestamp on a partial run and recovers on a later clean import", async () => {
+    const prior = "2030-01-01T00:00:00Z";
+    db.rows("clwrota_sync_state")[0]["last_successful_rota_sync_at"] = prior;
+    feed = JSON.stringify([icuRow("10", D1), icuRow("999", D2)]);
+    expect((await run()).ok).toBe(false);
+    expect(db.rows("clwrota_sync_state")[0]?.["last_successful_rota_sync_at"]).toBe(prior);
+    feed = JSON.stringify([icuRow("10", D1), icuRow("10", D2)]);
+    expect((await run()).ok).toBe(true);
+    expect(db.rows("clwrota_sync_state")[0]?.["last_successful_rota_sync_at"]).not.toBe(prior);
+    expect(db.rows("clwrota_sync_windows").map((r) => r["outcome"])).toEqual(["partial", "ok"]);
+    expect(db.rows("clwrota_sync_metrics").map((r) => r["ok"])).toEqual([false, true]);
+  });
+
+  it("reports an internal date gap as partial without deleting a duty on that date", async () => {
+    db.rows("rota_assignments").push(stored("held", "sas", D2, "am"));
+    feed = JSON.stringify([icuRow("10", D1), icuRow("10", "2031-01-15")]);
+    const result = await performRotaSync({ from: D1, to: "2031-01-15" });
+    expect(result.ok).toBe(false);
+    expect(result.warnings.map((w) => w.label)).toContain("Import date gaps");
+    expect(db.rows("clwrota_sync_windows")).toEqual([
+      expect.objectContaining({ outcome: "partial", write_errors: 1 }),
+    ]);
+    expect(db.rows("clwrota_sync_metrics")).toEqual([
+      expect.objectContaining({ ok: false, notes: expect.stringContaining("Import date gaps") }),
+    ]);
+    expect(db.rows("rota_assignments").find((r) => r["id"] === "held")).toBeDefined();
   });
 
   it("stores an exact match to an inactive person and asks for confirmation, changing nothing else", async () => {

@@ -4,23 +4,17 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getActiveMembership } from "@/lib/app-membership";
+import {
+  canReadSafeProfilesDirectly,
+  readSafeProfiles,
+  type SafeStaff,
+} from "./safe-profile-reads";
 
 /**
- * Coordinator/admin-elevated reads of the staff directory.
- *
- * Sensitive columns (email, GMC) live encrypted at rest. We read through the
- * `get_profiles_decrypted` SECURITY DEFINER RPC so the returned rows are
- * strictly typed (non-nullable) and decryption is centralised in SQL.
+ * Member-gated safe directory reads. Use existing RLS when it allows the
+ * requested scope. Other members retain the established server-only projection;
+ * sensitive profile reads still use the separately authorised decrypt RPC.
  */
-
-type SafeStaff = {
-  id: string;
-  full_name: string | null;
-  grade: "consultant" | "sas" | "trainee" | null;
-  training_level: string | null;
-  active: boolean;
-  start_date: string | null;
-};
 
 function toSafe(p: {
   id: string;
@@ -44,7 +38,11 @@ function toSafe(p: {
 export const listActiveStaffSafe = createServerFn({ method: "GET" })
   .middleware([requireActiveMember])
   .handler(async ({ context }): Promise<SafeStaff[]> => {
-    await getActiveMembership(context.supabase, context.userId);
+    const { roles } = await getActiveMembership(context.supabase, context.userId);
+    const scope = { activeOnly: true } as const;
+    if (canReadSafeProfilesDirectly(roles, context.userId, scope)) {
+      return readSafeProfiles(context.supabase, scope);
+    }
     const { data, error } = await supabaseAdmin.rpc("get_profiles_decrypted");
     if (error) throw new Error(error.message);
     const rows = (data ?? []).filter((p) => p.active === true).map(toSafe);
@@ -57,8 +55,12 @@ export const listStaffByIdsSafe = createServerFn({ method: "POST" })
   .middleware([requireActiveMember])
   .inputValidator((d) => z.object({ ids: z.array(z.string().guid()).max(500) }).parse(d))
   .handler(async ({ data, context }): Promise<SafeStaff[]> => {
-    await getActiveMembership(context.supabase, context.userId);
+    const { roles } = await getActiveMembership(context.supabase, context.userId);
     if (!data.ids.length) return [];
+    const scope = { ids: data.ids };
+    if (canReadSafeProfilesDirectly(roles, context.userId, scope)) {
+      return readSafeProfiles(context.supabase, scope);
+    }
     const { data: rows, error } = await supabaseAdmin.rpc("get_profiles_decrypted");
     if (error) throw new Error(error.message);
     const wanted = new Set(data.ids);

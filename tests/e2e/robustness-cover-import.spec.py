@@ -113,6 +113,8 @@ async def install(context, *, fail_pool_rules: bool = False) -> None:
                 rows.append(cov_row(w, last_full_ok_at=NOW_ISO, newest_ok_at=NOW_ISO, latest_attempt_at=NOW_ISO))
             elif w == NEXT_WEEK:
                 rows.append(cov_row(w, days_latest_not_ok=7, latest_attempt_at=NOW_ISO, latest_attempt_outcome="failed"))
+            else:
+                rows.append(cov_row(w, days_ok=0, last_full_ok_at=None, newest_ok_at=None, latest_attempt_at=None, latest_attempt_outcome=None))
             w += dt.timedelta(days=7)
         await route.fulfill(status=200, content_type="application/json", body=json.dumps(rows))
 

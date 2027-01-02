@@ -40,6 +40,7 @@ specific wellbeing-relevant row set from `leave_requests`).
 from __future__ import annotations
 
 import json
+from urllib.parse import urlparse, parse_qs
 from typing import Any, Awaitable, Callable, Iterable, Mapping
 
 from playwright.async_api import (
@@ -159,6 +160,16 @@ def _make_rest_handler(
                 body=json.dumps(role_rows),
             )
             return
+        if table == "profiles":
+            query = parse_qs(urlparse(url).query)
+            if query.get("id") == [f"eq.{FAKE_USER_ID}"] and "active" in query.get("select", [""])[0]:
+                own_profile = next(
+                    (p for p in fixtures.get("profiles", []) if p.get("id") == FAKE_USER_ID),
+                    {"id": FAKE_USER_ID, "full_name": FAKE_USER["user_metadata"]["full_name"],
+                     "grade": "consultant", "active": True, "left_at": None},
+                )
+                await route.fulfill(status=200, content_type="application/json", body=json.dumps(own_profile))
+                return
         if table and table in fixtures:
             await route.fulfill(
                 status=200,

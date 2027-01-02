@@ -18,13 +18,13 @@ function deferred<T>(): Deferred<T> {
 const h = vi.hoisted(() => ({
   authCb: null as null | ((event: string, s: unknown) => void),
   getSession: null as null | (() => Promise<unknown>),
-  rolesLoads: new Map<string, Deferred<{ data: unknown; error: null }>[]>(),
-  profileLoads: new Map<string, Deferred<{ data: unknown; error: null }>[]>(),
+  rolesLoads: new Map<string, Deferred<{ data: unknown; error: unknown }>[]>(),
+  profileLoads: new Map<string, Deferred<{ data: unknown; error: unknown }>[]>(),
   signOut: vi.fn(async () => ({ error: null })),
 }));
 
-function pending(map: Map<string, Deferred<{ data: unknown; error: null }>[]>, uid: string) {
-  const d = deferred<{ data: unknown; error: null }>();
+function pending(map: Map<string, Deferred<{ data: unknown; error: unknown }>[]>, uid: string) {
+  const d = deferred<{ data: unknown; error: unknown }>();
   (map.get(uid) ?? map.set(uid, []).get(uid)!).push(d);
   return d.promise;
 }
@@ -69,12 +69,22 @@ function Probe() {
   return null;
 }
 
-async function settleLoad(uid: string, roles: string[], name: string, idx = -1) {
+async function settleLoad(
+  uid: string,
+  roles: string[],
+  name: string,
+  idx = -1,
+  active = true,
+  left_at: string | null = null,
+) {
   const r = h.rolesLoads.get(uid)!.at(idx)!;
   const p = h.profileLoads.get(uid)!.at(idx)!;
   await act(async () => {
     r.resolve({ data: roles.map((role) => ({ role })), error: null });
-    p.resolve({ data: { grade: "consultant", full_name: name }, error: null });
+    p.resolve({
+      data: { grade: "consultant", full_name: name, active, left_at },
+      error: null,
+    });
   });
 }
 const flushTimers = () =>
@@ -245,5 +255,69 @@ describe("AuthProvider identity transitions", () => {
     await settleLoad("B", ["staff"], "Staff B");
     expect(latest!.loading).toBe(false);
     expect(latest!.roles).toEqual(["staff"]);
+  });
+});
+
+describe("active membership gate", () => {
+  it.each([
+    { roles: [], active: true, left: null },
+    { roles: ["staff"], active: false, left: null },
+    { roles: ["staff"], active: true, left: "2026-12-31" },
+    { roles: ["unknown"], active: true, left: null },
+  ])(
+    "denies roleless, inactive, departed and invalid-role accounts: %j",
+    async ({ roles, active, left }) => {
+      h.getSession = async () => ({ data: { session: sess("A") }, error: null });
+      mount();
+      await flushTimers();
+      expect(latest!.membership).toBe("checking");
+      await settleLoad("A", roles, "Former user", -1, active, left);
+      expect(latest!.membership).toBe("not_member");
+      expect(latest!.roles).toEqual([]);
+      expect(latest!.grade).toBeNull();
+      expect(latest!.fullName).toBeNull();
+      expect(latest!.loading).toBe(false);
+    },
+  );
+
+  it("fails closed when a role read fails, then retries and opens only for verified membership", async () => {
+    h.getSession = async () => ({ data: { session: sess("A") }, error: null });
+    mount();
+    await flushTimers();
+    await act(async () => {
+      h.rolesLoads.get("A")![0].resolve({ data: null, error: { message: "network failure" } });
+      h.profileLoads.get("A")![0].resolve({
+        data: { grade: "consultant", full_name: "A", active: true, left_at: null },
+        error: null,
+      });
+    });
+    expect(latest!.membership).toBe("unavailable");
+    expect(latest!.roles).toEqual([]);
+    let retry!: Promise<void>;
+    act(() => {
+      retry = latest!.refreshRoles();
+    });
+    expect(latest!.membership).toBe("checking");
+    await settleLoad("A", ["staff"], "A");
+    await retry;
+    expect(latest!.membership).toBe("active");
+    expect(latest!.roles).toEqual(["staff"]);
+  });
+
+  it("discards old role-scoped cache on same-account recheck and cannot retain revoked rights", async () => {
+    await signInAsAdminA();
+    expect(latest!.membership).toBe("active");
+    qc.setQueryData(["admin-private"], "old");
+    let retry!: Promise<void>;
+    act(() => {
+      retry = latest!.refreshRoles();
+    });
+    expect(latest!.membership).toBe("checking");
+    expect(latest!.roles).toEqual([]);
+    expect(qc.getQueryData(["admin-private"])).toBeUndefined();
+    await settleLoad("A", [], "A");
+    await retry;
+    expect(latest!.membership).toBe("not_member");
+    expect(latest!.hasRole("admin")).toBe(false);
   });
 });

@@ -6,6 +6,8 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
+import { RotaReviewQueue } from "@/features/inbox/RotaReviewQueue";
+import { useLondonToday } from "@/hooks/use-london-today";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -94,7 +96,15 @@ function workingDaysSince(dateIso: string, today: Date): number {
 }
 
 function CoordinatorInboxPage() {
-  const { hasRole, loading, user } = useAuth();
+  const { hasRole, loading } = useAuth();
+  if (loading) return <PageLoading />;
+  if (!hasRole("admin") && !hasRole("rota_coordinator")) return <Navigate to="/" />;
+  return <AuthorizedCoordinatorInbox />;
+}
+
+function AuthorizedCoordinatorInbox() {
+  const { user } = useAuth();
+  const todayIso = useLondonToday();
   const [filter, setFilter] = useState<KindFilter>("all");
   const [showAddressed, setShowAddressed] = useState(false);
   const queryClient = useQueryClient();
@@ -150,11 +160,10 @@ function CoordinatorInboxPage() {
     },
   });
 
-  const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ["coordinator-inbox"],
+  const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
+    queryKey: ["coordinator-inbox", todayIso],
     queryFn: async () => {
-      const todayIso = new Date().toISOString().slice(0, 10);
-      const sixtyDays = new Date();
+      const sixtyDays = new Date(todayIso + "T00:00:00Z");
       sixtyDays.setUTCDate(sixtyDays.getUTCDate() + 60);
       const sixtyIso = sixtyDays.toISOString().slice(0, 10);
 
@@ -198,10 +207,7 @@ function CoordinatorInboxPage() {
       for (const c of compDefRes.data ?? []) compNameById.set(c.id, c.name);
 
       // Compute overdue RTW rows client-side (mirrors absence-summary logic).
-      const today = new Date();
-      const todayUtc = new Date(
-        Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()),
-      );
+      const todayUtc = new Date(todayIso + "T00:00:00Z");
       const rtwSet = new Set<string>();
       for (const r of rtwRes.data ?? []) rtwSet.add(r.leave_request_id);
 
@@ -238,7 +244,10 @@ function CoordinatorInboxPage() {
     },
   });
 
-  const allItems = useMemo(() => (data ? buildInbox(data) : []), [data]);
+  const allItems = useMemo(
+    () => (data ? buildInbox(data, new Date(todayIso + "T00:00:00Z")) : []),
+    [data, todayIso],
+  );
   const pendingItems = useMemo(
     () => allItems.filter((i) => !dismissedIds.has(i.id)),
     [allItems, dismissedIds],
@@ -253,9 +262,6 @@ function CoordinatorInboxPage() {
     [items, filter],
   );
 
-  if (loading) return <PageLoading />;
-  if (!hasRole("admin") && !hasRole("rota_coordinator")) return <Navigate to="/" />;
-
   const counts = {
     leave: items.filter((i) => i.kind === "leave").length,
     exception: items.filter((i) => i.kind === "exception").length,
@@ -268,44 +274,68 @@ function CoordinatorInboxPage() {
     <div className="space-y-6">
       <PageHeader
         title="Coordinator inbox"
-        description="Everything that needs a decision or action, sorted by urgency. Safety concerns and overdue items come first."
+        description="Review urgent decisions and upcoming weeks that need rota verification."
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <StatCard
-          icon={AlertTriangle}
-          tone={criticalCount > 0 ? "destructive" : "default"}
-          label="Critical / overdue"
-          value={criticalCount}
-        />
-        <StatCard icon={CalendarClock} label="Pending leave" value={counts.leave} />
-        <StatCard icon={ShieldAlert} label="Open exceptions" value={counts.exception} />
-        <StatCard icon={HeartPulse} label="Overdue RTW" value={counts.rtw} />
-        <StatCard icon={ShieldCheck} label="Expiring competencies" value={counts.competency} />
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <FilterChip active={filter === "all"} onClick={() => setFilter("all")}>
-          All ({items.length})
-        </FilterChip>
-        {(Object.keys(KIND_META) as InboxItemKind[]).map((k) => (
-          <FilterChip key={k} active={filter === k} onClick={() => setFilter(k)}>
-            {KIND_META[k].label} ({counts[k]})
-          </FilterChip>
-        ))}
-        <div className="ml-auto">
-          <Button
-            type="button"
-            size="sm"
-            variant={showAddressed ? "default" : "outline"}
-            onClick={() => setShowAddressed((v) => !v)}
-          >
-            {showAddressed
-              ? `Back to pending (${pendingItems.length})`
-              : `Addressed (${addressedItems.length})`}
-          </Button>
+      <nav className="flex flex-wrap gap-x-4 gap-y-2 text-sm" aria-label="Inbox sections">
+        <a href="#decisions-and-actions" className="min-h-11 content-center text-primary underline">
+          Decisions and actions
+        </a>
+        <a href="#rota-verification" className="min-h-11 content-center text-primary underline">
+          Rota verification
+        </a>
+        <Link
+          to="/robustness/last-minute-changes"
+          search={{ period: "upcoming" }}
+          className="min-h-11 content-center text-primary underline"
+        >
+          Recent changes to upcoming duties
+        </Link>
+      </nav>
+      {!isLoading && !isError && dismissalsQuery.isSuccess && data && (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <StatCard
+            icon={AlertTriangle}
+            tone={criticalCount > 0 ? "destructive" : "default"}
+            label="Critical / overdue"
+            value={criticalCount}
+          />
+          <StatCard icon={CalendarClock} label="Pending leave" value={counts.leave} />
+          <StatCard icon={ShieldAlert} label="Open exceptions" value={counts.exception} />
+          <StatCard icon={HeartPulse} label="Overdue RTW" value={counts.rtw} />
+          <StatCard icon={ShieldCheck} label="Expiring competencies" value={counts.competency} />
         </div>
-      </div>
+      )}
+
+      <RotaReviewQueue />
+
+      <h2 id="decisions-and-actions" className="scroll-mt-24 text-lg font-semibold">
+        Decisions and actions
+      </h2>
+      {!isLoading && !isError && dismissalsQuery.isSuccess && data && (
+        <div className="flex flex-wrap items-center gap-2">
+          <FilterChip active={filter === "all"} onClick={() => setFilter("all")}>
+            All ({items.length})
+          </FilterChip>
+          {(Object.keys(KIND_META) as InboxItemKind[]).map((k) => (
+            <FilterChip key={k} active={filter === k} onClick={() => setFilter(k)}>
+              {KIND_META[k].label} ({counts[k]})
+            </FilterChip>
+          ))}
+          <div className="ml-auto">
+            <Button
+              type="button"
+              size="sm"
+              variant={showAddressed ? "default" : "outline"}
+              onClick={() => setShowAddressed((v) => !v)}
+            >
+              {showAddressed
+                ? `Back to pending (${pendingItems.length})`
+                : `Addressed (${addressedItems.length})`}
+            </Button>
+          </div>
+        </div>
+      )}
 
       {isLoading || dismissalsQuery.isPending ? (
         <PageLoading />
@@ -322,9 +352,13 @@ function CoordinatorInboxPage() {
           <CardContent className="flex flex-col items-center gap-2 p-8 text-center text-sm text-muted-foreground">
             <Inbox className="h-8 w-8 opacity-60" aria-hidden="true" />
             <div>
-              {showAddressed
-                ? "No items have been marked addressed yet."
-                : "Inbox zero. Nothing needs a decision right now."}
+              {isFetching || dismissalsQuery.isFetching
+                ? "Refreshing decision items…"
+                : filter !== "all"
+                  ? "No items match this filter."
+                  : showAddressed
+                    ? "No items have been marked addressed yet."
+                    : "No outstanding decision items in this inbox. Check the rota verification queue separately."}
             </div>
           </CardContent>
         </Card>
@@ -348,6 +382,7 @@ function CoordinatorInboxPage() {
               busy={
                 dismissMutation.isPending ||
                 restoreMutation.isPending ||
+                isFetching ||
                 !dismissalsQuery.isSuccess ||
                 dismissalsQuery.isFetching
               }

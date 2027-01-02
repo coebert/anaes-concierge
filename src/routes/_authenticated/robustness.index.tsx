@@ -20,6 +20,9 @@ import { COVER_TEXT } from "@/features/audit/cover-rules";
 import { PageLoading } from "@/components/loading";
 import { QueryErrorNotice } from "@/components/query-state-notice";
 import { TheatrePressureCard } from "@/features/audit/TheatrePressureCard";
+import { HeadroomHeatmap } from "@/features/audit/HeadroomHeatmap";
+import { isoWeekStart } from "@/features/clwrota/week-status-core";
+import { needsPublicationCheck } from "@/features/duties/week-evidence";
 import { buildWeekStatusTimeline, loadWeekStatus } from "@/features/audit/rota-week-status";
 import {
   buildImportCoverageTimeline,
@@ -185,13 +188,13 @@ function RobustnessPage() {
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Stat
-            label="Days flagged"
+            label="Days flagged (estimate)"
             value={data ? flagged.length : "—"}
             icon={AlertTriangle}
             tone="amber"
           />
           <Stat
-            label="Days with shortfall"
+            label="Shortfall days (estimate)"
             value={data ? shortfalls.length : "—"}
             icon={ShieldAlert}
             tone="red"
@@ -209,6 +212,41 @@ function RobustnessPage() {
             tone="emerald"
           />
         </div>
+
+        <p className="text-xs text-muted-foreground">
+          Summary estimates use stored rota records, including dates requiring source verification.
+          Use the heatmap to distinguish current source evidence from provisional records.
+        </p>
+        <HeadroomHeatmap
+          key={rangeStart + "|" + rangeEnd}
+          days={robustnessQuery.error ? undefined : data?.days}
+          start={rangeStart}
+          end={rangeEnd}
+          sourceCurrent={(date) => {
+            const week = isoWeekStart(date);
+            return (
+              !weekStatusQuery.error &&
+              !importCoverageQuery.error &&
+              !robustnessQuery.isFetching &&
+              !weekStatusQuery.isFetching &&
+              !importCoverageQuery.isFetching &&
+              importTimeline?.byWeek.get(week)?.state === "current" &&
+              !needsPublicationCheck(weekTimeline?.byWeek.get(week))
+            );
+          }}
+          error={robustnessQuery.error}
+          sourceError={weekStatusQuery.error || importCoverageQuery.error}
+          refreshing={
+            robustnessQuery.isFetching ||
+            weekStatusQuery.isFetching ||
+            importCoverageQuery.isFetching
+          }
+          onRefresh={() => {
+            void robustnessQuery.refetch();
+            void weekStatusQuery.refetch();
+            void importCoverageQuery.refetch();
+          }}
+        />
 
         <TheatrePressureCard
           forecast={forecast}

@@ -1,9 +1,19 @@
 import { ConnectionNotice } from "@/components/connection-notice";
 import { commandPaletteFilter } from "@/lib/command-palette-filter";
 import { Link, useLocation, useRouterState } from "@tanstack/react-router";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAuth } from "@/lib/auth-context";
-import { ChevronRight, Search, X } from "lucide-react";
+import {
+  ChevronRight,
+  Search,
+  X,
+  Home,
+  CalendarDays,
+  CalendarClock,
+  LineChart,
+  Grid3x3,
+  Star,
+} from "lucide-react";
 import { UserMenu } from "@/components/user-menu";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { AppLogo } from "@/components/app-logo";
@@ -30,11 +40,15 @@ import {
   activeTool,
   detailLabel,
   toolSearchValue,
-  groupNav,
-  NAV_GROUPS,
-  type NavGroup,
   type NavItem,
 } from "@/lib/navigation";
+import {
+  groupWorkspaces,
+  WORKSPACES,
+  workspaceFor,
+  mobileDestination,
+  recentToolIds,
+} from "@/lib/workspace-navigation";
 import { CommandPalette } from "@/components/command-palette";
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -42,7 +56,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const location = useLocation();
 
   const isAdmin = hasRole("admin");
-  const visibleItems = filterNavForUser({ hasRole, grade });
+  const visibleItems = useMemo(() => filterNavForUser({ hasRole, grade }), [hasRole, grade]);
 
   const roleLabel = isAdmin
     ? "Admin"
@@ -74,7 +88,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </SidebarHeader>
 
-        <SidebarNavBody visibleItems={visibleItems} />
+        <SidebarNavBody key={user?.id ?? "anonymous"} visibleItems={visibleItems} />
 
         <SidebarFooter className="border-t">
           <div className="px-2 py-1 group-data-[collapsible=icon]:hidden">
@@ -94,11 +108,15 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
         <ConnectionNotice />
-        <MobileLinks items={visibleItems} pathname={location.pathname} />
+        <MobileLinks
+          items={visibleItems}
+          pathname={location.pathname}
+          trainee={grade === "trainee"}
+        />
         <main
           id="main-content"
           tabIndex={-1}
-          className="mx-auto min-w-0 w-full max-w-7xl scroll-mt-20 p-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-4 md:p-8 focus:outline-none"
+          className="mx-auto min-w-0 w-full max-w-7xl scroll-mt-20 p-3 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:px-4 sm:pt-4 md:p-8 focus:outline-none"
         >
           <Breadcrumbs pathname={location.pathname} items={visibleItems} />
           {children}
@@ -108,33 +126,63 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 }
 
-const shortcuts = [
-  ["/", "Home"],
-  ["/me", "My rota"],
-  ["/calendar", "Calendar"],
-  ["/leave", "Leave"],
-] as const;
-function MobileLinks({ items, pathname }: { items: NavItem[]; pathname: string }) {
+const mobileIcons = {
+  home: Home,
+  rota: CalendarDays,
+  planning: CalendarClock,
+  insights: LineChart,
+  more: Grid3x3,
+};
+
+function MobileLinks({
+  items,
+  pathname,
+  trainee,
+}: {
+  items: NavItem[];
+  pathname: string;
+  trainee: boolean;
+}) {
   const current = activeTool(items, pathname);
+  const activeWorkspace = current && workspaceFor(current);
+  const { setOpenMobile } = useSidebar();
+  const style = (active: boolean) =>
+    cn(
+      "flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 border-t-2 text-xs font-medium",
+      active
+        ? "border-primary text-primary bg-primary/5"
+        : "border-transparent text-muted-foreground hover:bg-muted",
+    );
   return (
-    <nav aria-label="Quick links" className="flex border-b bg-card md:hidden print:hidden">
-      {shortcuts.map(([to, label]) => {
-        const item = items.find((i) => i.to === to);
-        if (!item) return null;
-        const Icon = item.icon;
+    <nav
+      aria-label="Mobile workspaces"
+      className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
+    >
+      {WORKSPACES.map(({ id, label }) => {
+        const Icon = mobileIcons[id];
+        if (id === "more")
+          return (
+            <button
+              key={id}
+              type="button"
+              className={style(activeWorkspace === id)}
+              onClick={() => setOpenMobile(true)}
+              aria-label="More tools and all workspaces"
+            >
+              <Icon className="size-5" aria-hidden />
+              {label}
+            </button>
+          );
+        const destination = mobileDestination(items, id, trainee);
+        if (!destination) return null;
         return (
           <Link
-            key={to}
-            to={to}
-            activeOptions={{ exact: true, includeSearch: false }}
-            className={cn(
-              "flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 border-b-2 text-xs font-medium",
-              current === item
-                ? "border-primary bg-primary/10 text-foreground"
-                : "border-transparent text-muted-foreground hover:bg-muted",
-            )}
+            key={id}
+            to={destination.to}
+            className={style(activeWorkspace === id)}
+            aria-current={activeWorkspace === id ? "page" : undefined}
           >
-            <Icon className="size-4" aria-hidden />
+            <Icon className="size-5" aria-hidden />
             {label}
           </Link>
         );
@@ -146,10 +194,18 @@ function MobileLinks({ items, pathname }: { items: NavItem[]; pathname: string }
 function SidebarNavBody({ visibleItems }: { visibleItems: NavItem[] }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [query, setQuery] = useState("");
-  const { state, isMobile } = useSidebar();
+  const { state, isMobile, setOpenMobile } = useSidebar();
   const collapsed = !isMobile && state === "collapsed";
   const q = collapsed ? "" : query.trim();
   const active = activeTool(visibleItems, pathname);
+  const [pinned, setPinned] = useState<string[]>([]);
+  const [recent, setRecent] = useState<string[]>([]);
+  const activeId = active?.id;
+  // The parent is keyed to the authenticated account. Only static tool IDs
+  // are stored, in memory, and every render re-intersects with the visible menu.
+  useEffect(() => {
+    if (activeId) setRecent((previous) => recentToolIds(previous, activeId, visibleItems));
+  }, [activeId, visibleItems]);
 
   const filteredItems = useMemo(
     () =>
@@ -158,7 +214,7 @@ function SidebarNavBody({ visibleItems }: { visibleItems: NavItem[] }) {
         : visibleItems,
     [visibleItems, q],
   );
-  const grouped = useMemo(() => groupNav(filteredItems), [filteredItems]);
+  const grouped = useMemo(() => groupWorkspaces(filteredItems), [filteredItems]);
   const hasResults = filteredItems.length > 0;
 
   return (
@@ -206,12 +262,66 @@ function SidebarNavBody({ visibleItems }: { visibleItems: NavItem[] }) {
         </div>
       ) : null}
 
-      {NAV_GROUPS.map((group) => {
+      {!q && !collapsed && (
+        <div className="space-y-2 px-2 group-data-[collapsible=icon]:hidden">
+          {active && active.id !== "home" && (
+            <button
+              type="button"
+              className="flex min-h-11 w-full items-center gap-2 rounded-md px-2 text-xs text-muted-foreground hover:bg-muted"
+              aria-pressed={pinned.includes(active.id)}
+              onClick={() =>
+                setPinned((ids) =>
+                  ids.includes(active.id)
+                    ? ids.filter((id) => id !== active.id)
+                    : [...ids, active.id].slice(-8),
+                )
+              }
+            >
+              <Star
+                className={cn("size-4", pinned.includes(active.id) && "fill-current text-primary")}
+              />
+              {pinned.includes(active.id) ? "Unpin current tool" : "Pin current tool"}
+            </button>
+          )}
+          {(
+            [
+              ["Favourites", pinned],
+              ["Recent tools", recent.filter((id) => id !== activeId)],
+            ] as const
+          ).map(([label, ids]) => {
+            const links = ids
+              .map((id) => visibleItems.find((item) => item.id === id))
+              .filter((item): item is NavItem => !!item);
+            return links.length > 0 ? (
+              <details
+                key={label}
+                open={label === "Favourites" || undefined}
+                className="rounded-md border px-2 py-1"
+              >
+                <summary className="cursor-pointer py-2 text-xs font-medium">{label}</summary>
+                <div className="flex flex-col">
+                  {links.map((item) => (
+                    <Link
+                      key={item.id}
+                      to={item.to}
+                      onClick={() => isMobile && setOpenMobile(false)}
+                      className="min-h-10 rounded px-2 py-2 text-xs hover:bg-muted"
+                    >
+                      {item.label}
+                    </Link>
+                  ))}
+                </div>
+              </details>
+            ) : null;
+          })}
+        </div>
+      )}
+      {WORKSPACES.map((group) => {
         const items = grouped.get(group.id) ?? [];
         if (items.length === 0) return null;
         return (
           <NavSectionGroup
-            key={group.id + (active?.group === group.id ? active.id : "")}
+            key={group.id + (active && workspaceFor(active) === group.id ? active.id : "")}
             group={group}
             items={items}
             pathname={active?.to ?? ""}
@@ -233,7 +343,7 @@ function NavSectionGroup({
   pathname,
   forceOpen = false,
 }: {
-  group: NavGroup;
+  group: { label: string; defaultOpen: boolean };
   items: NavItem[];
   pathname: string;
   /** When true (e.g. an active search), the group and its rare bucket
@@ -339,9 +449,7 @@ function Breadcrumbs({ pathname, items }: { pathname: string; items: NavItem[] }
   if (pathname === "/") return null;
 
   const match = activeTool(items, pathname);
-  const groupLabel = match
-    ? NAV_GROUPS.find((g) => g.id === match.group)?.label.replace(/^Admin\s·\s/, "")
-    : null;
+  const groupLabel = match ? WORKSPACES.find((g) => g.id === workspaceFor(match))?.label : null;
   const itemLabel = match?.label ?? detailLabel(pathname);
   const extraSegments =
     match && pathname.replace(/\/+$/, "") !== match.to ? [detailLabel(pathname)] : [];

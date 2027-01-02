@@ -170,8 +170,8 @@ export function ClwRotaStatusPage() {
         <CardHeader>
           <CardTitle>Current sync state</CardTitle>
           <CardDescription>
-            The `last_successful_rota_sync_at` timestamp is the high-water mark used by incremental
-            rota syncs to compute their date window.
+            The last clean rota import is for its own requested slice. It does not establish that
+            every rota week has been imported or published.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -182,7 +182,7 @@ export function ClwRotaStatusPage() {
               <dd className="text-xs text-muted-foreground">{relativeFrom(state?.last_sync_at)}</dd>
             </div>
             <div>
-              <dt className="text-muted-foreground">Last successful rota sync</dt>
+              <dt className="text-muted-foreground">Last clean rota import</dt>
               <dd className="font-medium">{fmtDate(state?.last_successful_rota_sync_at)}</dd>
               <dd className="text-xs text-muted-foreground">
                 {relativeFrom(state?.last_successful_rota_sync_at)}
@@ -239,7 +239,8 @@ export function ClwRotaStatusPage() {
                 <CardTitle className="capitalize text-base">{kind} sync — recent runs</CardTitle>
                 <CardDescription>
                   Skipped entries can include days off, duplicate duties or records that need
-                  matching. A warning means the import completed with something to review.
+                  matching. A failed check can include an unverified date or staff match even when
+                  some records were saved; check the import details.
                 </CardDescription>
               </CardHeader>
               <CardContent className="p-0">
@@ -254,7 +255,7 @@ export function ClwRotaStatusPage() {
                         <TableHead className="text-right">Pulled</TableHead>
                         <TableHead className="text-right">Written</TableHead>
                         <TableHead className="text-right">Skipped</TableHead>
-                        <TableHead className="text-right">Errors</TableHead>
+                        <TableHead className="text-right">Row issues</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>

@@ -11,6 +11,7 @@ import {
  * production builds — `import.meta.env.DEV` gates the whole component so
  * the module tree-shakes out.
  *
+ * Desktop-only: the pill would obstruct the fixed mobile workspace bar.
  * Toggle with the pill in the bottom-right corner (persisted to
  * localStorage under `wb-diag-open`). Data comes from the ring buffer in
  * `src/features/wellbeing/invalidate.ts`.
@@ -58,7 +59,7 @@ function PanelInner() {
   return (
     <div
       data-testid="wellbeing-diagnostics-panel"
-      className="fixed bottom-3 right-3 z-[1000] font-mono text-xs"
+      className="fixed bottom-3 right-3 z-[1000] hidden font-mono text-xs md:block"
     >
       {open ? (
         <div className="w-[360px] max-h-[50vh] flex flex-col rounded-md border border-border bg-background/95 shadow-lg backdrop-blur">

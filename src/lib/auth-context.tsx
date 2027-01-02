@@ -9,6 +9,7 @@ import {
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AuthIdentityGuard } from "@/lib/auth-identity";
+import { reconcileReviewOwner } from "@/features/rota-intelligence/review-storage";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { shouldDropSessionOnLoad } from "@/lib/remember-me";
@@ -16,6 +17,8 @@ import { describeRecoveryUrl, describeSession, trace, traceError } from "@/lib/a
 
 export type AppRole = "admin" | "rota_coordinator" | "staff";
 export type StaffGrade = "consultant" | "sas" | "trainee";
+
+export type MembershipState = "checking" | "active" | "not_member" | "unavailable" | "signed_out";
 
 export interface AuthState {
   session: Session | null;
@@ -25,6 +28,7 @@ export interface AuthState {
   fullName: string | null;
   isAuthenticated: boolean;
   loading: boolean;
+  membership: MembershipState;
   hasRole: (role: AppRole) => boolean;
   isCoordinatorOrAdmin: () => boolean;
   isTrainee: () => boolean;
@@ -56,6 +60,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [grade, setGrade] = useState<StaffGrade | null>(null);
   const [fullName, setFullName] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [membership, setMembership] = useState<MembershipState>("checking");
+  const loadSequence = useRef(0);
   const queryClient = useQueryClient();
   const guardRef = useRef<AuthIdentityGuard | null>(null);
   if (!guardRef.current) guardRef.current = new AuthIdentityGuard(queryClient);
@@ -73,28 +79,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // superseded identity (e.g. sign-out's null load firing after B signed in)
     // can never touch B's loading gate.
     const token = scheduledToken ?? guard.beginLoad(userId);
+    if (!guard.isCurrent(token)) return;
+    const sequence = ++loadSequence.current;
+    const current = () => guard.isCurrent(token) && loadSequence.current === sequence;
     if (!userId) {
-      if (guard.isCurrent(token)) setLoading(false);
+      setMembership("signed_out");
+      setLoading(false);
       return;
     }
     try {
       const [{ data: roleRows, error: rolesErr }, { data: profile, error: profErr }] =
         await Promise.all([
           supabase.from("user_roles").select("role").eq("user_id", userId),
-          supabase.from("profiles").select("grade, full_name").eq("id", userId).maybeSingle(),
+          supabase
+            .from("profiles")
+            .select("grade, full_name, active, left_at")
+            .eq("id", userId)
+            .maybeSingle(),
         ]);
       // Identity moved on while we were fetching: never install stale roles.
-      if (!guard.isCurrent(token)) return;
-      if (rolesErr) console.error("Failed to load roles", rolesErr);
-      if (profErr) console.error("Failed to load profile", profErr);
-      setRoles((roleRows ?? []).map((r) => r.role as AppRole));
-      setGrade((profile?.grade ?? null) as StaffGrade | null);
-      setFullName(profile?.full_name ?? null);
-    } catch (err) {
-      if (!guard.isCurrent(token)) return;
-      console.error("Failed to load roles/profile", err);
+      if (!current()) return;
+      const validRoles = (roleRows ?? [])
+        .map((r) => r.role as AppRole)
+        .filter((r) => r === "admin" || r === "rota_coordinator" || r === "staff");
+      if (rolesErr || profErr) {
+        setMembership("unavailable");
+      } else if (!validRoles.length || profile?.active !== true || profile.left_at) {
+        setMembership("not_member");
+      } else {
+        setRoles(validRoles);
+        setGrade((profile.grade ?? null) as StaffGrade | null);
+        setFullName(profile.full_name ?? null);
+        setMembership("active");
+      }
+    } catch {
+      if (!current()) return;
+      setMembership("unavailable");
     }
-    if (guard.isCurrent(token)) setLoading(false);
+    if (current()) setLoading(false);
   };
 
   /**
@@ -112,9 +134,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
     guard.setIdentity(nextId); // sync: bumps generation, purges cache
+    reconcileReviewOwner(nextId); // clear any other account’s tab-local rota review
     setRoles([]);
     setGrade(null);
     setFullName(null);
+    setMembership(nextId ? "checking" : "signed_out");
     setLoading(nextId !== null);
     setSession(next);
     trace("auth-context.identityChanged", { source, hasUser: nextId !== null });
@@ -197,6 +221,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       fullName,
       isAuthenticated: !!session,
       loading,
+      membership,
       hasRole,
       isCoordinatorOrAdmin: () => hasRole("admin") || hasRole("rota_coordinator"),
       isTrainee: () => grade === "trainee",
@@ -211,10 +236,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await supabase.auth.signOut();
       },
       refreshRoles: async () => {
-        await loadProfile(session?.user.id ?? null);
+        const id = session?.user.id ?? null;
+        if (!id || guardRef.current?.userId !== id) return;
+        // Close the gate and discard old role-scoped data before rechecking.
+        setLoading(true);
+        setMembership("checking");
+        setRoles([]);
+        setGrade(null);
+        setFullName(null);
+        void queryClient.cancelQueries().catch(() => undefined);
+        queryClient.clear();
+        await loadProfile(id);
       },
     };
-  }, [session, roles, grade, fullName, loading]);
+  }, [session, roles, grade, fullName, loading, membership, queryClient]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

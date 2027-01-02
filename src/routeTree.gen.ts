@@ -18,6 +18,7 @@ import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
 import { Route as AuthenticatedCalendarRouteImport } from './routes/_authenticated/calendar'
 import { Route as AuthenticatedChatRouteImport } from './routes/_authenticated/chat'
+import { Route as AuthenticatedCoverPlanningRouteImport } from './routes/_authenticated/cover-planning'
 import { Route as AuthenticatedExceptionsRouteImport } from './routes/_authenticated/exceptions'
 import { Route as AuthenticatedGlossaryRouteImport } from './routes/_authenticated/glossary'
 import { Route as AuthenticatedLeaveRouteImport } from './routes/_authenticated/leave'
@@ -26,8 +27,12 @@ import { Route as AuthenticatedPulseRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedRecognitionRouteImport } from './routes/_authenticated/recognition'
 import { Route as AuthenticatedRotaCheckerRouteImport } from './routes/_authenticated/rota-checker'
 import { Route as AuthenticatedRotaGeneratorRouteImport } from './routes/_authenticated/rota-generator'
+import { Route as AuthenticatedRotaIntelligenceRouteImport } from './routes/_authenticated/rota-intelligence'
 import { Route as AuthenticatedRotaRequestsRouteImport } from './routes/_authenticated/rota-requests'
+import { Route as AuthenticatedSpecialtyResilienceRouteImport } from './routes/_authenticated/specialty-resilience'
+import { Route as AuthenticatedTrainingOpportunitiesRouteImport } from './routes/_authenticated/training-opportunities'
 import { Route as AuthenticatedWellbeingRouteImport } from './routes/_authenticated/wellbeing'
+import { Route as AuthenticatedWorkloadEquityRouteImport } from './routes/_authenticated/workload-equity'
 import { Route as ApiAuditToolRouteImport } from './routes/api/audit-tool'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as AuthenticatedAdminAbsenceRouteImport } from './routes/_authenticated/admin.absence'
@@ -156,6 +161,12 @@ const AuthenticatedChatRoute = AuthenticatedChatRouteImport.update({
   path: '/chat',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedCoverPlanningRoute =
+  AuthenticatedCoverPlanningRouteImport.update({
+    id: '/cover-planning',
+    path: '/cover-planning',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedExceptionsRoute = AuthenticatedExceptionsRouteImport.update({
   id: '/exceptions',
   path: '/exceptions',
@@ -199,10 +210,28 @@ const AuthenticatedRotaGeneratorRoute =
     path: '/rota-generator',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedRotaIntelligenceRoute =
+  AuthenticatedRotaIntelligenceRouteImport.update({
+    id: '/rota-intelligence',
+    path: '/rota-intelligence',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedRotaRequestsRoute =
   AuthenticatedRotaRequestsRouteImport.update({
     id: '/rota-requests',
     path: '/rota-requests',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedSpecialtyResilienceRoute =
+  AuthenticatedSpecialtyResilienceRouteImport.update({
+    id: '/specialty-resilience',
+    path: '/specialty-resilience',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedTrainingOpportunitiesRoute =
+  AuthenticatedTrainingOpportunitiesRouteImport.update({
+    id: '/training-opportunities',
+    path: '/training-opportunities',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedWellbeingRoute = AuthenticatedWellbeingRouteImport.update({
@@ -210,6 +239,12 @@ const AuthenticatedWellbeingRoute = AuthenticatedWellbeingRouteImport.update({
   path: '/wellbeing',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedWorkloadEquityRoute =
+  AuthenticatedWorkloadEquityRouteImport.update({
+    id: '/workload-equity',
+    path: '/workload-equity',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const ApiAuditToolRoute = ApiAuditToolRouteImport.update({
   id: '/api/audit-tool',
   path: '/api/audit-tool',
@@ -708,6 +743,7 @@ export interface FileRoutesByFullPath {
   '/account': typeof AuthenticatedAccountRoute
   '/calendar': typeof AuthenticatedCalendarRouteWithChildren
   '/chat': typeof AuthenticatedChatRouteWithChildren
+  '/cover-planning': typeof AuthenticatedCoverPlanningRoute
   '/exceptions': typeof AuthenticatedExceptionsRoute
   '/glossary': typeof AuthenticatedGlossaryRoute
   '/leave': typeof AuthenticatedLeaveRouteWithChildren
@@ -716,8 +752,12 @@ export interface FileRoutesByFullPath {
   '/recognition': typeof AuthenticatedRecognitionRoute
   '/rota-checker': typeof AuthenticatedRotaCheckerRoute
   '/rota-generator': typeof AuthenticatedRotaGeneratorRoute
+  '/rota-intelligence': typeof AuthenticatedRotaIntelligenceRoute
   '/rota-requests': typeof AuthenticatedRotaRequestsRoute
+  '/specialty-resilience': typeof AuthenticatedSpecialtyResilienceRoute
+  '/training-opportunities': typeof AuthenticatedTrainingOpportunitiesRoute
   '/wellbeing': typeof AuthenticatedWellbeingRoute
+  '/workload-equity': typeof AuthenticatedWorkloadEquityRoute
   '/api/audit-tool': typeof ApiAuditToolRoute
   '/api/chat': typeof ApiChatRoute
   '/admin/absence': typeof AuthenticatedAdminAbsenceRoute
@@ -808,6 +848,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
   '/account': typeof AuthenticatedAccountRoute
+  '/cover-planning': typeof AuthenticatedCoverPlanningRoute
   '/exceptions': typeof AuthenticatedExceptionsRoute
   '/glossary': typeof AuthenticatedGlossaryRoute
   '/leave': typeof AuthenticatedLeaveRouteWithChildren
@@ -816,8 +857,12 @@ export interface FileRoutesByTo {
   '/recognition': typeof AuthenticatedRecognitionRoute
   '/rota-checker': typeof AuthenticatedRotaCheckerRoute
   '/rota-generator': typeof AuthenticatedRotaGeneratorRoute
+  '/rota-intelligence': typeof AuthenticatedRotaIntelligenceRoute
   '/rota-requests': typeof AuthenticatedRotaRequestsRoute
+  '/specialty-resilience': typeof AuthenticatedSpecialtyResilienceRoute
+  '/training-opportunities': typeof AuthenticatedTrainingOpportunitiesRoute
   '/wellbeing': typeof AuthenticatedWellbeingRoute
+  '/workload-equity': typeof AuthenticatedWorkloadEquityRoute
   '/api/audit-tool': typeof ApiAuditToolRoute
   '/api/chat': typeof ApiChatRoute
   '/': typeof AuthenticatedIndexRoute
@@ -913,6 +958,7 @@ export interface FileRoutesById {
   '/_authenticated/account': typeof AuthenticatedAccountRoute
   '/_authenticated/calendar': typeof AuthenticatedCalendarRouteWithChildren
   '/_authenticated/chat': typeof AuthenticatedChatRouteWithChildren
+  '/_authenticated/cover-planning': typeof AuthenticatedCoverPlanningRoute
   '/_authenticated/exceptions': typeof AuthenticatedExceptionsRoute
   '/_authenticated/glossary': typeof AuthenticatedGlossaryRoute
   '/_authenticated/leave': typeof AuthenticatedLeaveRouteWithChildren
@@ -921,8 +967,12 @@ export interface FileRoutesById {
   '/_authenticated/recognition': typeof AuthenticatedRecognitionRoute
   '/_authenticated/rota-checker': typeof AuthenticatedRotaCheckerRoute
   '/_authenticated/rota-generator': typeof AuthenticatedRotaGeneratorRoute
+  '/_authenticated/rota-intelligence': typeof AuthenticatedRotaIntelligenceRoute
   '/_authenticated/rota-requests': typeof AuthenticatedRotaRequestsRoute
+  '/_authenticated/specialty-resilience': typeof AuthenticatedSpecialtyResilienceRoute
+  '/_authenticated/training-opportunities': typeof AuthenticatedTrainingOpportunitiesRoute
   '/_authenticated/wellbeing': typeof AuthenticatedWellbeingRoute
+  '/_authenticated/workload-equity': typeof AuthenticatedWorkloadEquityRoute
   '/api/audit-tool': typeof ApiAuditToolRoute
   '/api/chat': typeof ApiChatRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
@@ -1019,6 +1069,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/calendar'
     | '/chat'
+    | '/cover-planning'
     | '/exceptions'
     | '/glossary'
     | '/leave'
@@ -1027,8 +1078,12 @@ export interface FileRouteTypes {
     | '/recognition'
     | '/rota-checker'
     | '/rota-generator'
+    | '/rota-intelligence'
     | '/rota-requests'
+    | '/specialty-resilience'
+    | '/training-opportunities'
     | '/wellbeing'
+    | '/workload-equity'
     | '/api/audit-tool'
     | '/api/chat'
     | '/admin/absence'
@@ -1119,6 +1174,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signup'
     | '/account'
+    | '/cover-planning'
     | '/exceptions'
     | '/glossary'
     | '/leave'
@@ -1127,8 +1183,12 @@ export interface FileRouteTypes {
     | '/recognition'
     | '/rota-checker'
     | '/rota-generator'
+    | '/rota-intelligence'
     | '/rota-requests'
+    | '/specialty-resilience'
+    | '/training-opportunities'
     | '/wellbeing'
+    | '/workload-equity'
     | '/api/audit-tool'
     | '/api/chat'
     | '/'
@@ -1223,6 +1283,7 @@ export interface FileRouteTypes {
     | '/_authenticated/account'
     | '/_authenticated/calendar'
     | '/_authenticated/chat'
+    | '/_authenticated/cover-planning'
     | '/_authenticated/exceptions'
     | '/_authenticated/glossary'
     | '/_authenticated/leave'
@@ -1231,8 +1292,12 @@ export interface FileRouteTypes {
     | '/_authenticated/recognition'
     | '/_authenticated/rota-checker'
     | '/_authenticated/rota-generator'
+    | '/_authenticated/rota-intelligence'
     | '/_authenticated/rota-requests'
+    | '/_authenticated/specialty-resilience'
+    | '/_authenticated/training-opportunities'
     | '/_authenticated/wellbeing'
+    | '/_authenticated/workload-equity'
     | '/api/audit-tool'
     | '/api/chat'
     | '/_authenticated/'
@@ -1405,6 +1470,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedChatRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/cover-planning': {
+      id: '/_authenticated/cover-planning'
+      path: '/cover-planning'
+      fullPath: '/cover-planning'
+      preLoaderRoute: typeof AuthenticatedCoverPlanningRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/exceptions': {
       id: '/_authenticated/exceptions'
       path: '/exceptions'
@@ -1461,6 +1533,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRotaGeneratorRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/rota-intelligence': {
+      id: '/_authenticated/rota-intelligence'
+      path: '/rota-intelligence'
+      fullPath: '/rota-intelligence'
+      preLoaderRoute: typeof AuthenticatedRotaIntelligenceRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/rota-requests': {
       id: '/_authenticated/rota-requests'
       path: '/rota-requests'
@@ -1468,11 +1547,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRotaRequestsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/specialty-resilience': {
+      id: '/_authenticated/specialty-resilience'
+      path: '/specialty-resilience'
+      fullPath: '/specialty-resilience'
+      preLoaderRoute: typeof AuthenticatedSpecialtyResilienceRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/training-opportunities': {
+      id: '/_authenticated/training-opportunities'
+      path: '/training-opportunities'
+      fullPath: '/training-opportunities'
+      preLoaderRoute: typeof AuthenticatedTrainingOpportunitiesRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/wellbeing': {
       id: '/_authenticated/wellbeing'
       path: '/wellbeing'
       fullPath: '/wellbeing'
       preLoaderRoute: typeof AuthenticatedWellbeingRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/workload-equity': {
+      id: '/_authenticated/workload-equity'
+      path: '/workload-equity'
+      fullPath: '/workload-equity'
+      preLoaderRoute: typeof AuthenticatedWorkloadEquityRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/api/audit-tool': {
@@ -2151,6 +2251,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedAccountRoute: typeof AuthenticatedAccountRoute
   AuthenticatedCalendarRoute: typeof AuthenticatedCalendarRouteWithChildren
   AuthenticatedChatRoute: typeof AuthenticatedChatRouteWithChildren
+  AuthenticatedCoverPlanningRoute: typeof AuthenticatedCoverPlanningRoute
   AuthenticatedExceptionsRoute: typeof AuthenticatedExceptionsRoute
   AuthenticatedGlossaryRoute: typeof AuthenticatedGlossaryRoute
   AuthenticatedLeaveRoute: typeof AuthenticatedLeaveRouteWithChildren
@@ -2159,8 +2260,12 @@ interface AuthenticatedRouteChildren {
   AuthenticatedRecognitionRoute: typeof AuthenticatedRecognitionRoute
   AuthenticatedRotaCheckerRoute: typeof AuthenticatedRotaCheckerRoute
   AuthenticatedRotaGeneratorRoute: typeof AuthenticatedRotaGeneratorRoute
+  AuthenticatedRotaIntelligenceRoute: typeof AuthenticatedRotaIntelligenceRoute
   AuthenticatedRotaRequestsRoute: typeof AuthenticatedRotaRequestsRoute
+  AuthenticatedSpecialtyResilienceRoute: typeof AuthenticatedSpecialtyResilienceRoute
+  AuthenticatedTrainingOpportunitiesRoute: typeof AuthenticatedTrainingOpportunitiesRoute
   AuthenticatedWellbeingRoute: typeof AuthenticatedWellbeingRoute
+  AuthenticatedWorkloadEquityRoute: typeof AuthenticatedWorkloadEquityRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedAdminAbsenceRoute: typeof AuthenticatedAdminAbsenceRoute
   AuthenticatedAdminAccessRequestsRoute: typeof AuthenticatedAdminAccessRequestsRoute
@@ -2224,6 +2329,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedAccountRoute: AuthenticatedAccountRoute,
   AuthenticatedCalendarRoute: AuthenticatedCalendarRouteWithChildren,
   AuthenticatedChatRoute: AuthenticatedChatRouteWithChildren,
+  AuthenticatedCoverPlanningRoute: AuthenticatedCoverPlanningRoute,
   AuthenticatedExceptionsRoute: AuthenticatedExceptionsRoute,
   AuthenticatedGlossaryRoute: AuthenticatedGlossaryRoute,
   AuthenticatedLeaveRoute: AuthenticatedLeaveRouteWithChildren,
@@ -2232,8 +2338,13 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedRecognitionRoute: AuthenticatedRecognitionRoute,
   AuthenticatedRotaCheckerRoute: AuthenticatedRotaCheckerRoute,
   AuthenticatedRotaGeneratorRoute: AuthenticatedRotaGeneratorRoute,
+  AuthenticatedRotaIntelligenceRoute: AuthenticatedRotaIntelligenceRoute,
   AuthenticatedRotaRequestsRoute: AuthenticatedRotaRequestsRoute,
+  AuthenticatedSpecialtyResilienceRoute: AuthenticatedSpecialtyResilienceRoute,
+  AuthenticatedTrainingOpportunitiesRoute:
+    AuthenticatedTrainingOpportunitiesRoute,
   AuthenticatedWellbeingRoute: AuthenticatedWellbeingRoute,
+  AuthenticatedWorkloadEquityRoute: AuthenticatedWorkloadEquityRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedAdminAbsenceRoute: AuthenticatedAdminAbsenceRoute,
   AuthenticatedAdminAccessRequestsRoute: AuthenticatedAdminAccessRequestsRoute,

@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -97,6 +97,11 @@ function SupervisionPage() {
       <PageHeader
         title="Educational supervision"
         description="Manage supervisor pairings and track ARCP readiness for trainees."
+        actions={
+          <Button asChild variant="outline">
+            <Link to="/training-opportunities">Training opportunities</Link>
+          </Button>
+        }
       />
       <Tabs defaultValue="readiness">
         <TabsList>

@@ -1,6 +1,6 @@
 import { useLondonToday } from "@/hooks/use-london-today";
 import { reportPeriod } from "@/features/analytics/report-period";
-import { createFileRoute, Navigate } from "@tanstack/react-router";
+import { createFileRoute, Link, Navigate } from "@tanstack/react-router";
 import { QueryErrorNotice } from "@/components/query-state-notice";
 import { pagedRows } from "@/lib/paged-select";
 import { useQuery } from "@tanstack/react-query";
@@ -12,6 +12,7 @@ import { PageLoading } from "@/components/loading";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatCard } from "@/components/stat-card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -104,6 +105,11 @@ function TraineeExposurePage() {
     <div className="space-y-6">
       <PageHeader
         title="Trainee educational exposure"
+        actions={
+          <Button asChild variant="outline">
+            <Link to="/training-opportunities">Explore upcoming training lists</Link>
+          </Button>
+        }
         description={
           period.label +
           " · Rostered sessions compared with training targets. Below 70% is red and 70–99% is amber. Confirm actual experience before using this for appraisal."

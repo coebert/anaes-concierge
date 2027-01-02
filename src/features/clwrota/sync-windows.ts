@@ -12,6 +12,7 @@
  * never fails the import.
  */
 import { normaliseDate, pick } from "./parsing";
+import { isValidIsoDate } from "@/features/leave/leave-count";
 
 export const SYNC_WINDOWS_TABLE = "clwrota_sync_windows";
 
@@ -61,25 +62,31 @@ export function resolveRequestedWindow(input: {
 export function coveredRange(
   rows: ReadonlyArray<Record<string, unknown>>,
   requested: { from: string; to: string },
-): { from: string; to: string; rows: number } | null {
+): { from: string; to: string; rows: number; missingInternalDays: number } | null {
   let lo: string | null = null;
   let hi: string | null = null;
   let n = 0;
+  const dates = new Set<string>();
   for (const r of rows) {
     const d = normaliseDate(pick(r, ["date", "session_date", "Date", "rota_date", "day"]) ?? null);
-    if (!d || d < requested.from || d > requested.to) continue;
+    if (!isValidIsoDate(d) || d < requested.from || d > requested.to) continue;
     n += 1;
+    dates.add(d);
     if (lo === null || d < lo) lo = d;
     if (hi === null || d > hi) hi = d;
   }
-  return lo && hi ? { from: lo, to: hi, rows: n } : null;
+  if (!lo || !hi) return null;
+  // The stored coverage interval cannot represent holes. A missing internal
+  // date is unverified (not necessarily a cancelled or uncovered list).
+  const spanDays = Math.round((Date.parse(hi) - Date.parse(lo)) / DAY) + 1;
+  return { from: lo, to: hi, rows: n, missingInternalDays: Math.max(0, spanDays - dates.size) };
 }
 
 /**
  * Conservative outcome:
  *   failed  — the run threw (fetch/parse/import error);
  *   empty   — no rows for the window (or none with a date inside it);
- *   partial — any row failed to write: the whole window is suspect;
+ *   partial — any row or internal date is unverified: the whole window is suspect;
  *   ok      — every row processed without a write error (rows the import
  *             deliberately skipped by rule are counted, not hidden).
  */
@@ -87,11 +94,11 @@ export function classifySyncOutcome(input: {
   threw: boolean;
   rowsInWindow: number;
   writeErrors: number;
-  covered: { from: string; to: string } | null;
+  covered: { from: string; to: string; missingInternalDays?: number } | null;
 }): SyncOutcome {
   if (input.threw) return "failed";
   if (input.rowsInWindow === 0 || !input.covered) return "empty";
-  if (input.writeErrors > 0) return "partial";
+  if (input.writeErrors > 0 || (input.covered.missingInternalDays ?? 0) > 0) return "partial";
   return "ok";
 }
 
@@ -125,7 +132,13 @@ export function buildSyncWindowRecord(input: {
     explicit_window: input.requested.explicit,
     rows_in_window: keepCovered && covered ? covered.rows : 0,
     rows_skipped: Math.max(0, input.skipped),
-    write_errors: outcome === "partial" ? Math.max(1, input.writeErrors) : 0,
+    // Legacy column name: unresolved rows and missing internal dates also
+    // invalidate verification. There is no evidence of a database write error
+    // solely because a date is absent.
+    write_errors:
+      outcome === "partial"
+        ? Math.max(1, input.writeErrors + (covered?.missingInternalDays ?? 0))
+        : 0,
   };
 }
 
