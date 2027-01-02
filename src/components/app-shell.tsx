@@ -56,7 +56,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const location = useLocation();
 
   const isAdmin = hasRole("admin");
-  const visibleItems = filterNavForUser({ hasRole, grade });
+  const visibleItems = useMemo(() => filterNavForUser({ hasRole, grade }), [hasRole, grade]);
 
   const roleLabel = isAdmin
     ? "Admin"

@@ -34,6 +34,7 @@ export default function CommitmentTimeline({
               key={n}
               variant={range === n ? "default" : "outline"}
               size="sm"
+              className="min-h-11 sm:min-h-8"
               aria-pressed={range === n}
               onClick={() => setRange(n)}
             >
@@ -45,6 +46,7 @@ export default function CommitmentTimeline({
       <Button
         variant="outline"
         size="sm"
+        className="min-h-11 h-auto whitespace-normal text-left sm:min-h-8"
         aria-pressed={onlyConcerns}
         onClick={() => setOnlyConcerns((v) => !v)}
       >

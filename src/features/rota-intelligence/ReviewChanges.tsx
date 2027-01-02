@@ -35,11 +35,16 @@ export default function ReviewChanges({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" disabled={!canSave} onClick={onSave}>
+          <Button
+            size="sm"
+            className="min-h-11 h-auto whitespace-normal sm:min-h-8"
+            disabled={!canSave}
+            onClick={onSave}
+          >
             {hasBaseline ? "Save current verified dates" : "Save first review"}
           </Button>
           {hasBaseline && (
-            <Button size="sm" variant="outline" onClick={onClear}>
+            <Button size="sm" className="min-h-11 sm:min-h-8" variant="outline" onClick={onClear}>
               Clear saved review
             </Button>
           )}
@@ -108,7 +113,7 @@ export default function ReviewChanges({
                           : "Recorded details differ"}
                     </span>
                   </div>
-                  <p className="text-xs mt-1">
+                  <p className="text-xs mt-1 break-words">
                     {c.kind === "removed"
                       ? "Previously recorded slot now blank — confirm in CLWRota."
                       : data.days
