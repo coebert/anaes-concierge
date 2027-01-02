@@ -284,6 +284,13 @@ function AuthorizedCoordinatorInbox() {
         <a href="#rota-verification" className="min-h-11 content-center text-primary underline">
           Rota verification
         </a>
+        <Link
+          to="/robustness/last-minute-changes"
+          search={{ period: "upcoming" }}
+          className="min-h-11 content-center text-primary underline"
+        >
+          Recent changes to upcoming duties
+        </Link>
       </nav>
       {!isLoading && !isError && dismissalsQuery.isSuccess && data && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">

@@ -29,7 +29,7 @@ import {
   X,
 } from "lucide-react";
 import type { DateRange } from "react-day-picker";
-import { format, startOfMonth, startOfYear, subDays, subMonths } from "date-fns";
+import { format, startOfMonth, startOfYear, subDays, subMonths, addDays } from "date-fns";
 import { formatDateGB, cn } from "@/lib/utils";
 import {
   getLastMinuteChangesAudit,
@@ -37,9 +37,16 @@ import {
   type StaffingGroup,
 } from "@/features/audit/last-minute-changes.functions";
 import { PageLoading } from "@/components/loading";
+import { useLondonToday } from "@/hooks/use-london-today";
+import { addDaysIso } from "@/features/leave/leave-count";
+import { ChangeTimeline } from "@/features/audit/ChangeTimeline";
+import { eventInBucket } from "@/features/audit/change-timeline";
 
 export const Route = createFileRoute("/_authenticated/robustness/last-minute-changes")({
   head: () => ({ meta: [{ title: "Last-minute changes — Salisbury Anaesthetics Rota" }] }),
+  validateSearch: (search: Record<string, unknown>) => ({
+    period: search.period === "upcoming" ? ("upcoming" as const) : undefined,
+  }),
   component: LastMinuteChangesPage,
   errorComponent: ({ error }) => (
     <div role="alert" className="p-4 text-sm text-destructive">
@@ -59,6 +66,7 @@ const GROUP_LABEL: Record<StaffingGroup, string> = {
 };
 
 type DrillFilter =
+  | { kind: "date-range"; start: string; end: string }
   | { kind: "none" }
   | { kind: "all" }
   | { kind: "action"; action: "insert" | "update" | "delete" }
@@ -66,21 +74,16 @@ type DrillFilter =
   | { kind: "group"; group: StaffingGroup }
   | { kind: "group-action"; group: StaffingGroup; action: "insert" | "update" | "delete" };
 
-function isoDaysAgo(days: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() - days);
-  return d.toISOString().slice(0, 10);
-}
-function todayISO(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
 function describeFilter(f: DrillFilter): string {
   switch (f.kind) {
     case "none":
       return "";
     case "all":
       return "All last-minute changes";
+    case "date-range":
+      return f.start === f.end
+        ? `Events for ${formatDateGB(f.start)}`
+        : `Events for ${formatDateGB(f.start)} – ${formatDateGB(f.end)}`;
     case "action":
       return `All ${f.action === "update" ? "moves/updates" : f.action + "s"}`;
     case "action-pair":
@@ -98,6 +101,8 @@ function applyFilter(rows: LastMinuteChangeRow[], f: DrillFilter): LastMinuteCha
       return [];
     case "all":
       return rows;
+    case "date-range":
+      return rows.filter((r) => eventInBucket(r.sessionDate, f));
     case "action":
       return rows.filter((r) => r.action === f.action);
     case "action-pair":
@@ -156,18 +161,32 @@ function hoursBetween(fromIso: string, toIso: string): number {
 type WindowKey = "24" | "48";
 
 function LastMinuteChangesPage() {
-  const [rangeStart, setRangeStart] = useState(() => isoDaysAgo(90));
-  const [rangeEnd, setRangeEnd] = useState(() => todayISO());
+  const { period } = Route.useSearch();
+  return <ChangeAuditWorkspace key={period ?? "history"} upcoming={period === "upcoming"} />;
+}
+
+function ChangeAuditWorkspace({ upcoming }: { upcoming: boolean }) {
+  const today = useLondonToday();
+  const [rangeStart, setRangeStart] = useState(() => (upcoming ? today : addDaysIso(today, -89)));
+  const [rangeEnd, setRangeEnd] = useState(() => (upcoming ? addDaysIso(today, 6) : today));
   const [windowKey, setWindowKey] = useState<WindowKey>("48");
   const [filter, setFilter] = useState<DrillFilter>({ kind: "none" });
   const drillRef = useRef<HTMLDivElement | null>(null);
 
   const fetchAudit = useServerFn(getLastMinuteChangesAudit);
-  const { data, isLoading, error, refetch } = useQuery({
+  const {
+    data: queryData,
+    isLoading,
+    isFetching,
+    error,
+    refetch,
+  } = useQuery({
     queryKey: ["last-minute-changes", rangeStart, rangeEnd],
     queryFn: () => fetchAudit({ data: { rangeStart, rangeEnd } }),
   });
 
+  // Even a failed background refresh must withhold the timeline and totals.
+  const data = error ? undefined : queryData;
   const windowHours = Number(windowKey);
   const totals = data?.totalsByWindow[windowKey];
   const byGroup = data?.byGroupByWindow[windowKey];
@@ -218,6 +237,7 @@ function LastMinuteChangesPage() {
             <DateRangeFilter
               rangeStart={rangeStart}
               rangeEnd={rangeEnd}
+              today={today}
               onChange={(s, e) => {
                 setRangeStart(s);
                 setRangeEnd(e);
@@ -298,6 +318,11 @@ function LastMinuteChangesPage() {
           />
         )}
 
+        {isFetching && !isLoading && (
+          <p role="status" className="text-sm text-muted-foreground">
+            Refreshing audit events…
+          </p>
+        )}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Stat
             label={`Total changes within ${windowHours}h`}
@@ -328,6 +353,18 @@ function LastMinuteChangesPage() {
             onClick={() => drill({ kind: "group", group: "trainee" })}
           />
         </div>
+
+        {data && (
+          <ChangeTimeline
+            key={rangeStart + "|" + rangeEnd + "|" + windowKey}
+            rows={windowRows}
+            start={rangeStart}
+            end={rangeEnd}
+            onSelect={(bucket) =>
+              drill({ kind: "date-range", start: bucket.start, end: bucket.end })
+            }
+          />
+        )}
 
         <Card>
           <CardHeader>
@@ -416,7 +453,11 @@ function LastMinuteChangesPage() {
             )}
           </CardHeader>
           <CardContent>
-            {filter.kind === "none" ? (
+            {!data ? (
+              <div className="text-sm text-muted-foreground">
+                Event details unavailable until the audit loads.
+              </div>
+            ) : filter.kind === "none" ? (
               <div className="text-sm text-muted-foreground">No filter selected.</div>
             ) : drillRows.length === 0 ? (
               <div className="text-sm text-muted-foreground">No matching events.</div>
@@ -620,31 +661,33 @@ function toISO(d: Date): string {
   return format(d, "yyyy-MM-dd");
 }
 
-type Preset = { label: string; range: () => { start: Date; end: Date } };
+type Preset = { label: string; range: (today: Date) => { start: Date; end: Date } };
 
 const PRESETS: Preset[] = [
-  { label: "Last 7 days", range: () => ({ start: subDays(new Date(), 6), end: new Date() }) },
-  { label: "Last 30 days", range: () => ({ start: subDays(new Date(), 29), end: new Date() }) },
-  { label: "Last 90 days", range: () => ({ start: subDays(new Date(), 89), end: new Date() }) },
-  { label: "This month", range: () => ({ start: startOfMonth(new Date()), end: new Date() }) },
+  { label: "Next 7 days", range: (today) => ({ start: today, end: addDays(today, 6) }) },
+  { label: "Last 7 days", range: (today) => ({ start: subDays(today, 6), end: today }) },
+  { label: "Last 30 days", range: (today) => ({ start: subDays(today, 29), end: today }) },
+  { label: "Last 90 days", range: (today) => ({ start: subDays(today, 89), end: today }) },
+  { label: "This month", range: (today) => ({ start: startOfMonth(today), end: today }) },
   {
     label: "Last month",
-    range: () => {
-      const start = startOfMonth(subMonths(new Date(), 1));
-      const end = subDays(startOfMonth(new Date()), 1);
+    range: (today) => {
+      const start = startOfMonth(subMonths(today, 1));
+      const end = subDays(startOfMonth(today), 1);
       return { start, end };
     },
   },
-  { label: "Year to date", range: () => ({ start: startOfYear(new Date()), end: new Date() }) },
+  { label: "Year to date", range: (today) => ({ start: startOfYear(today), end: today }) },
 ];
 
 type DateRangeFilterProps = {
   rangeStart: string;
   rangeEnd: string;
+  today: string;
   onChange: (start: string, end: string) => void;
 };
 
-function DateRangeFilter({ rangeStart, rangeEnd, onChange }: DateRangeFilterProps) {
+function DateRangeFilter({ rangeStart, rangeEnd, today, onChange }: DateRangeFilterProps) {
   const range: DateRange = { from: parseISO(rangeStart), to: parseISO(rangeEnd) };
   const days = Math.max(
     1,
@@ -678,7 +721,7 @@ function DateRangeFilter({ rangeStart, rangeEnd, onChange }: DateRangeFilterProp
 
       <div className="flex flex-wrap gap-1">
         {PRESETS.map((p) => {
-          const { start, end } = p.range();
+          const { start, end } = p.range(parseISO(today));
           const active = toISO(start) === rangeStart && toISO(end) === rangeEnd;
           return (
             <Button
