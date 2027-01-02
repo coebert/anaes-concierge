@@ -1,0 +1,178 @@
+import { useMemo } from "react";
+import { Link } from "@tanstack/react-router";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { QueryErrorNotice } from "@/components/query-state-notice";
+import { formatDateGB, cn } from "@/lib/utils";
+import { riskColor, riskLabel, type DayCapacity } from "./robustness";
+import { buildHeadroomHeatmap, type HeatmapHalf } from "./headroom-heatmap";
+
+const weekDays = ["Mon", "Tue", "Wed", "Thu", "Fri"];
+const riskStates = ["ok", "tight", "spa_required", "shortfall"] as const;
+function Half({ value, half }: { value: HeatmapHalf; half: "AM" | "PM" }) {
+  const estimated = value.state === "estimated";
+  const text = estimated
+    ? (value.headroom > 0 ? "+" : "") + String(value.headroom)
+    : value.state === "verify"
+      ? "Verify"
+      : "—";
+  const title = estimated
+    ? half + ": " + riskLabel(value.risk) + ", estimated headroom " + text
+    : half + ": " + (value.state === "verify" ? "Verify source" : "Not assessed");
+  return (
+    <span
+      aria-label={title}
+      title={title}
+      className={cn(
+        "flex min-h-7 items-center justify-between gap-0.5 rounded px-1 py-1 text-[10px] sm:text-xs",
+        estimated ? riskColor(value.risk) : "border border-muted bg-muted/40 text-muted-foreground",
+      )}
+    >
+      <span>{half}</span>
+      <span className="font-medium tabular-nums">{text}</span>
+    </span>
+  );
+}
+
+export function HeadroomHeatmap({
+  days,
+  start,
+  end,
+  sourceCurrent,
+  error,
+  refreshing,
+  onRefresh,
+}: {
+  days: readonly DayCapacity[] | undefined;
+  start: string;
+  end: string;
+  sourceCurrent: (date: string) => boolean;
+  error: unknown;
+  refreshing: boolean;
+  onRefresh: () => void;
+}) {
+  const weeks = useMemo(
+    () => (days ? buildHeadroomHeatmap(days, start, end, sourceCurrent) : undefined),
+    [days, start, end, sourceCurrent],
+  );
+  const halves = (weeks ?? []).flatMap((w) => w.weekdays.flatMap((d) => (d ? [d.am, d.pm] : [])));
+  const assessed = halves.filter((x) => x.state === "estimated").length;
+  const verify = halves.filter((x) => x.state === "verify").length;
+  const missing = halves.length - assessed - verify;
+  return (
+    <Card role="region" aria-labelledby="headroom-heatmap-heading">
+      <CardHeader>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle
+            id="headroom-heatmap-heading"
+            role="heading"
+            aria-level={2}
+            className="text-base"
+          >
+            Staffing resilience heatmap
+          </CardTitle>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onRefresh}
+            disabled={refreshing}
+            className="min-h-11"
+          >
+            {refreshing ? "Refreshing…" : "Refresh"}
+          </Button>
+        </div>
+        <CardDescription>
+          Weekday AM and PM estimated solo-capable headroom, excluding SPA. Select a date for the
+          cover calculation. Risk colours appear only when import and publication evidence is
+          current; they do not establish safe staffing or competence.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {error ? (
+          <QueryErrorNotice error={error} what="staffing resilience" onRetry={onRefresh} />
+        ) : !days ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            Loading cover estimates…
+          </p>
+        ) : weeks === null ? (
+          <QueryErrorNotice
+            error={new Error("Invalid or inconsistent date data")}
+            what="staffing resilience"
+            onRetry={onRefresh}
+          />
+        ) : (
+          <>
+            <p className="text-sm" aria-live="polite">
+              {assessed}/{halves.length} halves assessed with current source · {verify} verify ·{" "}
+              {missing} not assessed
+            </p>
+            <div className="flex flex-wrap gap-2 text-xs">
+              {riskStates.map((r) => (
+                <span key={r} className={cn("rounded px-1.5 py-1", riskColor(r))}>
+                  {riskLabel(r)}
+                </span>
+              ))}
+              <span className="rounded border bg-muted/40 px-1.5 py-1 text-muted-foreground">
+                Verify / not assessed
+              </span>
+            </div>
+            <div className="overflow-x-auto rounded-md border">
+              <table className="w-full min-w-[380px] table-fixed text-xs">
+                <thead className="bg-muted/50">
+                  <tr>
+                    <th className="w-[52px] px-1 py-2 text-left font-medium" scope="col">
+                      W/c
+                    </th>
+                    {weekDays.map((d) => (
+                      <th key={d} scope="col" className="px-1 py-2 text-center font-medium">
+                        {d}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {(weeks ?? []).map((w) => (
+                    <tr key={w.start} className="border-t align-top">
+                      <th
+                        scope="row"
+                        title={formatDateGB(w.start)}
+                        className="px-1 py-2 text-left font-medium tabular-nums"
+                      >
+                        {formatDateGB(w.start).slice(0, 5)}
+                      </th>
+                      {w.weekdays.map((d, i) => (
+                        <td key={i} className="p-0.5 sm:p-1">
+                          {d && (
+                            <Link
+                              to="/robustness/day/$date"
+                              params={{ date: d.date }}
+                              className="block rounded border p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring hover:bg-accent/30"
+                              aria-label={formatDateGB(d.date) + " cover details"}
+                            >
+                              <span className="block text-center font-medium tabular-nums">
+                                {formatDateGB(d.date).slice(0, 5)}
+                              </span>
+                              <span className="mt-1 grid gap-0.5">
+                                <Half value={d.am} half="AM" />
+                                <Half value={d.pm} half="PM" />
+                              </span>
+                            </Link>
+                          )}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Weekends are not assessed by this daytime model. AM includes previous-night context,
+              which may require verification at the start of the selected period.
+            </p>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

@@ -20,6 +20,9 @@ import { COVER_TEXT } from "@/features/audit/cover-rules";
 import { PageLoading } from "@/components/loading";
 import { QueryErrorNotice } from "@/components/query-state-notice";
 import { TheatrePressureCard } from "@/features/audit/TheatrePressureCard";
+import { HeadroomHeatmap } from "@/features/audit/HeadroomHeatmap";
+import { isoWeekStart } from "@/features/clwrota/week-status-core";
+import { needsPublicationCheck } from "@/features/duties/week-evidence";
 import { buildWeekStatusTimeline, loadWeekStatus } from "@/features/audit/rota-week-status";
 import {
   buildImportCoverageTimeline,
@@ -209,6 +212,34 @@ function RobustnessPage() {
             tone="emerald"
           />
         </div>
+
+        <HeadroomHeatmap
+          days={robustnessQuery.error ? undefined : data?.days}
+          start={rangeStart}
+          end={rangeEnd}
+          sourceCurrent={(date) => {
+            const week = isoWeekStart(date);
+            return (
+              !weekStatusQuery.error &&
+              !importCoverageQuery.error &&
+              !weekStatusQuery.isFetching &&
+              !importCoverageQuery.isFetching &&
+              importTimeline?.byWeek.get(week)?.state === "current" &&
+              !needsPublicationCheck(weekTimeline?.byWeek.get(week))
+            );
+          }}
+          error={robustnessQuery.error}
+          refreshing={
+            robustnessQuery.isFetching ||
+            weekStatusQuery.isFetching ||
+            importCoverageQuery.isFetching
+          }
+          onRefresh={() => {
+            void robustnessQuery.refetch();
+            void weekStatusQuery.refetch();
+            void importCoverageQuery.refetch();
+          }}
+        />
 
         <TheatrePressureCard
           forecast={forecast}
