@@ -15,6 +15,7 @@ import { loadCoverMatrix } from "@/features/cover-planning/queries";
 import { groupByStaff, groupDutyCommitments } from "@/features/cover-planning/matrix";
 import AvailabilityMatrix from "@/features/cover-planning/AvailabilityMatrix";
 import NamedAbsence from "@/features/cover-planning/NamedAbsence";
+import DutyCoverSearch from "@/features/cover-planning/DutyCoverSearch";
 
 export const Route = createFileRoute("/_authenticated/cover-planning")({
   head: () => ({ meta: [{ title: "Cover planning — Anaesthesia Rota Ally" }] }),
@@ -46,7 +47,7 @@ function CoverWorkspace() {
     staleTime: 30000,
   });
   const evidence = useQuery(weekEvidence(addDaysIso(start, -2), addDaysIso(end, 1)));
-  const verify = (date: string) => !!evidence.error || verifyWeek(evidence.data, date);
+  const verify = (date: string) => !!evidence.error || evidence.isFetching || data.isFetching || verifyWeek(evidence.data, date);
   const dates = useMemo(
     () => Array.from({ length: dayOnly ? 1 : length }, (_, i) => addDaysIso(start, i)),
     [dayOnly, length, start],
@@ -141,6 +142,19 @@ function CoverWorkspace() {
         <PageLoading />
       ) : (
         <>
+          <DutyCoverSearch
+            key={start + "|" + end}
+            people={people}
+            duties={data.data.duties}
+            commitments={duties}
+            leave={leave}
+            start={start}
+            end={end}
+            today={today}
+            verify={verify}
+            uncertain={!evidence.data || !!evidence.error || evidence.isFetching || evidence.data.some((e) => e.verify)}
+            refreshing={data.isFetching}
+          />
           <NamedAbsence
             people={people}
             personId={people.some((p) => p.id === personId) ? personId : ""}
@@ -152,7 +166,7 @@ function CoverWorkspace() {
             today={today}
             start={start}
             end={end}
-            uncertain={!evidence.data || !!evidence.error || evidence.data.some((e) => e.verify)}
+            uncertain={!evidence.data || !!evidence.error || evidence.isFetching || data.isFetching || evidence.data.some((e) => e.verify)}
           />
           <section className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">

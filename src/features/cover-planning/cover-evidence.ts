@@ -248,6 +248,7 @@ export function reviewCandidates(args: {
       ? "conflict"
       : cell.state === "unlisted" &&
           !adjacentNight &&
+          !otherDuty &&
           !sourceUnverified &&
           roleMatch &&
           matchedGroup &&
@@ -272,7 +273,7 @@ export function reviewCandidates(args: {
       rank[a.category] - rank[b.category] ||
       (b.lastDate ?? "").localeCompare(a.lastDate ?? "") ||
       b.priorSlots - a.priorSlots ||
-      a.person.full_name.localeCompare(b.person.full_name) ||
+      (a.person.full_name ?? "").localeCompare(b.person.full_name ?? "") ||
       a.person.id.localeCompare(b.person.id),
   );
 }
