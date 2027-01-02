@@ -32,7 +32,8 @@ export function searchCoverDuties(
         (!filter.date ||
           d.session_date === filter.date ||
           (d.session === "night" && addDaysIso(d.session_date, 1) === filter.date)) &&
-        (!name || (byId.get(d.staff_id)?.full_name ?? "").toLocaleLowerCase("en-GB").includes(name)),
+        (!name ||
+          (byId.get(d.staff_id)?.full_name ?? "").toLocaleLowerCase("en-GB").includes(name)),
     )
     .map((duty) => ({ duty, original: byId.get(duty.staff_id) }))
     .sort(

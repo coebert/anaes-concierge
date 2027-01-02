@@ -37,6 +37,7 @@ function CoverWorkspace() {
   const [grade, setGrade] = useState("all");
   const [search, setSearch] = useState("");
   const [personId, setPersonId] = useState("");
+  const [finder, setFinder] = useState<"duty" | "person">("duty");
   const [page, setPage] = useState(0);
   const end = addDaysIso(start, length - 1);
   const { user, hasRole } = useAuth();
@@ -47,7 +48,8 @@ function CoverWorkspace() {
     staleTime: 30000,
   });
   const evidence = useQuery(weekEvidence(addDaysIso(start, -2), addDaysIso(end, 1)));
-  const verify = (date: string) => !!evidence.error || evidence.isFetching || data.isFetching || verifyWeek(evidence.data, date);
+  const verify = (date: string) =>
+    !!evidence.error || evidence.isFetching || data.isFetching || verifyWeek(evidence.data, date);
   const dates = useMemo(
     () => Array.from({ length: dayOnly ? 1 : length }, (_, i) => addDaysIso(start, i)),
     [dayOnly, length, start],
@@ -142,32 +144,65 @@ function CoverWorkspace() {
         <PageLoading />
       ) : (
         <>
-          <DutyCoverSearch
-            key={start + "|" + end}
-            people={people}
-            duties={data.data.duties}
-            commitments={duties}
-            leave={leave}
-            start={start}
-            end={end}
-            today={today}
-            verify={verify}
-            uncertain={!evidence.data || !!evidence.error || evidence.isFetching || evidence.data.some((e) => e.verify)}
-            refreshing={data.isFetching}
-          />
-          <NamedAbsence
-            people={people}
-            personId={people.some((p) => p.id === personId) ? personId : ""}
-            onChange={setPersonId}
-            duties={data.data.duties}
-            commitments={duties}
-            leave={leave}
-            verify={verify}
-            today={today}
-            start={start}
-            end={end}
-            uncertain={!evidence.data || !!evidence.error || evidence.isFetching || data.isFetching || evidence.data.some((e) => e.verify)}
-          />
+          <div className="flex flex-wrap gap-2" aria-label="Cover finder mode">
+            <Button
+              variant={finder === "duty" ? "default" : "outline"}
+              aria-pressed={finder === "duty"}
+              onClick={() => setFinder("duty")}
+            >
+              Find by duty
+            </Button>
+            <Button
+              variant={finder === "person" ? "default" : "outline"}
+              aria-pressed={finder === "person"}
+              onClick={() => setFinder("person")}
+            >
+              Find by staff member
+            </Button>
+            <Button asChild variant="ghost">
+              <Link to="/leave/forecast">Explore leave windows</Link>
+            </Button>
+          </div>
+          {finder === "duty" ? (
+            <DutyCoverSearch
+              key={start + "|" + end}
+              people={people}
+              duties={data.data.duties}
+              commitments={duties}
+              leave={leave}
+              start={start}
+              end={end}
+              today={today}
+              verify={verify}
+              uncertain={
+                !evidence.data ||
+                !!evidence.error ||
+                evidence.isFetching ||
+                evidence.data.some((e) => e.verify)
+              }
+              refreshing={data.isFetching}
+            />
+          ) : (
+            <NamedAbsence
+              people={people}
+              personId={people.some((p) => p.id === personId) ? personId : ""}
+              onChange={setPersonId}
+              duties={data.data.duties}
+              commitments={duties}
+              leave={leave}
+              verify={verify}
+              today={today}
+              start={start}
+              end={end}
+              uncertain={
+                !evidence.data ||
+                !!evidence.error ||
+                evidence.isFetching ||
+                data.isFetching ||
+                evidence.data.some((e) => e.verify)
+              }
+            />
+          )}
           <section className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-semibold">Staff commitments</h2>

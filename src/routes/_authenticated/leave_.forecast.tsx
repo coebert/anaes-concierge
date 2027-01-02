@@ -9,6 +9,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/com
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { PageLoading } from "@/components/loading";
 import { DayBreakdown, LeaveMonthlyCalendar } from "@/components/leave-monthly-calendar";
+import LeaveWindowFinder from "@/features/audit/LeaveWindowFinder";
 import { loadLeaveData, pressureColor } from "@/features/audit/leave-pressure";
 import {
   forecastDays,
@@ -28,7 +29,7 @@ export const Route = createFileRoute("/_authenticated/leave_/forecast")({
 const grades = ["all", "consultant", "sas", "trainee", "other"];
 
 function LeaveForecastPage() {
-  const { user } = useAuth();
+  const { user, hasRole } = useAuth();
   const today = useLondonToday();
   const [offset, setOffset] = useState(0);
   const period = useMemo(() => forecastWindow(today, offset), [today, offset]);
@@ -197,6 +198,17 @@ function LeaveForecastPage() {
           </>
         )}
       </section>
+      {(hasRole("admin") || hasRole("rota_coordinator")) && (
+        <LeaveWindowFinder
+          key={user?.id + "|" + period.start}
+          min={today > period.start ? today : period.start}
+          max={period.end}
+          forecast={forecast.data}
+          forecastBusy={forecast.isFetching}
+          forecastFailed={!!forecast.error}
+          retryForecast={() => void forecast.refetch()}
+        />
+      )}
       <LeaveMonthlyCalendar
         month={month}
         today={today}

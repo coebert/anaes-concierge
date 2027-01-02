@@ -79,7 +79,7 @@ export default function CoverFinder({
         onRetry={() => void data.refetch()}
       />
     );
-  if (!data.data) return <PageLoading />;
+  if (!data.data || data.isFetching) return <PageLoading />;
   const evidence = data.data;
   const specialtyId = linkedSpecialty(target, new Map(evidence.sessions.map((s) => [s.id, s])));
   const specialty = evidence.specialties.find((s) => s.id === specialtyId)?.name;
