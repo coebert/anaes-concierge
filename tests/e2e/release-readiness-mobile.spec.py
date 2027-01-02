@@ -191,6 +191,21 @@ def run():
                     page.get_by_role("button",name="Show dates needing attention").click()
                     expect(page.get_by_role("button",name="Show all dates")).to_be_visible()
                     page.get_by_role("button",name="Show all dates").click()
+                    nav.get_by_role("button",name="More tools and all workspaces").click()
+                    drawer=page.get_by_role("dialog")
+                    expect(drawer).to_be_visible()
+                    search=drawer.get_by_role("searchbox",name="Search menu")
+                    search.fill("workload equity")
+                    if role=="coordinator":
+                        expect(drawer.get_by_role("link",name="Workload equity",exact=True)).to_be_visible()
+                    else:
+                        expect(drawer.get_by_text("No matches",exact=False)).to_be_visible()
+                    search.fill("my rota intelligence")
+                    shortcut=drawer.get_by_role("link",name="My rota intelligence",exact=True)
+                    expect(shortcut).to_be_visible()
+                    shortcut.click()
+                    expect(drawer).not_to_be_visible()
+                    expect(page.get_by_role("heading",name="My rota intelligence",exact=True)).to_be_visible()
                 if role=="coordinator":
                     show=page.get_by_role("button",name="Show seven-day staffing outlook")
                     expect(show).to_be_visible()
