@@ -286,12 +286,10 @@ describe("active membership gate", () => {
     await flushTimers();
     await act(async () => {
       h.rolesLoads.get("A")![0].resolve({ data: null, error: { message: "network failure" } });
-      h.profileLoads
-        .get("A")![0]
-        .resolve({
-          data: { grade: "consultant", full_name: "A", active: true, left_at: null },
-          error: null,
-        });
+      h.profileLoads.get("A")![0].resolve({
+        data: { grade: "consultant", full_name: "A", active: true, left_at: null },
+        error: null,
+      });
     });
     expect(latest!.membership).toBe("unavailable");
     expect(latest!.roles).toEqual([]);
