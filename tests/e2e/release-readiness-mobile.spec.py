@@ -191,6 +191,7 @@ def run():
                     page.get_by_role("button",name="Show dates needing attention").click()
                     expect(page.get_by_role("button",name="Show all dates")).to_be_visible()
                     page.get_by_role("button",name="Show all dates").click()
+                    expect(page.get_by_test_id("wellbeing-diagnostics-panel")).not_to_be_visible()
                     nav.get_by_role("button",name="More tools and all workspaces").click()
                     drawer=page.get_by_role("dialog")
                     expect(drawer).to_be_visible()
@@ -199,7 +200,7 @@ def run():
                     if role=="coordinator":
                         expect(drawer.get_by_role("link",name="Workload equity",exact=True)).to_be_visible()
                     else:
-                        expect(drawer.get_by_text("No matches",exact=False)).to_be_visible()
+                        expect(drawer.get_by_role("link",name="Workload equity",exact=True)).not_to_be_visible()
                     search.fill("my rota intelligence")
                     shortcut=drawer.get_by_role("link",name="My rota intelligence",exact=True)
                     expect(shortcut).to_be_visible()
