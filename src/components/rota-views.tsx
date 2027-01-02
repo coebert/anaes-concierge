@@ -20,13 +20,9 @@ import { isTutorialAuditCandidate } from "@/features/clwrota/tutorial-audit";
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
-import {
-  listActiveStaffSafe,
-  listStaffByIdsSafe,
-} from "@/features/staff/staff-directory.functions";
+import { useSafeStaffDirectory } from "@/features/staff/use-safe-staff-directory";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -897,7 +893,7 @@ export function GlobalWeekGrid({
       ),
   });
 
-  const listActive = useServerFn(listActiveStaffSafe);
+  const { listActive } = useSafeStaffDirectory();
   const staffQuery = useQuery({
     queryKey: ["staff-active-safe"],
     queryFn: () => listActive(),
@@ -1584,11 +1580,11 @@ export function StaffWeekView({
   const startIso = iso(days[0]);
   const endIso = iso(days[days.length - 1]);
 
-  const lookupStaff = useServerFn(listStaffByIdsSafe);
+  const { lookup: lookupStaff } = useSafeStaffDirectory();
   const profileQuery = useQuery({
     queryKey: ["profile-safe", staffId],
     queryFn: async () => {
-      const rows = await lookupStaff({ data: { ids: [staffId] } });
+      const rows = await lookupStaff([staffId]);
       return rows[0] ?? null;
     },
   });
@@ -1913,7 +1909,7 @@ export function StaffPicker({
   value?: string;
   onChange: (id: string) => void;
 }) {
-  const listActive = useServerFn(listActiveStaffSafe);
+  const { listActive } = useSafeStaffDirectory();
   const dataQuery = useQuery({
     queryKey: ["staff-active-safe"],
     queryFn: () => listActive(),

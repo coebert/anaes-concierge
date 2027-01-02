@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
 import {
   ArrowUpRight,
   CalendarDays,
@@ -19,7 +18,7 @@ import { Input } from "@/components/ui/input";
 import { PageLoading } from "@/components/loading";
 import { QueryErrorNotice } from "@/components/query-state-notice";
 import { RotaWeekEvidence } from "@/components/rota-week-evidence";
-import { listActiveStaffSafe } from "@/features/staff/staff-directory.functions";
+import { useSafeStaffDirectory } from "@/features/staff/use-safe-staff-directory";
 import {
   dailyLists,
   gradeNames,
@@ -46,7 +45,7 @@ export function TodayInHospital({ clock }: { clock: ReturnType<typeof dashboardC
   const handover = isToday && clock.morning;
   const start = late || handover ? previous : date;
   const queryClient = useQueryClient();
-  const listStaff = useServerFn(listActiveStaffSafe);
+  const { listActive: listStaff } = useSafeStaffDirectory();
   const rota = useQuery(dayAssignments(date));
   const staff = useQuery({
     queryKey: ["staff-active-safe"],

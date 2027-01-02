@@ -4,14 +4,16 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getActiveMembership } from "@/lib/app-membership";
-import { canReadSafeProfilesDirectly, readSafeProfiles, type SafeStaff } from "./safe-profile-reads";
+import {
+  canReadSafeProfilesDirectly,
+  readSafeProfiles,
+  type SafeStaff,
+} from "./safe-profile-reads";
 
 /**
- * Coordinator/admin-elevated reads of the staff directory.
- *
- * Sensitive columns (email, GMC) live encrypted at rest. We read through the
- * `get_profiles_decrypted` SECURITY DEFINER RPC so the returned rows are
- * strictly typed (non-nullable) and decryption is centralised in SQL.
+ * Member-gated safe directory reads. Use existing RLS when it allows the
+ * requested scope. Other members retain the established server-only projection;
+ * sensitive profile reads still use the separately authorised decrypt RPC.
  */
 
 function toSafe(p: {
