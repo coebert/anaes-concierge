@@ -70,8 +70,8 @@ export function RotaReviewQueue() {
           </div>
         </div>
         <p className="text-sm text-muted-foreground">
-          {formatDateGB(today)} – {formatDateGB(end)}. Weeks needing a check against CLWRota,
-          not confirmed staffing gaps. Weekly import counts may include dates outside this period.
+          {formatDateGB(today)} – {formatDateGB(end)}. Weeks needing a check against CLWRota, not
+          confirmed staffing gaps. Weekly import counts may include dates outside this period.
         </p>
       </CardHeader>
       <CardContent className="space-y-3">

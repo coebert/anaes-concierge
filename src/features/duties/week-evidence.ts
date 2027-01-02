@@ -3,10 +3,7 @@ import {
   loadImportCoverage,
   buildImportCoverageTimeline,
 } from "@/features/audit/rota-sync-coverage";
-import {
-  loadWeekStatus,
-  buildWeekStatusTimeline,
-} from "@/features/audit/rota-week-status";
+import { loadWeekStatus, buildWeekStatusTimeline } from "@/features/audit/rota-week-status";
 import { isoWeekStart } from "@/features/clwrota/week-status-core";
 import { needsPublicationCheck } from "./week-publication-check";
 

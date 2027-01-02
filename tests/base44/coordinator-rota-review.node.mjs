@@ -22,10 +22,16 @@ function make(weekStart, state = "current", status = "published", overrides = {}
     latestAttemptOutcome: state === "attempt_problem" ? "partial" : "ok",
     beforeTracking: false,
   };
-  const source = status === null ? undefined : {
-    weekStart, status, observedAt: "2027-01-02T08:00:00Z", stale: false,
-    ...overrides,
-  };
+  const source =
+    status === null
+      ? undefined
+      : {
+          weekStart,
+          status,
+          observedAt: "2027-01-02T08:00:00Z",
+          stale: false,
+          ...overrides,
+        };
   return { week, source, verify: state !== "current" || needsPublicationCheck(source) };
 }
 const build = (evidence, horizon = 14) =>
@@ -38,7 +44,7 @@ test("inclusive 7/14/28 day windows across year and DST", () => {
   assert.equal(reviewEnd("2027-03-26", 7), "2027-04-01");
 });
 test("fully current and recently published evidence produces no verification items, not a cover verdict", () => {
-  const result = build(starts.map(w=>make(w)));
+  const result = build(starts.map((w) => make(w)));
   assert.equal(result.totalWeeks, 3);
   assert.equal(result.affectedWeeks, 0);
   assert.deepEqual(result.rows, []);
@@ -53,9 +59,18 @@ test("import and publication remain independent, overlapping weeks counted once"
   assert.equal(result.affectedWeeks, 3);
   assert.equal(result.importWeeks, 2);
   assert.equal(result.publicationWeeks, 2);
-  assert.deepEqual(result.rows.map(r=>r.weekStart), starts);
-  assert.deepEqual(filterReviewQueue(result.rows, "import").map(r=>r.weekStart), [starts[0], starts[2]]);
-  assert.deepEqual(filterReviewQueue(result.rows, "publication").map(r=>r.weekStart), [starts[1], starts[2]]);
+  assert.deepEqual(
+    result.rows.map((r) => r.weekStart),
+    starts,
+  );
+  assert.deepEqual(
+    filterReviewQueue(result.rows, "import").map((r) => r.weekStart),
+    [starts[0], starts[2]],
+  );
+  assert.deepEqual(
+    filterReviewQueue(result.rows, "publication").map((r) => r.weekStart),
+    [starts[1], starts[2]],
+  );
   assert.equal(result.rows[0].date, today);
   assert.equal(result.rows[0].weekEnd, "2027-01-03");
   assert.equal(result.rows[2].date, starts[2]);
@@ -63,55 +78,85 @@ test("import and publication remain independent, overlapping weeks counted once"
 });
 test("all non-current import states require review even with publication observed", () => {
   for (const state of ["stale", "attempt_problem", "incomplete", "not_tracked"]) {
-    const result = build([make(starts[0],state),make(starts[1]),make(starts[2])]);
-    assert.equal(result.affectedWeeks,1,state);
-    assert.equal(result.importWeeks,1);
-    assert.equal(result.publicationWeeks,0);
+    const result = build([make(starts[0], state), make(starts[1]), make(starts[2])]);
+    assert.equal(result.affectedWeeks, 1, state);
+    assert.equal(result.importWeeks, 1);
+    assert.equal(result.publicationWeeks, 0);
   }
 });
 test("absent, unknown, stale or invalid publication evidence cannot pass", () => {
   const examples = [
     make(starts[0], "current", null),
     make(starts[0], "current", "not_observed"),
-    make(starts[0], "current", "published", { stale:true }),
-    make(starts[0], "current", "published", { observedAt:null }),
-    make(starts[0], "current", "published", { observedAt:"invalid" }),
+    make(starts[0], "current", "published", { stale: true }),
+    make(starts[0], "current", "published", { observedAt: null }),
+    make(starts[0], "current", "published", { observedAt: "invalid" }),
     make(starts[0], "current", "unknown"),
     make(starts[0], "current", "not_setup"),
     make(starts[0], "current", "other"),
   ];
-  for(const example of examples) {
-    const result = build([example, make(starts[1]),make(starts[2])]);
-    assert.equal(result.affectedWeeks,1);
-    assert.equal(result.importWeeks,0);
-    assert.equal(result.publicationWeeks,1);
+  for (const example of examples) {
+    const result = build([example, make(starts[1]), make(starts[2])]);
+    assert.equal(result.affectedWeeks, 1);
+    assert.equal(result.importWeeks, 0);
+    assert.equal(result.publicationWeeks, 1);
   }
 });
 test("empty, truncated, duplicate, unexpected or mismatched weeks fail closed", () => {
-  assert.equal(build([]),null);
-  assert.equal(build([make(starts[0])]),null);
-  assert.equal(build([make(starts[0]),make(starts[0]),make(starts[2])]),null);
-  assert.equal(build([make(starts[0]),make(starts[1]),make("2027-02-01")]),null);
-  assert.equal(build([make(starts[0],"current","published",{weekStart:starts[1]}),make(starts[1]),make(starts[2])]),null);
+  assert.equal(build([]), null);
+  assert.equal(build([make(starts[0])]), null);
+  assert.equal(build([make(starts[0]), make(starts[0]), make(starts[2])]), null);
+  assert.equal(build([make(starts[0]), make(starts[1]), make("2027-02-01")]), null);
+  assert.equal(
+    build([
+      make(starts[0], "current", "published", { weekStart: starts[1] }),
+      make(starts[1]),
+      make(starts[2]),
+    ]),
+    null,
+  );
 });
 test("contradictory upstream verification flag fails closed", () => {
-  const row = make(starts[0],"not_tracked");
-  assert.equal(build([{...row, verify:false},make(starts[1]),make(starts[2])]),null);
+  const row = make(starts[0], "not_tracked");
+  assert.equal(build([{ ...row, verify: false }, make(starts[1]), make(starts[2])]), null);
   const current = make(starts[0]);
-  assert.equal(build([{...current,verify:true},make(starts[1]),make(starts[2])]),null);
+  assert.equal(build([{ ...current, verify: true }, make(starts[1]), make(starts[2])]), null);
 });
 test("horizon changes require exactly the intersecting weeks", () => {
-  assert.equal(build(starts.map(w=>make(w)),7),null);
-  assert.equal(build(starts.slice(0,2).map(w=>make(w)),7).totalWeeks,2);
-  assert.equal(build([...starts,"2027-01-18","2027-01-25"].map(w=>make(w)),28).totalWeeks,5);
+  assert.equal(
+    build(
+      starts.map((w) => make(w)),
+      7,
+    ),
+    null,
+  );
+  assert.equal(
+    build(
+      starts.slice(0, 2).map((w) => make(w)),
+      7,
+    ).totalWeeks,
+    2,
+  );
+  assert.equal(
+    build(
+      [...starts, "2027-01-18", "2027-01-25"].map((w) => make(w)),
+      28,
+    ).totalWeeks,
+    5,
+  );
 });
 test("a Monday-start window does not include a previous week", () => {
-  const dates = ["2027-01-04","2027-01-11"];
-  const result = buildRotaReviewQueue(dates.map(w=>make(w)),"2027-01-04",14,needsPublicationCheck);
-  assert.equal(result.totalWeeks,2);
+  const dates = ["2027-01-04", "2027-01-11"];
+  const result = buildRotaReviewQueue(
+    dates.map((w) => make(w)),
+    "2027-01-04",
+    14,
+    needsPublicationCheck,
+  );
+  assert.equal(result.totalWeeks, 2);
 });
 test("a filter with no matching items does not discard other types", () => {
-  const result = build([make(starts[0],"stale"),make(starts[1]),make(starts[2])]);
-  assert.equal(filterReviewQueue(result.rows,"publication").length,0);
-  assert.equal(filterReviewQueue(result.rows,"all").length,1);
+  const result = build([make(starts[0], "stale"), make(starts[1]), make(starts[2])]);
+  assert.equal(filterReviewQueue(result.rows, "publication").length, 0);
+  assert.equal(filterReviewQueue(result.rows, "all").length, 1);
 });
