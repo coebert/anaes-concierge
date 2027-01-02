@@ -25,3 +25,4 @@
 - Still required before release: independently reconcile partial/provisional imports and validate authenticated ordinary-staff cross-directory flows and privileged server-dependent functions in the intended deployment environment. No actual iOS device or non-admin live login tested.
 
 - Full post-repair regression: 2,463 Vitest tests passed (87 skipped), 115 rota-tools and 8 Base44 tests passed, for 2,586 passing tests overall. Modified-file lint reported zero errors and eight existing fast-refresh warnings in rota-views.
+- Final post-repair production build completed and generated the Nitro output.
