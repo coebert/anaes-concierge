@@ -50,13 +50,13 @@ describe("recorded rota change timeline", () => {
   });
 
   it("uses calendar months for a long range, including leap-day month boundaries", () => {
-    const rows = [e("a", "2028-02-29"), e("b", "2028-03-01"), e("c", "2028-08-05")];
-    const out = buildChangeTimeline(rows, "2028-02-10", "2028-08-05")!;
+    const rows = [e("a", "2028-02-29"), e("b", "2028-03-01"), e("c", "2028-08-12")];
+    const out = buildChangeTimeline(rows, "2028-02-10", "2028-08-12")!;
     expect(out.granularity).toBe("month");
     expect(out.buckets.map((b) => [b.start, b.end])).toEqual([
       ["2028-02-10", "2028-02-29"],
       ["2028-03-01", "2028-03-31"],
-      ["2028-08-01", "2028-08-05"],
+      ["2028-08-01", "2028-08-12"],
     ]);
   });
 
