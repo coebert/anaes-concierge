@@ -188,13 +188,13 @@ function RobustnessPage() {
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Stat
-            label="Days flagged"
+            label="Days flagged (estimate)"
             value={data ? flagged.length : "—"}
             icon={AlertTriangle}
             tone="amber"
           />
           <Stat
-            label="Days with shortfall"
+            label="Shortfall days (estimate)"
             value={data ? shortfalls.length : "—"}
             icon={ShieldAlert}
             tone="red"
@@ -213,7 +213,12 @@ function RobustnessPage() {
           />
         </div>
 
+        <p className="text-xs text-muted-foreground">
+          Summary estimates use stored rota records, including dates requiring source verification.
+          Use the heatmap to distinguish current source evidence from provisional records.
+        </p>
         <HeadroomHeatmap
+          key={rangeStart + "|" + rangeEnd}
           days={robustnessQuery.error ? undefined : data?.days}
           start={rangeStart}
           end={rangeEnd}

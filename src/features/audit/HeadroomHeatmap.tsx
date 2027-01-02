@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,7 @@ import { formatDateGB, cn } from "@/lib/utils";
 import { riskColor, riskLabel, type DayCapacity } from "./robustness";
 import { buildHeadroomHeatmap, type HeatmapHalf } from "./headroom-heatmap";
 
+const WEEK_PAGE_SIZE = 4;
 const weekDays = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 const riskStates = ["ok", "tight", "spa_required", "shortfall"] as const;
 function halfDescription(value: HeatmapHalf, half: "AM" | "PM") {
@@ -70,6 +71,13 @@ export function HeadroomHeatmap({
   const weeks = useMemo(
     () => (days ? buildHeadroomHeatmap(days, start, end, sourceCurrent) : undefined),
     [days, start, end, sourceCurrent],
+  );
+  const [page, setPage] = useState(0);
+  const pages = Math.max(1, Math.ceil((weeks?.length ?? 0) / WEEK_PAGE_SIZE));
+  const current = Math.min(page, pages - 1);
+  const visibleWeeks = (weeks ?? []).slice(
+    current * WEEK_PAGE_SIZE,
+    (current + 1) * WEEK_PAGE_SIZE,
   );
   const halves = (weeks ?? []).flatMap((w) => w.weekdays.flatMap((d) => (d ? [d.am, d.pm] : [])));
   const assessed = halves.filter((x) => x.state === "estimated").length;
@@ -151,7 +159,7 @@ export function HeadroomHeatmap({
                   </tr>
                 </thead>
                 <tbody>
-                  {(weeks ?? []).map((w) => (
+                  {visibleWeeks.map((w) => (
                     <tr key={w.start} className="border-t align-top">
                       <th
                         scope="row"
@@ -191,6 +199,34 @@ export function HeadroomHeatmap({
                 </tbody>
               </table>
             </div>
+            {pages > 1 && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="min-h-11"
+                  disabled={current === 0}
+                  onClick={() => setPage(current - 1)}
+                >
+                  Earlier weeks
+                </Button>
+                <span className="text-xs text-muted-foreground" aria-live="polite">
+                  Weeks {current * WEEK_PAGE_SIZE + 1}–
+                  {Math.min((current + 1) * WEEK_PAGE_SIZE, weeks?.length ?? 0)} of {weeks?.length}
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="min-h-11"
+                  disabled={current === pages - 1}
+                  onClick={() => setPage(current + 1)}
+                >
+                  Later weeks
+                </Button>
+              </div>
+            )}
             <p className="text-xs text-muted-foreground">
               Weekends are not assessed by this daytime model. AM includes previous-night context,
               which may require verification at the start of the selected period.
